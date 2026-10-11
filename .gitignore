@@ -4,8 +4,10 @@ dist/
 build/
 .next/
 .turbo/
-.dart_tool/
-.flutter-plugins*
+.expo/
+ios/
+android/
+*.tsbuildinfo
 *.log
 
 # Secrets et configuration locale

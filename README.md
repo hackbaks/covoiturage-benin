@@ -14,7 +14,7 @@ Marché de départ : trajets domicile-travail **Porto-Novo ↔ Cotonou**.
 - Back-office d'administration (vérification, modération, audit, statistiques)
 
 ## Stack
-Flutter · NestJS · PostgreSQL + PostGIS · Redis/BullMQ · Socket.IO · Next.js · Firebase Cloud Messaging · Google Maps Platform · Docker · GitHub Actions
+React Native (Expo) · NestJS · PostgreSQL + PostGIS · Redis/BullMQ · Socket.IO · Next.js · Firebase Cloud Messaging · Google Maps Platform · Docker · GitHub Actions
 
 ## Documentation (`docs/`)
 | Fichier | Contenu |
@@ -29,11 +29,29 @@ Flutter · NestJS · PostgreSQL + PostGIS · Redis/BullMQ · Socket.IO · Next.j
 ```
 apps/api      NestJS
 apps/admin    Next.js (back-office)
-apps/mobile   Flutter
+apps/mobile   React Native (Expo)
 packages/     types partagés, spec OpenAPI
 infra/        Docker, CI, scripts
 docs/
 ```
 
-## État
-Phase de cadrage : documents et plan de mise en place. Le code sera ajouté selon le plan (phase 4 : socle de développement).
+## Démarrage local
+```bash
+pnpm install
+cp .env.example apps/api/.env      # puis adapter les secrets
+pnpm infra:up                      # PostgreSQL/PostGIS, Redis, MinIO, Mailpit
+pnpm --filter @covoiturage/api prisma:deploy
+pnpm dev                           # API :3000, back-office :3001
+cd apps/mobile && npm install && npx expo start
+```
+Documentation de l'API : http://localhost:3000/api/docs (hors production).
+
+## Avancement
+| Étape | Statut |
+|---|---|
+| 1. Socle (monorepo, API + auth OTP, schéma de données, back-office, mobile, CI) | Terminée |
+| 2. Profils, conducteurs, véhicules, documents | À faire |
+| 3. Trajets, cartographie, recherche et matching | À faire |
+| 4. Réservations, notifications, chat, évaluations | À faire |
+| 5. Sécurité utilisateur, signalements, back-office complet | À faire |
+| 6. Durcissement, tests de charge, déploiement | À faire |

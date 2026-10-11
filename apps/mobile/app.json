@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Covoiturage Bénin",
+    "slug": "covoiturage-benin",
+    "scheme": "covoiturage",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "bj.covoiturage.app",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "bj.covoiturage.app"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

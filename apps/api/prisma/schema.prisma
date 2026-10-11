@@ -1,0 +1,414 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis, pgcrypto]
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum AdminRoleType {
+  SUPER_ADMIN
+  SUPPORT
+  VERIFICATION
+  MODERATION
+  FINANCE
+}
+
+enum VerificationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  VERIFIED
+  TO_COMPLETE
+  REJECTED
+}
+
+enum DocumentType {
+  ID_CARD
+  DRIVING_LICENSE
+  VEHICLE_REGISTRATION
+  INSURANCE
+  OTHER
+}
+
+enum TripStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum NotificationChannel {
+  PUSH
+  SMS
+  EMAIL
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+model User {
+  id        String     @id @default(uuid())
+  phone     String     @unique
+  firstName String?
+  lastName  String?
+  photoKey  String?
+  district  String?
+  status    UserStatus @default(ACTIVE)
+  consentAt DateTime?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  preferences     UserPreference?
+  driver          Driver?
+  adminRole       AdminRole?
+  sessions        AuthSession[]
+  bookings        Booking[]
+  deviceTokens    DeviceToken[]
+  reviewsGiven    Review[]       @relation("ReviewAuthor")
+  reviewsReceived Review[]       @relation("ReviewTarget")
+  messages        Message[]
+  reportsMade     Report[]       @relation("ReportAuthor")
+  reportsAgainst  Report[]       @relation("ReportTarget")
+  blocksMade      Block[]        @relation("Blocker")
+  blocksReceived  Block[]        @relation("Blocked")
+  notifications   Notification[]
+}
+
+model UserPreference {
+  userId     String  @id
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  allowPush  Boolean @default(true)
+  allowSms   Boolean @default(true)
+  allowEmail Boolean @default(false)
+  autoAccept Boolean @default(false)
+}
+
+model AdminRole {
+  userId String        @id
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   AdminRoleType
+}
+
+model AuthSession {
+  id               String    @id @default(uuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash String
+  deviceInfo       String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model OtpRequest {
+  id         String    @id @default(uuid())
+  phone      String
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+model DeviceToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  platform  String
+  createdAt DateTime @default(now())
+}
+
+model Driver {
+  userId             String             @id
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verificationStatus VerificationStatus @default(SUBMITTED)
+  rejectionReason    String?
+  verifiedAt         DateTime?
+  suspended          Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+
+  documents      DriverDocument[]
+  vehicles       Vehicle[]
+  trips          Trip[]
+  recurringTrips RecurringTrip[]
+}
+
+model DriverDocument {
+  id         String             @id @default(uuid())
+  driverId   String
+  driver     Driver             @relation(fields: [driverId], references: [userId], onDelete: Cascade)
+  vehicleId  String?
+  type       DocumentType
+  storageKey String
+  expiresAt  DateTime?
+  status     VerificationStatus @default(SUBMITTED)
+  reviewNote String?
+  reviewedBy String?
+  createdAt  DateTime           @default(now())
+
+  @@index([driverId])
+  @@index([expiresAt])
+}
+
+model Vehicle {
+  id        String   @id @default(uuid())
+  driverId  String
+  driver    Driver   @relation(fields: [driverId], references: [userId], onDelete: Cascade)
+  plate     String   @unique
+  brand     String
+  model     String
+  color     String
+  seats     Int
+  createdAt DateTime @default(now())
+  trips     Trip[]
+
+  @@index([driverId])
+}
+
+model RecurringTrip {
+  id               String                               @id @default(uuid())
+  driverId         String
+  driver           Driver                               @relation(fields: [driverId], references: [userId], onDelete: Cascade)
+  vehicleId        String
+  originLabel      String
+  destinationLabel String
+  origin           Unsupported("geography(Point,4326)")
+  destination      Unsupported("geography(Point,4326)")
+  weekdays         Int[]
+  departureTime    String
+  seats            Int
+  maxDetourMin     Int                                  @default(10)
+  active           Boolean                              @default(true)
+  validFrom        DateTime
+  validUntil       DateTime?
+  trips            Trip[]
+}
+
+model Trip {
+  id                  String                                @id @default(uuid())
+  driverId            String
+  driver              Driver                                @relation(fields: [driverId], references: [userId])
+  vehicleId           String
+  vehicle             Vehicle                               @relation(fields: [vehicleId], references: [id])
+  recurringId         String?
+  recurring           RecurringTrip?                        @relation(fields: [recurringId], references: [id])
+  originLabel         String
+  destinationLabel    String
+  origin              Unsupported("geography(Point,4326)")
+  destination         Unsupported("geography(Point,4326)")
+  route               Unsupported("geography(LineString,4326)")?
+  departureAt         DateTime
+  flexibleUntil       DateTime?
+  seatsTotal          Int
+  seatsAvailable      Int
+  maxDetourMin        Int                                   @default(10)
+  suggestedFareXof    Int?
+  notes               String?
+  status              TripStatus                            @default(SCHEDULED)
+  preexistingDeclared Boolean                               @default(true)
+  createdAt           DateTime                              @default(now())
+  updatedAt           DateTime                              @updatedAt
+
+  waypoints TripWaypoint[]
+  bookings  Booking[]
+
+  @@index([status, departureAt])
+  @@index([driverId])
+}
+
+model TripWaypoint {
+  id             String                               @id @default(uuid())
+  tripId         String
+  trip           Trip                                 @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  seq            Int
+  label          String
+  point          Unsupported("geography(Point,4326)")
+  isMeetingPoint Boolean                              @default(false)
+
+  @@index([tripId])
+}
+
+model MeetingPoint {
+  id       String                               @id @default(uuid())
+  name     String
+  zone     String
+  point    Unsupported("geography(Point,4326)")
+  approved Boolean                              @default(true)
+}
+
+model Booking {
+  id           String        @id @default(uuid())
+  tripId       String
+  trip         Trip          @relation(fields: [tripId], references: [id])
+  passengerId  String
+  passenger    User          @relation(fields: [passengerId], references: [id])
+  seats        Int           @default(1)
+  status       BookingStatus @default(PENDING)
+  pickupLabel  String?
+  dropoffLabel String?
+  expiresAt    DateTime?
+  decidedAt    DateTime?
+  cancelledBy  String?
+  completedAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  messages Message[]
+  reviews  Review[]
+  events   BookingEvent[]
+
+  @@unique([tripId, passengerId])
+  @@index([passengerId])
+  @@index([status, expiresAt])
+}
+
+model BookingEvent {
+  id        String   @id @default(uuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  type      String
+  actorId   String?
+  createdAt DateTime @default(now())
+}
+
+model Message {
+  id            String   @id @default(uuid())
+  bookingId     String
+  booking       Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  senderId      String
+  sender        User     @relation(fields: [senderId], references: [id])
+  body          String
+  predefinedKey String?
+  flagged       Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([bookingId, createdAt])
+}
+
+model Review {
+  id            String   @id @default(uuid())
+  bookingId     String
+  booking       Booking  @relation(fields: [bookingId], references: [id])
+  authorId      String
+  author        User     @relation("ReviewAuthor", fields: [authorId], references: [id])
+  targetId      String
+  target        User     @relation("ReviewTarget", fields: [targetId], references: [id])
+  rating        Int
+  punctuality   Int?
+  respect       Int?
+  communication Int?
+  driving       Int?
+  comment       String?
+  moderated     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@unique([bookingId, authorId])
+}
+
+model Report {
+  id         String       @id @default(uuid())
+  authorId   String
+  author     User         @relation("ReportAuthor", fields: [authorId], references: [id])
+  targetId   String?
+  target     User?        @relation("ReportTarget", fields: [targetId], references: [id])
+  tripId     String?
+  messageId  String?
+  reason     String
+  details    String?
+  status     ReportStatus @default(OPEN)
+  resolution String?
+  createdAt  DateTime     @default(now())
+}
+
+model Block {
+  blockerId String
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([blockerId, blockedId])
+}
+
+model EmergencyEvent {
+  id        String                                @id @default(uuid())
+  userId    String
+  tripId    String?
+  position  Unsupported("geography(Point,4326)")?
+  handled   Boolean                               @default(false)
+  note      String?
+  createdAt DateTime                              @default(now())
+}
+
+model Notification {
+  id        String              @id @default(uuid())
+  userId    String
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel   NotificationChannel
+  type      String
+  payload   Json
+  dedupeKey String?             @unique
+  status    NotificationStatus  @default(QUEUED)
+  attempts  Int                 @default(0)
+  createdAt DateTime            @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model SavedSearch {
+  id        String   @id @default(uuid())
+  userId    String
+  criteria  Json
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+}

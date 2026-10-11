@@ -23,7 +23,7 @@ Hors périmètre de ce plan : financement, budgets, devis, paiements par jalons 
 
 | Couche | Choix | Remarque |
 |---|---|---|
-| Mobile Android + iOS | **Flutter 3 (Dart)** | Riverpod, go_router, Dio, flutter_secure_storage, Drift (cache) |
+| Mobile Android + iOS | **React Native (Expo, TypeScript)** | Expo Router, TanStack Query, axios, expo-secure-store, expo-notifications, react-native-maps, zustand |
 | Back-office | **Next.js + TypeScript** | Tailwind, shadcn/ui, TanStack Query/Table |
 | Backend | **NestJS + TypeScript** | API REST versionnée `/api/v1`, OpenAPI |
 | Base de données | **PostgreSQL 16 + PostGIS** | Contraintes transactionnelles, recherche géographique |
@@ -38,9 +38,9 @@ Hors périmètre de ce plan : financement, budgets, devis, paiements par jalons 
 | CI/CD | GitHub Actions, Fastlane | Staging automatique, production par tag |
 | Conteneurs | Docker, docker-compose | Environnement local identique à la prod |
 | Observabilité | Sentry, Crashlytics, logs JSON (pino), supervision de disponibilité | Alertes |
-| Tests | Jest + Supertest, flutter_test + integration_test, Playwright, k6 | Voir phase 9 |
+| Tests | Jest + Supertest, jest-expo + React Native Testing Library, Detox/Maestro (E2E mobile), Playwright, k6 | Voir phase 9 |
 
-Architecture : **monolithe modulaire** plutôt que microservices au départ, avec des frontières de modules explicites. React Native peut remplacer Flutter si la priorité est TypeScript partout.
+Architecture : **monolithe modulaire** plutôt que microservices au départ, avec des frontières de modules explicites. TypeScript partout (API, back-office, mobile) : types et clients OpenAPI partageables.
 
 ### Structure du dépôt
 
@@ -49,7 +49,7 @@ covoiturage-benin/
 ├── apps/
 │   ├── api/            # NestJS
 │   ├── admin/          # Next.js
-│   └── mobile/         # Flutter
+│   └── mobile/         # React Native (Expo)
 ├── packages/
 │   ├── shared-types/
 │   └── openapi/        # spec + clients générés
