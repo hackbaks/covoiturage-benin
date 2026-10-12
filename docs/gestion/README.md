@@ -18,6 +18,21 @@ Ces documents couvrent tout ce qui entoure le logiciel : cadre juridique, donné
 | 9 | [Audit](09-audit.md) | Résultats de l'audit de chaque étape, par criticité, et corrections |
 | — | [Dossier de consultation (PDF)](Dossier_de_consultation.pdf) · [version éditable (HTML)](Dossier_de_consultation.html) | Document de 14 pages à remettre à l'avocat et aux assureurs : 22 questions, volumes, registre des traitements, extraits des textes |
 
+## Lettres et documents de gestion (PDF noir et blanc)
+| Document | Contenu |
+|---|---|
+| [Lettre à l'avocat](lettres/Lettre_avocat.pdf) · [Lettre aux assureurs](lettres/Lettre_assureurs.pdf) | À joindre au dossier de consultation |
+| [10. Politique de conservation et de suppression](documents/10_Politique_de_conservation.pdf) | Durées, procédures, gel, signatures |
+| [11. Registre et procédure des incidents](documents/11_Registre_des_incidents.pdf) | Échelle de gravité, fiche d'incident, registre |
+| [12. Astreinte et alertes d'urgence](documents/12_Procedure_astreinte_urgences.pdf) | Délais, arbre de décision, planning |
+| [13. Plan de continuité et de reprise](documents/13_Plan_de_continuite.pdf) | Scénarios de panne, objectifs de reprise, essais |
+| [14. Dossier de candidature du conducteur](documents/14_Dossier_candidature_conducteur.pdf) | Formulaire et grille de contrôle |
+| [15. Grilles de notation des prestataires](documents/15_Grilles_notation_prestataires.pdf) | Développement, SMS, assureur |
+| [16. Tableau de bord du pilote](documents/16_Tableau_de_bord_pilote.pdf) | Indicateurs, seuils, feuille de saisie |
+| [17. Plan de lancement](documents/17_Plan_de_lancement.pdf) | Portes, dates et responsables, du 19/10/2026 au 18/01/2027 |
+
+Sources modifiables et script de régénération : [source/](source/README.md).
+
 ## Ordre recommandé (chemin critique)
 1. Consultation juridique sur la qualification du service (doc 2) : **elle conditionne le modèle de participation aux frais, l'assurance et les CGU**.
 2. Création de la société (doc 1), en parallèle.
