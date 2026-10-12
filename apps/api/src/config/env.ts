@@ -20,9 +20,17 @@ const schema = z.object({
   S3_FORCE_PATH_STYLE: z.preprocess((v) => v === true || v === 'true', z.boolean()).default(false),
   DOCUMENT_EXPIRY_WARNING_DAYS: z.coerce.number().default(30),
   SMS_PROVIDER: z.enum(['console']).default('console'),
+  MAPS_PROVIDER: z.enum(['stub', 'google']).default('stub'),
+  GOOGLE_MAPS_API_KEY: z.string().optional(),
 }).refine((e) => !(e.NODE_ENV === 'production' && (e.S3_ACCESS_KEY === 'minioadmin' || e.S3_SECRET_KEY === 'minioadmin')), {
   path: ['S3_SECRET_KEY'],
   message: 'Les identifiants S3 par défaut sont interdits en production',
+}).refine((e) => e.MAPS_PROVIDER !== 'google' || !!e.GOOGLE_MAPS_API_KEY, {
+  path: ['GOOGLE_MAPS_API_KEY'],
+  message: 'GOOGLE_MAPS_API_KEY est requis avec MAPS_PROVIDER=google',
+}).refine((e) => !(e.NODE_ENV === 'production' && e.MAPS_PROVIDER === 'stub'), {
+  path: ['MAPS_PROVIDER'],
+  message: 'Le fournisseur cartographique "stub" est interdit en production',
 }).refine((e) => !(e.NODE_ENV === 'production' && e.SMS_PROVIDER === 'console'), {
   path: ['SMS_PROVIDER'],
   message: 'Le fournisseur SMS "console" est interdit en production',

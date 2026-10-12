@@ -23,6 +23,11 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow('S3 par défaut');
   });
 
+  it('exige une clé Google avec MAPS_PROVIDER=google et interdit le stub en production', () => {
+    expect(() => validateEnv({ ...base, MAPS_PROVIDER: 'google' })).toThrow('GOOGLE_MAPS_API_KEY');
+    expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow('stub');
+  });
+
   it('refuse un secret JWT trop court', () => {
     expect(() => validateEnv({ ...base, JWT_ACCESS_SECRET: 'court' })).toThrow('Configuration invalide');
   });

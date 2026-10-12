@@ -209,6 +209,10 @@ model RecurringTrip {
   weekdays         Int[]
   departureTime    String
   seats            Int
+  route            Unsupported("geography(LineString,4326)")?
+  suggestedFareXof Int?
+  fareXof          Int?
+  notes            String?
   maxDetourMin     Int                                  @default(10)
   active           Boolean                              @default(true)
   validFrom        DateTime
@@ -235,6 +239,7 @@ model Trip {
   seatsAvailable      Int
   maxDetourMin        Int                                   @default(10)
   suggestedFareXof    Int?
+  fareXof             Int?
   notes               String?
   status              TripStatus                            @default(SCHEDULED)
   preexistingDeclared Boolean                               @default(true)
@@ -244,6 +249,7 @@ model Trip {
   waypoints TripWaypoint[]
   bookings  Booking[]
 
+  @@unique([recurringId, departureAt])
   @@index([status, departureAt])
   @@index([driverId])
 }

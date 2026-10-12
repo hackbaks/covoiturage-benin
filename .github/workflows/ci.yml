@@ -8,6 +8,7 @@ jobs:
   node:
     runs-on: ubuntu-latest
     env:
+      RUN_DB_TESTS: '1'
       DATABASE_URL: postgresql://covoiturage:covoiturage@localhost:5432/covoiturage
     services:
       postgres:
@@ -23,6 +24,7 @@ jobs:
         with: { node-version: 20, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @covoiturage/api prisma:generate
+      - run: pnpm --filter @covoiturage/api prisma:deploy
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

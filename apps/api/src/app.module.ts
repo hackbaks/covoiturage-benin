@@ -12,6 +12,11 @@ import { HealthController } from './health/health.controller';
 import { StorageModule } from './storage/storage.module';
 import { UsersModule } from './users/users.module';
 import { DriversModule } from './drivers/drivers.module';
+import { MapsModule } from './maps/maps.module';
+import { SettingsModule } from './settings/settings.service';
+import { TripsModule } from './trips/trips.module';
+import { MatchingModule } from './matching/matching.module';
+import { PlacesModule } from './places/places.module';
 
 @Module({
   imports: [
@@ -30,6 +35,11 @@ import { DriversModule } from './drivers/drivers.module';
     AuthModule,
     UsersModule,
     DriversModule,
+    SettingsModule,
+    MapsModule,
+    TripsModule,
+    MatchingModule,
+    PlacesModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

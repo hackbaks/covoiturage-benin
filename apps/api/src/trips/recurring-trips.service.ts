@@ -1,0 +1,129 @@
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { Prisma } from '@prisma/client';
+import { randomUUID } from 'crypto';
+import { evaluateEligibility } from '../drivers/eligibility';
+import { simplify, toLineStringEwkt } from '../maps/geo';
+import { MapsService } from '../maps/maps.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
+import { suggestFare, validateFare } from './fare';
+import { occurrencesBetween } from './recurrence';
+import { CreateRecurringTripDto } from './trips.dto';
+import { TripsService } from './trips.service';
+
+/** Horizon de génération des occurrences concrètes. */
+const HORIZON_DAYS = 7;
+
+@Injectable()
+export class RecurringTripsService {
+  private readonly logger = new Logger(RecurringTripsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly maps: MapsService,
+    private readonly settings: SettingsService,
+    private readonly trips: TripsService,
+  ) {}
+
+  async create(userId: string, dto: CreateRecurringTripDto) {
+    const driver = await this.trips.assertCanPublish(userId);
+    const vehicle = driver.vehicles.find((v) => v.id === dto.vehicleId);
+    if (!vehicle) throw new NotFoundException('Véhicule introuvable');
+    if (dto.seats > vehicle.seats) throw new BadRequestException(`Ce véhicule offre ${vehicle.seats} place(s) passager`);
+
+    const route = await this.maps.route(dto.origin, dto.destination);
+    const fareSettings = await this.settings.fare();
+    const suggested = suggestFare(route.distanceM, fareSettings);
+    const fare = dto.fareXof ?? suggested;
+    const fareError = validateFare(fare, suggested, fareSettings);
+    if (fareError) throw new BadRequestException(fareError);
+
+    const id = randomUUID();
+    await this.prisma.$executeRaw(Prisma.sql`
+      INSERT INTO "RecurringTrip" ("id","driverId","vehicleId","originLabel","destinationLabel","origin","destination","route",
+        "weekdays","departureTime","seats","maxDetourMin","active","validFrom","validUntil","suggestedFareXof","fareXof","notes")
+      VALUES (${id}, ${userId}, ${dto.vehicleId}, ${dto.originLabel}, ${dto.destinationLabel},
+        ST_SetSRID(ST_MakePoint(${dto.origin.lng}::float8, ${dto.origin.lat}::float8), 4326)::geography,
+        ST_SetSRID(ST_MakePoint(${dto.destination.lng}::float8, ${dto.destination.lat}::float8), 4326)::geography,
+        ST_GeogFromText(${toLineStringEwkt(simplify(route.points))}),
+        ${dto.weekdays}::int[], ${dto.departureTime}, ${dto.seats}, ${dto.maxDetourMin ?? 10}, true,
+        (now() AT TIME ZONE 'UTC'),
+        ${dto.validUntil ? Prisma.sql`(${dto.validUntil.toISOString()}::timestamptz AT TIME ZONE 'UTC')` : Prisma.sql`NULL`},
+        ${suggested}, ${fare}, ${dto.notes ?? null})`);
+
+    const generated = await this.generateForRule(id);
+    return { id, generated };
+  }
+
+  mine(userId: string) {
+    return this.prisma.recurringTrip.findMany({ where: { driverId: userId }, orderBy: { validFrom: 'desc' } });
+  }
+
+  /**
+   * Désactive la règle. Les occurrences futures sans réservation sont annulées ;
+   * celles qui ont des passagers restent actives (au conducteur de les annuler explicitement).
+   */
+  async deactivate(userId: string, ruleId: string) {
+    const rule = await this.prisma.recurringTrip.findUnique({ where: { id: ruleId } });
+    if (!rule || rule.driverId !== userId) throw new NotFoundException();
+    await this.prisma.recurringTrip.update({ where: { id: ruleId }, data: { active: false } });
+    const cancelled = await this.prisma.trip.updateMany({
+      where: {
+        recurringId: ruleId,
+        status: 'SCHEDULED',
+        departureAt: { gt: new Date() },
+        bookings: { none: { status: { in: ['PENDING', 'ACCEPTED'] } } },
+      },
+      data: { status: 'CANCELLED' },
+    });
+    const kept = await this.prisma.trip.count({ where: { recurringId: ruleId, status: 'SCHEDULED', departureAt: { gt: new Date() } } });
+    return { deactivated: true, cancelledOccurrences: cancelled.count, keptWithBookings: kept };
+  }
+
+  /** Crée les occurrences manquantes d'une règle ; idempotent grâce à l'unicité (règle, horaire). */
+  async generateForRule(ruleId: string, now = new Date()): Promise<number> {
+    const rule = await this.prisma.recurringTrip.findUnique({ where: { id: ruleId } });
+    if (!rule || !rule.active) return 0;
+    let created = 0;
+    for (const at of occurrencesBetween(rule, now, HORIZON_DAYS)) {
+      created += await this.prisma.$executeRaw(Prisma.sql`
+        INSERT INTO "Trip" ("id","driverId","vehicleId","recurringId","originLabel","destinationLabel","origin","destination","route",
+          "departureAt","seatsTotal","seatsAvailable","maxDetourMin","suggestedFareXof","fareXof","notes","status","preexistingDeclared","updatedAt")
+        SELECT ${randomUUID()}, r."driverId", r."vehicleId", r.id, r."originLabel", r."destinationLabel", r.origin, r.destination, r.route,
+          (${at.toISOString()}::timestamptz AT TIME ZONE 'UTC'), r.seats, r.seats, r."maxDetourMin", r."suggestedFareXof", r."fareXof", r.notes,
+          'SCHEDULED', true, now()
+        FROM "RecurringTrip" r WHERE r.id = ${ruleId}
+        ON CONFLICT ("recurringId","departureAt") DO NOTHING`);
+    }
+    return created;
+  }
+
+  /** Tâche quotidienne : génère la semaine à venir pour les conducteurs encore éligibles. */
+  @Cron('0 2 * * *', { timeZone: 'Africa/Porto-Novo' })
+  async generateAll(now = new Date()): Promise<number> {
+    const rules = await this.prisma.recurringTrip.findMany({
+      where: { active: true, OR: [{ validUntil: null }, { validUntil: { gt: now } }] },
+      include: {
+        driver: { include: { documents: true, vehicles: { select: { id: true } } } },
+      },
+    });
+    let total = 0;
+    for (const rule of rules) {
+      const { driver } = rule;
+      const eligible = evaluateEligibility(
+        {
+          verificationStatus: driver.verificationStatus,
+          suspended: driver.suspended,
+          vehicleCount: driver.vehicles.length,
+          documents: driver.documents,
+        },
+        now,
+      ).eligible;
+      if (!eligible) continue; // conducteur suspendu ou pièce expirée : plus de nouvelles occurrences
+      total += await this.generateForRule(rule.id, now);
+    }
+    this.logger.log(`Trajets récurrents : ${total} occurrence(s) créée(s)`);
+    return total;
+  }
+}
