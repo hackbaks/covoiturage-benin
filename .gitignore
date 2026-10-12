@@ -28,7 +28,9 @@ key.properties
 .DS_Store
 Thumbs.db
 ~$*.docx
-.claude/
+# Configuration Claude Code : versionnée (règles, skill, commande, agent, garde-fou) sauf les réglages locaux et les règles installées par plugin
+.claude/settings.local.json
+.claude/rules/ecc/
 
 # Secrets de déploiement
 infra/docker/prod.env

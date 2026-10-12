@@ -59,6 +59,7 @@ Documentation de l'API : http://localhost:3000/api/docs (hors production).
 | 8. Durcissement, tests de charge, conteneurs et déploiement | Terminée (images non exécutées localement) — [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) |
 | 9. Dossier hors informatique (juridique, données, assurance, finances, pilote) : lettres, documents 10 à 17, plan de lancement | Rédigé, à faire valider par des professionnels — [docs/gestion](docs/gestion/README.md) |
 | 10. Acceptation horodatée des conditions, de la confidentialité et de la charte (API et application) | Terminée — textes provisoires, validation juridique requise |
+| 11. Design system unique (fusion des trois spécifications, référence Omarchy mode clair) appliqué au back-office et à l'application mobile, avec configuration Claude Code | Terminé — [docs/design-system](docs/design-system/DESIGN_SYSTEM.md), [packages/design-system](packages/design-system/README.md), [.claude](.claude/README.md) |
 
 ### Créer le premier super-administrateur
 ```bash

@@ -1,10 +1,11 @@
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { apiErrorMessage, autocomplete, geocode } from '../api';
 import type { LatLng, PlaceSuggestion } from '../api/types';
 import { Button, Row, TextField } from './kit';
 import { radius, space, useTheme } from './theme';
+import { Text } from './Text';
 
 export interface PlaceValue {
   label: string;

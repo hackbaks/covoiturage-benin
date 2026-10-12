@@ -1,53 +1,64 @@
-import { useColorScheme } from 'react-native';
+import { useSyncExternalStore } from 'react';
+import { controlSize, fontFamiliesLoaded, lightTheme, radius as radiusTokens, spacing } from '../design/tokens.generated';
 
-export interface Theme {
-  dark: boolean;
-  bg: string;
-  surface: string;
-  text: string;
-  muted: string;
-  border: string;
-  primary: string;
-  onPrimary: string;
-  danger: string;
-  warn: string;
-  good: string;
-  focus: string;
+/**
+ * Thème de l'application : design system unique de Covoiturage Bénin (mode clair, référence Omarchy / Flexoki Light).
+ * Les valeurs sont générées depuis packages/design-system (voir src/design/tokens.generated.ts) : ne jamais recopier une
+ * couleur ici. Un seul thème ; les clés historiques (bg, surface, text, muted, border, primary, onPrimary, danger, warn,
+ * good, focus) sont conservées pour tous les écrans.
+ */
+export type Theme = typeof lightTheme;
+
+export const useTheme = (): Theme => lightTheme;
+
+export const space = { xs: spacing[1], sm: spacing[2], md: spacing[3], lg: spacing[4], xl: spacing[6], xxl: spacing[8] } as const;
+
+/** Rayon des contrôles (boutons, champs). La référence est carrée : les cartes n'ont pas de rayon. */
+export const radius = radiusTokens.control;
+export const cardRadius = radiusTokens.none;
+/** Zone tactile minimale recommandée (48 dp) : l'application est utilisée en marchant, souvent d'une main. */
+export const MIN_TOUCH = controlSize.nativeTapTarget;
+
+// ---------------------------------------------------------------------------------------------- polices
+
+/** Passe à vrai quand expo-font a chargé Geist et JetBrains Mono ; avant (ou en cas d'échec), repli sur la police système. */
+let customFontsLoaded = false;
+const listeners = new Set<() => void>();
+export function setCustomFontsLoaded(loaded: boolean): void {
+  if (customFontsLoaded === loaded) return;
+  customFontsLoaded = loaded;
+  listeners.forEach((l) => l());
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
-const light: Theme = {
-  dark: false,
-  bg: '#f6f7f9',
-  surface: '#ffffff',
-  text: '#16202a',
-  muted: '#5b6875',
-  border: '#dfe3e8',
-  primary: '#0b7a4b',
-  onPrimary: '#ffffff',
-  danger: '#b42318',
-  warn: '#9a6700',
-  good: '#0b7a4b',
-  focus: '#1d6fdc',
-};
+export interface FontSet {
+  custom: boolean;
+  heading: string | undefined;
+  headingBold: string | undefined;
+  body: string | undefined;
+  bodyMedium: string | undefined;
+  bodyBold: string | undefined;
+  reading: string | undefined;
+}
 
-const dark: Theme = {
-  dark: true,
-  bg: '#0f1419',
-  surface: '#182028',
-  text: '#e8edf2',
-  muted: '#9aa7b4',
-  border: '#2b3641',
-  primary: '#2fb67b',
-  onPrimary: '#06130d',
-  danger: '#ff7b6e',
-  warn: '#e3b341',
-  good: '#2fb67b',
-  focus: '#6aa8ff',
-};
+export function fonts(): FontSet {
+  return customFontsLoaded
+    ? { custom: true, ...fontFamiliesLoaded }
+    : { custom: false, heading: undefined, headingBold: undefined, body: undefined, bodyMedium: undefined, bodyBold: undefined, reading: undefined };
+}
 
-export const useTheme = (): Theme => (useColorScheme() === 'dark' ? dark : light);
+/** Famille correspondant à une graisse (les polices personnalisées ont un fichier par graisse). */
+export function bodyFamilyFor(weight: string | number | undefined): string | undefined {
+  const f = fonts();
+  const w = Number(weight === 'bold' ? 700 : weight === 'normal' || weight === undefined ? 400 : weight);
+  return w >= 700 ? f.bodyBold : w >= 500 ? f.bodyMedium : f.body;
+}
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
-export const radius = 12;
-/** Zone tactile minimale recommandée (48 dp) : l'application est utilisée en marchant, souvent d'une main. */
-export const MIN_TOUCH = 48;
+/** Comme `fonts()`, mais re-rend le composant quand les polices finissent de charger. */
+export function useFontSet(): FontSet {
+  useSyncExternalStore(subscribe, () => customFontsLoaded);
+  return fonts();
+}

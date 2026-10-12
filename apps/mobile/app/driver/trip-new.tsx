@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { apiErrorMessage, createRecurring, createTrip, getDriver } from '../../src/api';
 import { nextSlot, toWallClock, WEEKDAYS } from '../../src/lib/datetime';
 import { parseXof } from '../../src/lib/input';
@@ -10,6 +10,7 @@ import { DateTimeField } from '../../src/ui/DateTimeField';
 import { PlaceField, PlaceValue } from '../../src/ui/PlaceField';
 import { QueryView } from '../../src/ui/QueryView';
 import { useTheme } from '../../src/ui/theme';
+import { Text } from '../../src/ui/Text';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 

@@ -5,7 +5,7 @@
     "scheme": "covoiturage",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "bj.covoiturage.app",
       "supportsTablet": false,

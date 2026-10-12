@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
-import { ColorValue, Text } from 'react-native';
-import { useTheme } from '../../src/ui/theme';
+import { ColorValue } from 'react-native';
+import { useFontSet, useTheme } from '../../src/ui/theme';
+import { Text } from '../../src/ui/Text';
 
 const icon = (glyph: string) =>
   function TabIcon({ color }: { color: ColorValue }) {
@@ -9,13 +10,15 @@ const icon = (glyph: string) =>
 
 export default function TabsLayout() {
   const t = useTheme();
+  const f = useFontSet();
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: t.primary,
         tabBarInactiveTintColor: t.muted,
         tabBarStyle: { backgroundColor: t.surface, borderTopColor: t.border, minHeight: 60 },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        tabBarLabelStyle: f.custom ? { fontSize: 12, fontFamily: f.bodyMedium } : { fontSize: 12, fontWeight: '600' },
+        headerTitleStyle: f.custom ? { fontFamily: f.heading, fontSize: 18 } : { fontSize: 18 },
         headerStyle: { backgroundColor: t.surface },
         headerTintColor: t.text,
         headerShadowVisible: false,

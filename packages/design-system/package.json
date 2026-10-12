@@ -1,0 +1,39 @@
+{
+  "name": "@covoiturage/design-system",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Design system unique de Covoiturage Bénin : fusion des trois spécifications, référence Omarchy (mode clair, Flexoki Light).",
+  "sideEffects": ["./src/theme.css", "./src/web/reveal.css"],
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens": "./src/tokens.ts",
+    "./motion": "./src/motion.ts",
+    "./maps": "./src/maps.ts",
+    "./native": "./src/native.ts",
+    "./status": "./src/status.ts",
+    "./contrast": "./src/contrast.ts",
+    "./legacy": "./src/legacy.ts",
+    "./components": "./src/components.ts",
+    "./theme.css": "./src/theme.css",
+    "./web/Reveal": "./src/web/Reveal.tsx",
+    "./web/reveal.css": "./src/web/reveal.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "tsc --noEmit",
+    "sync:mobile": "node scripts/sync-mobile.mjs",
+    "check:mobile": "node scripts/sync-mobile.mjs --check"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  },
+  "devDependencies": {
+    "@types/node": "22",
+    "@types/react": "19",
+    "react": "19",
+    "typescript": "5",
+    "vitest": "3"
+  }
+}

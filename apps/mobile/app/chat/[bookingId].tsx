@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiErrorMessage, quickMessages, reportMessage, sendMessage } from '../../src/api';
 import type { Message } from '../../src/api/types';
@@ -10,6 +10,7 @@ import { useAuth } from '../../src/auth/store';
 import { formatTime } from '../../src/lib/datetime';
 import { Banner, Body, Button, Loading, TextField } from '../../src/ui/kit';
 import { radius, useTheme } from '../../src/ui/theme';
+import { Text } from '../../src/ui/Text';
 
 export default function Chat() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();

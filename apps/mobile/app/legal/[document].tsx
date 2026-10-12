@@ -14,7 +14,7 @@ function LegalBody({ text }: { text: LegalText }) {
       <H1>{text.title}</H1>
       {!text.validated && <Banner tone="warn">Version provisoire : ce texte est en cours de relecture par un juriste et peut encore changer.</Banner>}
       {text.paragraphs.map((p, i) => (
-        <Body key={i}>{paragraphLine(p)}</Body>
+        <Body key={i} reading>{paragraphLine(p)}</Body>
       ))}
       <Body small muted>Version {text.version}</Body>
     </>

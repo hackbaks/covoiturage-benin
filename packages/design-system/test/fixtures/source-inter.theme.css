@@ -1,0 +1,130 @@
+:root {
+  color-scheme: light;
+  --color-canvas: #faf9f6;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f2f1ec;
+  --color-surface-sunken: #eceae4;
+  --color-text-primary: #191d24;
+  --color-text-secondary: #5b626d;
+  --color-text-tertiary: #747c87;
+  --color-border: #e0e3e8;
+  --color-border-strong: #bac1cc;
+  --color-brand-primary: #2b55d4;
+  --color-brand-hover: #2247b9;
+  --color-brand-pressed: #1b3995;
+  --color-brand-soft: #e9eeff;
+  --color-on-brand: #ffffff;
+  --color-success: #176b43;
+  --color-success-soft: #e7f4ec;
+  --color-warning: #925a08;
+  --color-warning-soft: #fff3d9;
+  --color-danger: #b42332;
+  --color-danger-soft: #fcebed;
+  --color-info: #2455bd;
+  --color-info-soft: #eaf0fc;
+  --color-focus-ring: #315edc;
+  --color-overlay: rgb(25 29 36 / 42%);
+
+  --font-family-sans: "Inter", "SF Pro Display", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-family-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 1.75rem;
+  --font-size-4xl: 2rem;
+  --font-size-5xl: 2.5rem;
+  --font-size-6xl: 3rem;
+  --font-size-display: clamp(2.5rem, 5.5vw, 4rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+  --space-30: 7.5rem;
+
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 2px 8px rgb(25 29 36 / 7%);
+  --shadow-md: 0 12px 32px rgb(25 29 36 / 12%);
+
+  --motion-duration-fast: 140ms;
+  --motion-duration-normal: 220ms;
+  --motion-duration-expand: 240ms;
+  --motion-duration-reveal-small: 380ms;
+  --motion-duration-reveal: 500ms;
+  --motion-ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --tap-target-min: 44px;
+  --content-max: 1240px;
+  --page-gutter: 24px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--color-canvas);
+}
+
+html.ds-smooth-anchor-scroll {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --page-gutter: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.ds-smooth-anchor-scroll {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

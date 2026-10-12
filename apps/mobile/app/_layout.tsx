@@ -7,8 +7,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { isRetryable } from '../src/api';
 import { needsOnboarding, useAuth } from '../src/auth/store';
 import { usePushRegistration } from '../src/push/register';
+import { useDesignFonts } from '../src/ui/fonts';
 import { Body, Button, H1, Loading } from '../src/ui/kit';
-import { useTheme } from '../src/ui/theme';
+import { useFontSet, useTheme } from '../src/ui/theme';
 
 function makeClient() {
   return new QueryClient({
@@ -26,6 +27,8 @@ function makeClient() {
 export default function RootLayout() {
   const [queryClient] = useState(makeClient);
   const theme = useTheme();
+  useDesignFonts(); // Geist et JetBrains Mono ; l'écran ne les attend pas (repli sur la police système)
+  const fontSet = useFontSet();
   const { status, user, error, bootstrap } = useAuth();
 
   useEffect(() => {
@@ -60,7 +63,13 @@ export default function RootLayout() {
   const signedIn = status === 'signedIn';
   const onboarding = signedIn && needsOnboarding(user);
   const ready = signedIn && !onboarding;
-  const header = { headerStyle: { backgroundColor: theme.surface }, headerTintColor: theme.text, headerShadowVisible: false, headerBackTitle: 'Retour' };
+  const header = {
+    headerStyle: { backgroundColor: theme.surface },
+    headerTintColor: theme.text,
+    headerShadowVisible: false,
+    headerBackTitle: 'Retour',
+    headerTitleStyle: { fontFamily: fontSet.heading, fontSize: 18 },
+  };
 
   return (
     <SafeAreaProvider>

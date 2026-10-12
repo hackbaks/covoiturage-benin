@@ -1,0 +1,38 @@
+.ds-reveal {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity var(--motion-duration-reveal, 480ms) var(--motion-ease-standard, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--motion-duration-reveal, 480ms) var(--motion-ease-standard, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+/* Le contenu reste visible tant que le script n'est pas prêt (data-ready) : sans JavaScript, rien n'est masqué. */
+.ds-reveal--default[data-ready="true"][data-visible="false"] {
+  opacity: 0;
+  transform: translate3d(0, var(--motion-distance-reveal, 18px), 0);
+}
+
+.ds-reveal--small[data-ready="true"][data-visible="false"] {
+  opacity: 0;
+  transform: translate3d(0, var(--motion-distance-reveal-small, 10px), 0);
+  transition-duration: var(--motion-duration-reveal-small, 380ms);
+}
+
+.ds-reveal--slow {
+  transition-duration: var(--motion-duration-reveal-slow, 600ms);
+}
+
+.ds-reveal[data-visible="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-reveal,
+  .ds-reveal--default[data-ready="true"][data-visible="false"],
+  .ds-reveal--small[data-ready="true"][data-visible="false"] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

@@ -1,8 +1,9 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Platform, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { formatDateTime, fromWallClock, toWallClock } from '../lib/datetime';
 import { Button, Row } from './kit';
 import { space, useTheme } from './theme';
+import { Text } from './Text';
 
 /**
  * Date et heure du départ. Les heures choisies sont des heures du Bénin (UTC+1), quel que soit le fuseau réglé

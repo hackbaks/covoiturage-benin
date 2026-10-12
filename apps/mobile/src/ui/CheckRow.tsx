@@ -1,7 +1,8 @@
 import { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Body } from './kit';
 import { useTheme } from './theme';
+import { Text } from './Text';
 
 interface CheckRowProps {
   checked: boolean;

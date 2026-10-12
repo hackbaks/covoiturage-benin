@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(pnpm --filter @covoiturage/design-system test)",
+      "Bash(pnpm --filter @covoiturage/design-system typecheck)",
+      "Bash(pnpm --filter @covoiturage/design-system sync:mobile)",
+      "Bash(pnpm --filter @covoiturage/design-system check:mobile)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-guard.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

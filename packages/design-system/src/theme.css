@@ -1,0 +1,359 @@
+/*
+ * Variables CSS du design system unique de Covoiturage Bénin (mode clair, référence Omarchy / Flexoki Light).
+ * Les noms canoniques sont en tête de chaque groupe ; les alias des trois spécifications d'origine suivent
+ * (« Inter » : --color-canvas, --color-brand-… ; « canvas » : --color-border-subtle… ; « Flexoki » : --cb-…).
+ * Cette feuille est tenue en cohérence avec tokens.ts par le test test/css-parity.test.ts.
+ */
+:root {
+  color-scheme: light;
+
+  /* ---- Couleurs (canoniques) ---- */
+  --color-bg: #fffcf0;
+  --color-bg-subtle: #f2efe4;
+  --color-surface: #fffcf0;
+  --color-surface-raised: #ffffff;
+  --color-surface-muted: #e5e2d8;
+  --color-surface-inverse: #100f0f;
+  --color-text: #100f0f;
+  --color-text-secondary: #403e3c;
+  --color-text-muted: #575653;
+  --color-text-disabled: #878580;
+  --color-text-on-inverse: #fffcf0;
+  --color-border: #d6d3c8;
+  --color-border-strong: #a8a59b;
+  --color-border-control: #878580;
+  --color-accent: #205ea6;
+  --color-accent-hover: #17477f;
+  --color-accent-pressed: #12365f;
+  --color-accent-soft: #e4effb;
+  --color-on-accent: #ffffff;
+  --color-accent-warm: #bc5215;
+  --color-focus-ring: #205ea6;
+  --color-overlay: rgb(16 15 15 / 42%);
+  --color-success-text: #48631f;
+  --color-success-bg: #e8eedc;
+  --color-warning-text: #805b00;
+  --color-warning-bg: #fff0c2;
+  --color-danger-text: #a22e27;
+  --color-danger-bg: #fce7e3;
+  --color-info-text: #205ea6;
+  --color-info-bg: #e4effb;
+  --color-neutral-text: #403e3c;
+  --color-neutral-bg: #f2efe4;
+
+  /* Palette de base Flexoki Light */
+  --palette-paper: #fffcf0;
+  --palette-ink: #100f0f;
+  --palette-blue: #205ea6;
+  --palette-selection: #cecdc3;
+  --palette-muted: #b7b5ac;
+  --palette-cream-dark: #f2efe4;
+  --palette-cream-deeper: #e5e2d8;
+  --palette-ink-muted: #575653;
+  --palette-ink-soft: #878580;
+  --palette-blue-bright: #4385be;
+  --palette-red: #d14d41;
+  --palette-orange: #d0772b;
+  --palette-orange-deep: #bc5215;
+  --palette-yellow: #d0a215;
+  --palette-green: #879a39;
+  --palette-cyan: #3aa99f;
+  --palette-brown: #683b15;
+
+  /* Alias — spécification « Inter » */
+  --color-canvas: var(--color-bg);
+  --color-surface-subtle: var(--color-bg-subtle);
+  --color-surface-sunken: var(--color-surface-muted);
+  --color-text-primary: var(--color-text);
+  --color-text-tertiary: var(--color-text-muted);
+  --color-brand-primary: var(--color-accent);
+  --color-brand-hover: var(--color-accent-hover);
+  --color-brand-pressed: var(--color-accent-pressed);
+  --color-brand-soft: var(--color-accent-soft);
+  --color-on-brand: var(--color-on-accent);
+  --color-success: var(--color-success-text);
+  --color-success-soft: var(--color-success-bg);
+  --color-warning: var(--color-warning-text);
+  --color-warning-soft: var(--color-warning-bg);
+  --color-danger: var(--color-danger-text);
+  --color-danger-soft: var(--color-danger-bg);
+  --color-info: var(--color-info-text);
+  --color-info-soft: var(--color-info-bg);
+
+  /* Alias — spécification « canvas » */
+  --color-border-subtle: var(--color-border);
+  --color-brand-primary-hover: var(--color-accent-hover);
+  --color-brand-primary-soft: var(--color-accent-soft);
+
+  /* Alias — spécification « Flexoki » */
+  --cb-color-bg: var(--color-bg);
+  --cb-color-bg-subtle: var(--color-bg-subtle);
+  --cb-color-surface: var(--color-surface);
+  --cb-color-surface-raised: var(--color-surface-raised);
+  --cb-color-surface-muted: var(--color-surface-muted);
+  --cb-color-text: var(--color-text);
+  --cb-color-text-secondary: var(--color-text-secondary);
+  --cb-color-text-muted: var(--color-text-muted);
+  --cb-color-text-disabled: var(--color-text-disabled);
+  --cb-color-border: var(--color-border);
+  --cb-color-border-strong: var(--color-border-strong);
+  --cb-color-accent: var(--color-accent);
+  --cb-color-accent-hover: var(--color-accent-hover);
+  --cb-color-accent-pressed: var(--color-accent-pressed);
+  --cb-color-accent-soft: var(--color-accent-soft);
+  --cb-color-on-accent: var(--color-on-accent);
+  --cb-color-success-text: var(--color-success-text);
+  --cb-color-success-bg: var(--color-success-bg);
+  --cb-color-warning-text: var(--color-warning-text);
+  --cb-color-warning-bg: var(--color-warning-bg);
+  --cb-color-danger-text: var(--color-danger-text);
+  --cb-color-danger-bg: var(--color-danger-bg);
+  --cb-color-info-text: var(--color-info-text);
+  --cb-color-info-bg: var(--color-info-bg);
+  --cb-color-neutral-text: var(--color-neutral-text);
+  --cb-color-neutral-bg: var(--color-neutral-bg);
+
+  /* ---- Typographie ---- */
+  --font-family-heading: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-family-body: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, sfmono-regular, consolas, monospace;
+  --font-family-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, sfmono-regular, consolas, monospace;
+  --font-family-reading: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+
+  --text-caption: 0.75rem;
+  --text-label: 0.8125rem;
+  --text-body-sm: 0.875rem;
+  --text-body: 1rem;
+  --text-body-lg: 1.125rem;
+  --text-h6: 1.125rem;
+  --text-h5: 1.25rem;
+  --text-h4: 1.5rem;
+  --text-h3: 1.875rem;
+  --text-h2: 2.375rem;
+  --text-h1: clamp(2.5rem, 5vw, 4rem);
+  --text-numeric-xl: 1.75rem;
+  --text-display-lg: clamp(2.25rem, 4.5vw, 3.25rem);
+  --text-display-xl: clamp(2.5rem, 5.5vw, 4rem);
+
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 1.75rem;
+  --font-size-4xl: 2rem;
+  --font-size-5xl: 2.5rem;
+  --font-size-6xl: 3rem;
+  --font-size-display: clamp(2.5rem, 5.5vw, 4rem);
+
+  --line-height-tight: 1.12;
+  --line-height-heading: 1.2;
+  --line-height-subheading: 1.24;
+  --line-height-body: 1.6;
+  --line-height-relaxed: 1.55;
+  --letter-spacing-meta: 0.06em;
+
+  /* Alias — spécifications « Inter » et « Flexoki » */
+  --font-family-sans: var(--font-family-body);
+  --cb-font-heading: var(--font-family-heading);
+  --cb-font-body: var(--font-family-body);
+  --cb-text-caption: var(--text-caption);
+  --cb-text-label: var(--text-label);
+  --cb-text-body-sm: var(--text-body-sm);
+  --cb-text-body: var(--text-body);
+  --cb-text-body-lg: var(--text-body-lg);
+  --cb-text-h6: var(--text-h6);
+  --cb-text-h5: var(--text-h5);
+  --cb-text-h4: var(--text-h4);
+  --cb-text-h3: var(--text-h3);
+  --cb-text-h2: var(--text-h2);
+  --cb-text-h1: var(--text-h1);
+
+  /* ---- Espacement (base 4 px) ---- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+  --space-30: 7.5rem;
+  --space-32: 8rem;
+  --cb-space-1: var(--space-1);
+  --cb-space-2: var(--space-2);
+  --cb-space-3: var(--space-3);
+  --cb-space-4: var(--space-4);
+  --cb-space-5: var(--space-5);
+  --cb-space-6: var(--space-6);
+  --cb-space-8: var(--space-8);
+  --cb-space-10: var(--space-10);
+  --cb-space-12: var(--space-12);
+  --cb-space-16: var(--space-16);
+  --cb-space-20: var(--space-20);
+  --cb-space-24: var(--space-24);
+
+  /* ---- Mise en page ---- */
+  --content-max: 80rem;
+  --content-editorial-max: 75rem;
+  --content-search-max: 85rem;
+  --reading-max: 48rem;
+  --page-gutter: clamp(1rem, 4vw, 3rem);
+  --section-space: clamp(3rem, 7vw, 6rem);
+  --grid-gap: 1.5rem;
+  --tap-target-min: 44px;
+  --tap-target-native: 48px;
+  --control-height-sm: 36px;
+  --control-height-md: 44px;
+  --control-height-lg: 48px;
+  --input-height-md: 48px;
+  --input-height-lg: 52px;
+  --cb-container-max: var(--content-max);
+  --cb-reading-max: var(--reading-max);
+  --cb-page-gutter: var(--page-gutter);
+  --cb-section-space: var(--section-space);
+  --cb-grid-gap: var(--grid-gap);
+
+  /* ---- Géométrie ---- */
+  --radius-none: 0;
+  --radius-sm: 2px;
+  --radius-control: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+  --border-width: 1px;
+  --border-width-strong: 1.5px;
+  --radius-xs: var(--radius-control);
+  --radius-xl: var(--radius-lg);
+  --cb-radius-none: var(--radius-none);
+  --cb-radius-sm: var(--radius-sm);
+  --cb-radius-control: var(--radius-control);
+  --cb-radius-md: var(--radius-md);
+  --cb-border-width: var(--border-width);
+
+  /* ---- Ombres (aucune par défaut) ---- */
+  --shadow-none: none;
+  --shadow-sm: 0 2px 8px rgb(16 15 15 / 7%);
+  --shadow-popover: 0 8px 24px rgb(16 15 15 / 10%);
+  --shadow-modal: 0 12px 32px rgb(16 15 15 / 12%);
+  --shadow-sheet: 0 -8px 28px rgb(16 15 15 / 12%);
+  --shadow-md: var(--shadow-modal);
+
+  /* ---- Couches ---- */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-header: 20;
+  --z-map-controls: 25;
+  --z-dropdown: 30;
+  --z-overlay: 40;
+  --z-dialog: 50;
+  --z-toast: 60;
+  --z-emergency: 70;
+
+  /* ---- Mouvement ---- */
+  --motion-duration-fast: 140ms;
+  --motion-duration-base: 220ms;
+  --motion-duration-expand: 240ms;
+  --motion-duration-reveal-small: 380ms;
+  --motion-duration-reveal: 480ms;
+  --motion-duration-reveal-slow: 600ms;
+  --motion-distance-reveal: 18px;
+  --motion-distance-reveal-small: 10px;
+  --motion-stagger: 55ms;
+  --motion-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-duration-normal: var(--motion-duration-base);
+  --cb-motion-fast: var(--motion-duration-fast);
+  --cb-motion-base: var(--motion-duration-base);
+  --cb-motion-reveal: var(--motion-duration-reveal);
+  --cb-motion-reveal-slow: var(--motion-duration-reveal-slow);
+  --cb-motion-distance-reveal: var(--motion-distance-reveal);
+  --cb-motion-ease: var(--motion-ease-standard);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--color-bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Défilement doux : opt-in pour les pages éditoriales (pas dans le back-office). */
+html.ds-smooth-anchor-scroll {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-family-body);
+  font-size: var(--text-body);
+  line-height: var(--line-height-body);
+  text-rendering: optimizelegibility;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-family-heading);
+  line-height: var(--line-height-heading);
+  font-weight: 600;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+::selection {
+  background: var(--palette-selection);
+  color: var(--color-text);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Texte de lecture prolongée (textes juridiques, aide) : sans-serif pour le confort de lecture. */
+.ds-reading {
+  font-family: var(--font-family-reading);
+  max-width: var(--reading-max);
+  line-height: var(--line-height-relaxed);
+}
+
+.ds-container {
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.ds-smooth-anchor-scroll {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

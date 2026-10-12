@@ -134,7 +134,7 @@ export default function DriverApply() {
                 <Card>
                   <H2>{charter.data.title}</H2>
                   {!charter.data.validated && <Banner tone="warn">Version provisoire, en cours de relecture par un juriste.</Banner>}
-                  {charter.data.paragraphs.map((p, i) => <Body key={i}>{paragraphLine(p)}</Body>)}
+                  {charter.data.paragraphs.map((p, i) => <Body key={i} reading>{paragraphLine(p)}</Body>)}
                   <CheckRow checked={accepted} onChange={setAccepted} label="J’ai lu et j’accepte la charte du conducteur">J’ai lu et j’accepte la charte du conducteur.</CheckRow>
                 </Card>
               )}

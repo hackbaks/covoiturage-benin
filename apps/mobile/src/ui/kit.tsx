@@ -1,8 +1,9 @@
-import { ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { ReactNode, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Tone } from '../lib/format';
-import { MIN_TOUCH, radius, space, useTheme } from './theme';
+import { Text } from './Text';
+import { MIN_TOUCH, cardRadius, radius, space, useFontSet, useTheme } from './theme';
 
 /** Écran avec zone sûre, défilement et clavier qui ne masque pas les champs. */
 export function Screen({ children, scroll = true, padded = true }: { children: ReactNode; scroll?: boolean; padded?: boolean }) {
@@ -19,22 +20,26 @@ export function Screen({ children, scroll = true, padded = true }: { children: R
 
 export function H1({ children }: { children: ReactNode }) {
   const t = useTheme();
-  return <Text accessibilityRole="header" style={{ color: t.text, fontSize: 24, fontWeight: '700' }}>{children}</Text>;
+  const f = useFontSet();
+  return <Text accessibilityRole="header" style={{ color: t.text, fontSize: 28, lineHeight: 34, fontWeight: '700', fontFamily: f.headingBold }}>{children}</Text>;
 }
 
 export function H2({ children }: { children: ReactNode }) {
   const t = useTheme();
-  return <Text accessibilityRole="header" style={{ color: t.text, fontSize: 18, fontWeight: '700' }}>{children}</Text>;
+  const f = useFontSet();
+  return <Text accessibilityRole="header" style={{ color: t.text, fontSize: 20, lineHeight: 26, fontWeight: '700', fontFamily: f.heading }}>{children}</Text>;
 }
 
-export function Body({ children, muted, small, style }: { children: ReactNode; muted?: boolean; small?: boolean; style?: object }) {
+/** `reading` : longs textes (textes juridiques, charte) en sans-serif Geist pour le confort de lecture, comme le demande le design system. */
+export function Body({ children, muted, small, reading, style }: { children: ReactNode; muted?: boolean; small?: boolean; reading?: boolean; style?: object }) {
   const t = useTheme();
-  return <Text style={[{ color: muted ? t.muted : t.text, fontSize: small ? 13 : 16, lineHeight: small ? 18 : 22 }, style]}>{children}</Text>;
+  const f = useFontSet();
+  return <Text style={[{ color: muted ? t.muted : t.text, fontSize: small ? 13 : 16, lineHeight: small ? 19 : reading ? 26 : 25 }, reading && f.reading ? { fontFamily: f.reading } : null, style]}>{children}</Text>;
 }
 
 export function Card({ children, onPress, accessibilityLabel, style }: { children: ReactNode; onPress?: () => void; accessibilityLabel?: string; style?: ViewStyle }) {
   const t = useTheme();
-  const base: ViewStyle = { backgroundColor: t.surface, borderColor: t.border, borderWidth: 1, borderRadius: radius, padding: space.lg, gap: space.sm };
+  const base: ViewStyle = { backgroundColor: t.surface, borderColor: t.border, borderWidth: 1, borderRadius: cardRadius, padding: space.lg, gap: space.sm };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [base, style, pressed && { opacity: 0.85 }]}>
@@ -42,6 +47,8 @@ export function Card({ children, onPress, accessibilityLabel, style }: { childre
     </Pressable>
   );
 }
+
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'quiet' | 'danger';
 
 export function Button({
   title,
@@ -53,15 +60,24 @@ export function Button({
 }: {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: ButtonVariant;
   loading?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
 }) {
   const t = useTheme();
   const inactive = disabled || loading;
-  const bg = variant === 'primary' ? t.primary : t.surface;
-  const fg = variant === 'primary' ? t.onPrimary : variant === 'danger' ? t.danger : t.text;
+  // Contrat du design system : primaire (accent), secondaire (fond atténué), contour, discret, danger.
+  const look = {
+    primary: { bg: t.primary, fg: t.onPrimary, border: t.primary, pressed: t.accentHover },
+    secondary: { bg: t.bgSubtle, fg: t.text, border: t.border, pressed: t.surfaceMuted },
+    outline: { bg: t.surface, fg: t.text, border: t.borderControl, pressed: t.bgSubtle },
+    quiet: { bg: 'transparent', fg: t.primary, border: 'transparent', pressed: t.accentSoft },
+    danger: { bg: t.surface, fg: t.danger, border: t.danger, pressed: t.status.danger.bg },
+  }[variant];
+  // Désactivé : couleur ET contraste distincts (jamais seulement une baisse d'opacité). Le chargement garde l'aspect et la largeur.
+  const disabledLook = disabled && !loading ? { bg: t.surfaceMuted, fg: t.muted, border: t.border } : null;
+  const fg = disabledLook?.fg ?? look.fg;
   return (
     <Pressable
       accessibilityRole="button"
@@ -71,26 +87,41 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: bg, borderColor: variant === 'danger' ? t.danger : variant === 'primary' ? t.primary : t.border },
-        inactive && { opacity: 0.55 },
-        pressed && { opacity: 0.85 },
+        { backgroundColor: disabledLook?.bg ?? (pressed ? look.pressed : look.bg), borderColor: disabledLook?.border ?? look.border },
       ]}
     >
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontSize: 16, fontWeight: '600' }}>{title}</Text>}
+      {loading ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontSize: 16, fontWeight: '700' }}>{title}</Text>}
     </Pressable>
   );
 }
 
 export function TextField({ label, error, hint, ...props }: TextInputProps & { label: string; error?: string | null; hint?: string }) {
   const t = useTheme();
+  const [focused, setFocused] = useState(false);
+  const f = useFontSet();
+  // Focus : bordure d'accent plus épaisse (visible sans dépendre d'une simple nuance) ; erreur : bordure et message de la teinte danger.
+  const borderColor = error ? t.danger : focused ? t.primary : t.borderControl;
   return (
     <View style={{ gap: space.xs }}>
-      <Text style={{ color: t.text, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: t.text, fontWeight: '500', fontSize: 14 }}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={t.muted}
         {...props}
-        style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: error ? t.danger : t.border }, props.style]}
+        onFocus={(e) => {
+          setFocused(true);
+          props.onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          props.onBlur?.(e);
+        }}
+        style={[
+          styles.input,
+          { color: t.text, backgroundColor: t.surfaceRaised, borderColor, borderWidth: focused || error ? 2 : 1, paddingHorizontal: focused || error ? space.md - 1 : space.md },
+          f.body ? { fontFamily: f.body } : null,
+          props.style,
+        ]}
       />
       {hint && !error && <Text style={{ color: t.muted, fontSize: 13 }}>{hint}</Text>}
       {error && <Text accessibilityRole="alert" style={{ color: t.danger, fontSize: 13 }}>{error}</Text>}
@@ -100,21 +131,21 @@ export function TextField({ label, error, hint, ...props }: TextInputProps & { l
 
 export function Badge({ text, tone = 'neutral' }: { text: string; tone?: Tone }) {
   const t = useTheme();
-  const color = { good: t.good, warn: t.warn, bad: t.danger, neutral: t.muted }[tone];
-  // La couleur est doublée d'un texte : l'information ne repose jamais sur la couleur seule.
+  const pair = { good: t.status.success, warn: t.status.warning, bad: t.status.danger, neutral: t.status.neutral }[tone];
+  // Fond de statut + texte de la variante foncée (contraste AA) ; le libellé double toujours la couleur.
   return (
-    <View style={{ alignSelf: 'flex-start', borderColor: color, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 }}>
-      <Text style={{ color, fontSize: 12, fontWeight: '700' }}>{text}</Text>
+    <View style={{ alignSelf: 'flex-start', backgroundColor: pair.bg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 }}>
+      <Text style={{ color: pair.text, fontSize: 12, fontWeight: '700' }}>{text}</Text>
     </View>
   );
 }
 
 export function Banner({ children, tone = 'bad' }: { children: ReactNode; tone?: 'bad' | 'good' | 'warn' }) {
   const t = useTheme();
-  const color = { bad: t.danger, good: t.good, warn: t.warn }[tone];
+  const pair = { bad: t.status.danger, good: t.status.success, warn: t.status.warning }[tone];
   return (
-    <View accessibilityRole="alert" style={{ borderColor: color, borderWidth: 1, borderRadius: radius, padding: space.md, backgroundColor: t.surface }}>
-      <Text style={{ color, fontWeight: '600' }}>{children}</Text>
+    <View accessibilityRole="alert" style={{ borderColor: pair.text, borderWidth: 1, borderRadius: cardRadius, padding: space.md, backgroundColor: pair.bg }}>
+      <Text style={{ color: pair.text, fontWeight: '600' }}>{children}</Text>
     </View>
   );
 }
@@ -155,7 +186,7 @@ export function Chips<T extends string | number>({ options, value, onChange, mul
           accessibilityRole={multiple ? 'checkbox' : 'radio'}
           accessibilityState={{ selected: selected(o.value), checked: selected(o.value) }}
           onPress={() => onChange(o.value)}
-          style={[styles.chip, { borderColor: selected(o.value) ? t.primary : t.border, backgroundColor: selected(o.value) ? t.primary : t.surface }]}
+          style={[styles.chip, { borderColor: selected(o.value) ? t.primary : t.borderControl, backgroundColor: selected(o.value) ? t.primary : t.surface }]}
         >
           <Text style={{ color: selected(o.value) ? t.onPrimary : t.text, fontWeight: '600' }}>{o.label}</Text>
         </Pressable>

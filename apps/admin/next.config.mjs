@@ -14,6 +14,8 @@ const securityHeaders = [
 const nextConfig = {
   // Image conteneur : sortie autonome (serveur minimal) ; la racine du monorepo sert au traçage des dépendances.
   ...(process.env.NEXT_OUTPUT === 'standalone' ? { output: 'standalone', outputFileTracingRoot: fileURLToPath(new URL('../..', import.meta.url)) } : {}),
+  // Le design system est publié en TypeScript/CSS source : Next le compile avec l'application.
+  transpilePackages: ['@covoiturage/design-system'],
   reactStrictMode: true,
   poweredByHeader: false,
   // Le lint est exécuté séparément (script `lint`, CI) avec la configuration du projet.
