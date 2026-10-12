@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { TokenVerifier } from './token-verifier';
 import type { Env } from '../config/env';
 
 @Global()
@@ -15,7 +16,7 @@ import type { Env } from '../config/env';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard],
-  exports: [AuthService, JwtAuthGuard, JwtModule],
+  providers: [AuthService, JwtAuthGuard, TokenVerifier],
+  exports: [AuthService, JwtAuthGuard, JwtModule, TokenVerifier],
 })
 export class AuthModule {}

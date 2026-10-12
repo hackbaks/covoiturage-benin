@@ -24,6 +24,11 @@ export class SettingsService {
     return { ...DEFAULT_FARE_SETTINGS, ...(await this.raw<Partial<FareSettings>>('fare', {})) };
   }
 
+  /** Délai accordé au conducteur pour répondre à une demande de place (heures). */
+  async bookingResponseHours(): Promise<number> {
+    return Number(await this.raw<number>('booking.responseHours', 12));
+  }
+
   /** Nombre maximal de trajets qu'un conducteur peut publier sur 24 h (anti-détournement en taxi). */
   async maxTripsPer24h(): Promise<number> {
     return Number(await this.raw<number>('limits.tripsPer24h', 6));

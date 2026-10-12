@@ -21,6 +21,10 @@ const schema = z.object({
   DOCUMENT_EXPIRY_WARNING_DAYS: z.coerce.number().default(30),
   SMS_PROVIDER: z.enum(['console']).default('console'),
   MAPS_PROVIDER: z.enum(['stub', 'google']).default('stub'),
+  PUSH_PROVIDER: z.enum(['console', 'fcm']).default('console'),
+  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  /** Désactive les tâches périodiques (tests, scripts d'administration). */
+  JOBS_ENABLED: z.preprocess((v) => !(v === false || v === 'false' || v === '0'), z.boolean()).default(true),
   GOOGLE_MAPS_API_KEY: z.string().optional(),
 }).refine((e) => !(e.NODE_ENV === 'production' && (e.S3_ACCESS_KEY === 'minioadmin' || e.S3_SECRET_KEY === 'minioadmin')), {
   path: ['S3_SECRET_KEY'],
@@ -28,6 +32,12 @@ const schema = z.object({
 }).refine((e) => e.MAPS_PROVIDER !== 'google' || !!e.GOOGLE_MAPS_API_KEY, {
   path: ['GOOGLE_MAPS_API_KEY'],
   message: 'GOOGLE_MAPS_API_KEY est requis avec MAPS_PROVIDER=google',
+}).refine((e) => e.PUSH_PROVIDER !== 'fcm' || !!e.FCM_SERVICE_ACCOUNT_JSON, {
+  path: ['FCM_SERVICE_ACCOUNT_JSON'],
+  message: 'FCM_SERVICE_ACCOUNT_JSON est requis avec PUSH_PROVIDER=fcm',
+}).refine((e) => !(e.NODE_ENV === 'production' && e.PUSH_PROVIDER === 'console'), {
+  path: ['PUSH_PROVIDER'],
+  message: 'Le fournisseur push "console" est interdit en production',
 }).refine((e) => !(e.NODE_ENV === 'production' && e.MAPS_PROVIDER === 'stub'), {
   path: ['MAPS_PROVIDER'],
   message: 'Le fournisseur cartographique "stub" est interdit en production',

@@ -7,6 +7,7 @@ process.env.DATABASE_URL = 'postgresql://x:x@localhost:5432/x';
 process.env.REDIS_URL = 'redis://localhost:6379';
 process.env.JWT_ACCESS_SECRET = 'a'.repeat(32);
 process.env.JWT_REFRESH_SECRET = 'b'.repeat(32);
+process.env.JOBS_ENABLED = 'false';
 
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -62,6 +63,14 @@ describe('API (e2e, base simulée)', () => {
     ['GET', '/api/v1/admin/drivers'],
     ['POST', '/api/v1/me/device-tokens'],
     ['DELETE', '/api/v1/me'],
+    ['POST', '/api/v1/bookings'],
+    ['GET', '/api/v1/bookings/mine'],
+    ['POST', '/api/v1/bookings/6f9619ff-8b86-d011-b42d-00c04fc964ff/accept'],
+    ['GET', '/api/v1/bookings/6f9619ff-8b86-d011-b42d-00c04fc964ff/messages'],
+    ['POST', '/api/v1/trips/6f9619ff-8b86-d011-b42d-00c04fc964ff/start'],
+    ['GET', '/api/v1/users/6f9619ff-8b86-d011-b42d-00c04fc964ff/reputation'],
+    ['GET', '/api/v1/admin/reviews/pending'],
+    ['GET', '/api/v1/messages/predefined'],
   ])('%s %s exige une authentification (401)', async (method, url) => {
     await (request(app.getHttpServer()) as any)[method.toLowerCase()](url).expect(401);
   });

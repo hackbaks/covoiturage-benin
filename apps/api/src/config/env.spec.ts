@@ -28,6 +28,16 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow('stub');
   });
 
+  it('exige le compte de service FCM et interdit le push console en production', () => {
+    expect(() => validateEnv({ ...base, PUSH_PROVIDER: 'fcm' })).toThrow('FCM_SERVICE_ACCOUNT_JSON');
+    expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow('push');
+  });
+
+  it('JOBS_ENABLED est actif par défaut et se désactive explicitement', () => {
+    expect(validateEnv(base).JOBS_ENABLED).toBe(true);
+    expect(validateEnv({ ...base, JOBS_ENABLED: 'false' }).JOBS_ENABLED).toBe(false);
+  });
+
   it('refuse un secret JWT trop court', () => {
     expect(() => validateEnv({ ...base, JWT_ACCESS_SECRET: 'court' })).toThrow('Configuration invalide');
   });

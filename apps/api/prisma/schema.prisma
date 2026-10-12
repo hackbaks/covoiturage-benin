@@ -388,9 +388,12 @@ model Notification {
   dedupeKey String?             @unique
   status    NotificationStatus  @default(QUEUED)
   attempts  Int                 @default(0)
+  /// Bail d'envoi : tant qu'il n'est pas échu, aucun autre processus ne reprend cette notification.
+  lockedUntil DateTime?
   createdAt DateTime            @default(now())
 
   @@index([userId, createdAt])
+  @@index([status, lockedUntil])
 }
 
 model SavedSearch {

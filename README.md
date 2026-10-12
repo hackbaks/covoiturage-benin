@@ -52,6 +52,6 @@ Documentation de l'API : http://localhost:3000/api/docs (hors production).
 | 1. Socle (monorepo, API + auth OTP, schéma de données, back-office, mobile, CI) | Terminée |
 | 2. Profils, conducteurs, véhicules, documents, vérification admin | Terminée |
 | 3. Trajets, cartographie, recherche et matching | Terminée |
-| 4. Réservations, notifications, chat, évaluations | À faire |
+| 4. Réservations, notifications, chat, évaluations | Terminée |
 | 5. Sécurité utilisateur, signalements, back-office complet | À faire |
 | 6. Durcissement, tests de charge, déploiement | À faire |

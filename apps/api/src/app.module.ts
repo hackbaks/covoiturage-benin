@@ -17,6 +17,10 @@ import { SettingsModule } from './settings/settings.service';
 import { TripsModule } from './trips/trips.module';
 import { MatchingModule } from './matching/matching.module';
 import { PlacesModule } from './places/places.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { BookingsModule } from './bookings/bookings.module';
+import { MessagingModule } from './messaging/messaging.module';
+import { ReviewsModule } from './reviews/reviews.module';
 
 @Module({
   imports: [
@@ -40,6 +44,10 @@ import { PlacesModule } from './places/places.module';
     TripsModule,
     MatchingModule,
     PlacesModule,
+    NotificationsModule,
+    BookingsModule,
+    MessagingModule,
+    ReviewsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
