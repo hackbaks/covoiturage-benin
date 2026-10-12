@@ -25,7 +25,9 @@ const schema = z.object({
   PUBLIC_BASE_URL: z.string().url().default('http://localhost:3000'),
   SMS_PROVIDER: z.enum(['console']).default('console'),
   MAPS_PROVIDER: z.enum(['stub', 'google']).default('stub'),
-  PUSH_PROVIDER: z.enum(['console', 'fcm']).default('console'),
+  PUSH_PROVIDER: z.enum(['console', 'fcm', 'expo']).default('console'),
+  /** Jeton d'accès Expo (sécurité renforcée des notifications), facultatif. */
+  EXPO_ACCESS_TOKEN: z.string().optional(),
   FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
   /** Désactive les tâches périodiques (tests, scripts d'administration). */
   JOBS_ENABLED: z.preprocess((v) => !(v === false || v === 'false' || v === '0'), z.boolean()).default(true),

@@ -16,8 +16,9 @@ interface Row {
   handled: boolean;
   createdAt: string;
   handledAt: string | null;
-  lat: number;
-  lng: number;
+  /** Absentes quand le GPS de la personne était indisponible. */
+  lat: number | null;
+  lng: number | null;
   firstName: string | null;
   phone: string;
 }
@@ -41,9 +42,13 @@ export default async function Emergencies({ searchParams }: { searchParams: Prom
           <p>
             Téléphone : <a href={`tel:${e.phone}`}>{e.phone}</a>
             {' · '}
-            <a href={`https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lng}#map=16/${e.lat}/${e.lng}`} target="_blank" rel="noopener noreferrer">
-              Position ({e.lat.toFixed(4)}, {e.lng.toFixed(4)})
-            </a>
+            {e.lat !== null && e.lng !== null ? (
+              <a href={`https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lng}#map=16/${e.lat}/${e.lng}`} target="_blank" rel="noopener noreferrer">
+                Position ({e.lat.toFixed(4)}, {e.lng.toFixed(4)})
+              </a>
+            ) : (
+              <strong>Position indisponible : appelez la personne</strong>
+            )}
             {e.tripId && <> · <Link href={`/trips/${e.tripId}`} prefetch={false}>Trajet</Link></>}
             {' · '}
             <Link href={`/users/${e.userId}`} prefetch={false}>Profil</Link>

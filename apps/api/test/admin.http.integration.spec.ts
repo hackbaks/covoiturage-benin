@@ -267,6 +267,8 @@ run('Administration (HTTP, PostGIS)', () => {
       await api().post('/api/v1/reports').set('Authorization', sAuth).send({ reason: 'SAFETY', bookingId: booking.id }).expect(404);
 
       await api().post('/api/v1/emergency').set('Authorization', pAuth).send({ lat: 200, lng: 2 }).expect(400);
+      await api().post('/api/v1/emergency').set('Authorization', pAuth).send({ lat: 6.4 }).expect(400); // une coordonnée seule est incohérente
+      await api().post('/api/v1/emergency').set('Authorization', pAuth).send({ note: 'GPS indisponible' }).expect(200); // sans position : accepté
       const sos = await api().post('/api/v1/emergency').set('Authorization', pAuth).send({ lat: 6.4, lng: 2.4, tripId: trip.id }).expect(200);
       expect(sos.body.numbers.length).toBeGreaterThan(0);
       await api().post('/api/v1/emergency').set('Authorization', sAuth).send({ lat: 6.4, lng: 2.4, tripId: trip.id }).expect(404);

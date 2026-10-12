@@ -1,14 +1,38 @@
 # Application mobile (React Native / Expo)
 
-TypeScript, Expo Router, TanStack Query, axios, expo-secure-store.
-Projet autonome (hors workspace pnpm) pour éviter les conflits de résolution de Metro ; il utilise npm.
+Expo SDK 57, React Native 0.86, Expo Router, TanStack Query, axios, zustand, expo-secure-store, socket.io-client.
+Projet autonome (hors workspace pnpm) pour éviter les conflits de résolution de Metro ; il utilise npm (`.npmrc` : `legacy-peer-deps`).
 
 ```bash
 cd apps/mobile
 npm install
-npx expo start          # Expo Go ou émulateur
+npx expo start          # Expo Go, émulateur Android ou simulateur iOS
 npm run typecheck && npm test
 ```
 
-Variable : `EXPO_PUBLIC_API_URL` (par défaut `http://localhost:3000/api/v1`; sur émulateur Android utiliser `http://10.0.2.2:3000/api/v1`).
-Builds de production : EAS Build (`eas build`).
+## Configuration
+| Variable | Rôle |
+|---|---|
+| `EXPO_PUBLIC_API_URL` | URL de l'API (défaut `http://localhost:3000/api/v1`). Émulateur Android : `http://10.0.2.2:3000/api/v1`. Appareil réel : l'IP du poste. |
+
+## Essayer avec des données de démonstration
+```bash
+pnpm --filter @covoiturage/api seed:demo   # conducteur +22901000001, passager +22901000002, admin +22901000003, trajet Cotonou → Porto-Novo
+```
+En développement (`SMS_PROVIDER=console`), le code OTP s'affiche dans les journaux de l'API. Le script est refusé en production.
+
+## Écrans
+Connexion par OTP, profil, recherche et résultats, détail du trajet, réservation, mes réservations, chat (temps réel avec repli par requêtes), évaluations,
+parcours conducteur (candidature, véhicule, publication, suivi du trajet), signalement, SOS, personnes bloquées.
+
+## Points de conception
+- Jetons dans `expo-secure-store` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`) ; rafraîchissement unique en cas de requêtes concurrentes ; une panne réseau au démarrage ne déconnecte pas.
+- Notifications push via le service Expo (`PUSH_PROVIDER=expo` côté API) ; les liens profonds viennent du champ `data` (`routeForNotification`).
+- SOS : la position est facultative. Sans GPS l'alerte part quand même ; l'équipe est invitée à appeler la personne. L'application ne promet aucune intervention.
+- Heure du Bénin (UTC+1) calculée explicitement, numéros normalisés au format béninois.
+
+## Limites connues
+Pas de carte intégrée (lieux en texte avec autocomplétion), pas de suivi de position en arrière-plan, accusés de réception push Expo non relevés.
+
+## Builds
+EAS Build (`eas build`) ; voir l'étape 8 du plan pour la publication.

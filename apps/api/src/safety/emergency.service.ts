@@ -35,10 +35,12 @@ export class EmergencyService {
 
     if (!eventId) {
       eventId = randomUUID();
+      const hasPosition = typeof dto.lat === 'number' && typeof dto.lng === 'number';
       await this.prisma.$executeRaw(Prisma.sql`
         INSERT INTO "EmergencyEvent" ("id","userId","tripId","position","note","handled")
         VALUES (${eventId}, ${userId}, ${dto.tripId ?? null},
-                ST_SetSRID(ST_MakePoint(${dto.lng}::float8, ${dto.lat}::float8), 4326)::geography, ${dto.note ?? null}, false)`);
+                ${hasPosition ? Prisma.sql`ST_SetSRID(ST_MakePoint(${dto.lng}::float8, ${dto.lat}::float8), 4326)::geography` : Prisma.sql`NULL`},
+                ${dto.note ?? null}, false)`);
       await this.audit.record(userId, 'EMERGENCY_TRIGGERED', { type: 'EmergencyEvent', id: eventId });
 
       const staff = await this.prisma.adminRole.findMany({

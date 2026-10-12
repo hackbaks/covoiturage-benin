@@ -1,5 +1,6 @@
 import { Global, Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ExpoPushProvider } from './expo-push.provider';
 import { FcmPushProvider, ConsolePushProvider, PushProvider } from './push.provider';
 import { NotificationsService } from './notifications.service';
 import type { Env } from '../config/env';
@@ -11,7 +12,9 @@ import type { Env } from '../config/env';
       provide: PushProvider,
       inject: [ConfigService],
       useFactory: async (config: ConfigService<Env, true>): Promise<PushProvider> => {
-        if (config.get('PUSH_PROVIDER', { infer: true }) !== 'fcm') return new ConsolePushProvider();
+        const kind = config.get('PUSH_PROVIDER', { infer: true });
+        if (kind === 'expo') return new ExpoPushProvider(config.get('EXPO_ACCESS_TOKEN', { infer: true }));
+        if (kind !== 'fcm') return new ConsolePushProvider();
         // firebase-admin n'est chargé que si FCM est réellement configuré.
         const { initializeApp, cert } = await import('firebase-admin/app');
         const { getMessaging } = await import('firebase-admin/messaging');

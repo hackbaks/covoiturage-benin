@@ -33,6 +33,21 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow('push');
   });
 
+  it('accepte Expo comme fournisseur push en production', () => {
+    const prod = { ...base, NODE_ENV: 'production', SMS_PROVIDER: 'console', S3_ACCESS_KEY: 'k', S3_SECRET_KEY: 's', MAPS_PROVIDER: 'google', GOOGLE_MAPS_API_KEY: 'g' };
+    const messageOf = (cfg: Record<string, unknown>) => {
+      try {
+        validateEnv(cfg);
+        return '';
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    // Expo n'est pas refusé en production (seul le SMS simulé de ce jeu de test l'est) ; le push console, si.
+    expect(messageOf({ ...prod, PUSH_PROVIDER: 'expo' })).not.toContain('push');
+    expect(messageOf({ ...prod, PUSH_PROVIDER: 'console' })).toContain('push');
+  });
+
   it('JOBS_ENABLED est actif par défaut et se désactive explicitement', () => {
     expect(validateEnv(base).JOBS_ENABLED).toBe(true);
     expect(validateEnv({ ...base, JOBS_ENABLED: 'false' }).JOBS_ENABLED).toBe(false);

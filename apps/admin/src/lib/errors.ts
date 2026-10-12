@@ -29,6 +29,6 @@ const STATUS_MESSAGES: Record<number, string> = {
 export function errorMessage(status: number, body: unknown): string {
   const fromApi = messageOf(body, '');
   // « Forbidden » / « Not Found » bruts de NestJS ne disent rien à l'utilisateur.
-  if (fromApi && !/^(forbidden|not found|bad request|unauthorized|conflict|internal server error)$/i.test(fromApi)) return fromApi;
+  if (fromApi && !/^(forbidden|not found|bad request|unauthorized|conflict|internal server error|too many requests)$|exception/i.test(fromApi)) return fromApi;
   return STATUS_MESSAGES[status] ?? "Une erreur est survenue. Réessayez.";
 }

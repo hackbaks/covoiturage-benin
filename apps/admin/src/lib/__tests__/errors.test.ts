@@ -31,5 +31,6 @@ describe('errorMessage', () => {
     expect(errorMessage(404, { message: 'Not Found' })).toBe('Élément introuvable.');
     expect(errorMessage(409, null)).toContain('plus possible');
     expect(errorMessage(500, null)).toContain('Réessayez');
+    expect(errorMessage(429, { message: 'ThrottlerException: Too Many Requests' })).toBe('Trop de demandes. Patientez un instant.');
   });
 });

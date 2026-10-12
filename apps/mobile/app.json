@@ -8,15 +8,43 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "bj.covoiturage.app",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
-      "package": "bj.covoiturage.app"
+      "package": "bj.covoiturage.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "POST_NOTIFICATIONS"
+      ]
     },
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-status-bar"
+      "expo-document-picker",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Covoiturage Bénin utilise ta position pour te proposer des trajets proches, envoyer une alerte d'urgence et, pendant un trajet, la partager avec tes proches."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Covoiturage Bénin accède à tes photos pour ajouter tes documents et ta photo de profil.",
+          "cameraPermission": "Covoiturage Bénin utilise l'appareil photo pour photographier tes documents."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0b7a4b"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

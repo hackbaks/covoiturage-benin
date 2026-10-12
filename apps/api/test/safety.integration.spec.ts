@@ -114,6 +114,15 @@ run('Sécurité utilisateur (PostGIS)', () => {
       expect(await s.prisma.notification.count({ where: { userId: staff.id, type: 'EMERGENCY_ALERT' } })).toBe(1);
     });
 
+    it('accepte une alerte sans position (GPS indisponible) et ne fabrique aucune coordonnée', async () => {
+      const u = await fx.user();
+      const r = await s.emergency.trigger(u.id, { note: 'Position indisponible' });
+      const rows = await s.prisma.$queryRaw<{ lat: number | null; lng: number | null }[]>`SELECT ST_Y(position::geometry) AS lat, ST_X(position::geometry) AS lng FROM "EmergencyEvent" WHERE id = ${r.eventId}`;
+      expect(rows[0]).toEqual({ lat: null, lng: null });
+      const list = (await s.adminModeration.listEmergencies(false)) as { id: string; lat: number | null }[];
+      expect(list.find((e) => e.id === r.eventId)?.lat).toBeNull();
+    });
+
     it("refuse un trajet auquel l'utilisateur ne participe pas", async () => {
       const { trip } = await accepted();
       const stranger = await fx.user();

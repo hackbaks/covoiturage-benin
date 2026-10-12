@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsLatitude, IsLongitude, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsIn, IsLatitude, IsLongitude, IsOptional, IsString, IsUUID, MaxLength, ValidateIf } from 'class-validator';
 
 export const REPORT_REASONS = ['SAFETY', 'HARASSMENT', 'DANGEROUS_DRIVING', 'FRAUD', 'NO_SHOW', 'OVERCHARGING', 'OTHER'] as const;
 
@@ -17,8 +17,9 @@ export class BlockDto {
 }
 
 export class EmergencyDto {
-  @ApiProperty() @Type(() => Number) @IsLatitude() lat: number;
-  @ApiProperty() @Type(() => Number) @IsLongitude() lng: number;
+  /** Position facultative (GPS indisponible) : l'alerte est envoyée quand même. Si l'une est fournie, l'autre l'est aussi. */
+  @ApiProperty({ required: false }) @ValidateIf((o: EmergencyDto) => o.lat !== undefined || o.lng !== undefined) @Type(() => Number) @IsLatitude() lat?: number;
+  @ApiProperty({ required: false }) @ValidateIf((o: EmergencyDto) => o.lat !== undefined || o.lng !== undefined) @Type(() => Number) @IsLongitude() lng?: number;
   @ApiProperty({ required: false }) @IsOptional() @IsUUID() tripId?: string;
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(300) note?: string;
 }

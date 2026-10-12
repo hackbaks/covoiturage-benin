@@ -55,7 +55,7 @@ Documentation de l'API : http://localhost:3000/api/docs (hors production).
 | 4. Réservations, notifications, chat, évaluations | Terminée |
 | 5. Sécurité utilisateur (signalements, blocage, urgence, partage de trajet, détection d'abus) et API d'administration | Terminée |
 | 6. Back-office web (Next.js) complet | Terminée — [apps/admin](apps/admin/README.md) |
-| 7. Application mobile (React Native) complète | À faire |
+| 7. Application mobile (React Native) complète | Terminée — [apps/mobile](apps/mobile/README.md) |
 | 8. Durcissement, tests de charge, conteneurs et déploiement | À faire |
 
 ### Créer le premier super-administrateur

@@ -65,7 +65,7 @@ export class AdminModerationService {
   async listEmergencies(handled?: boolean) {
     return this.prisma.$queryRaw<unknown[]>(Prisma.sql`
       SELECT e.id, e."userId", e."tripId", e.note, e.handled, e."createdAt", e."handledAt",
-             ST_Y(e.position::geometry) AS lat, ST_X(e.position::geometry) AS lng,
+             ST_Y(e.position::geometry) AS lat, ST_X(e.position::geometry) AS lng, -- NULL si la position était indisponible
              u."firstName", u.phone
       FROM "EmergencyEvent" e JOIN "User" u ON u.id = e."userId"
       ${handled === undefined ? Prisma.empty : Prisma.sql`WHERE e.handled = ${handled}`}

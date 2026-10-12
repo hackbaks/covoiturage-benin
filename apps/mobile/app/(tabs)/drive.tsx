@@ -1,0 +1,84 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { Alert, RefreshControl, ScrollView, View } from 'react-native';
+import { apiErrorMessage, getDriver, httpStatus, myRecurring, myTrips, stopRecurring } from '../../src/api';
+import { formatDateTime, weekdaysLabel } from '../../src/lib/datetime';
+import { TRIP_LABELS, tripTone, VERIFICATION_LABELS, verificationTone } from '../../src/lib/format';
+import { Badge, Banner, Body, Button, Card, Empty, H1, H2, Row } from '../../src/ui/kit';
+import { QueryView } from '../../src/ui/QueryView';
+import { useTheme } from '../../src/ui/theme';
+
+export default function Drive() {
+  const t = useTheme();
+  const qc = useQueryClient();
+  const driver = useQuery({
+    queryKey: ['driver'],
+    queryFn: () => getDriver().catch((e) => (httpStatus(e) === 404 || httpStatus(e) === 403 ? null : Promise.reject(e))),
+  });
+  const trips = useQuery({ queryKey: ['my-trips'], queryFn: () => myTrips(), enabled: !!driver.data });
+  const rules = useQuery({ queryKey: ['recurring'], queryFn: myRecurring, enabled: !!driver.data });
+  const stop = useMutation({
+    mutationFn: stopRecurring,
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ['recurring'] });
+      void qc.invalidateQueries({ queryKey: ['my-trips'] });
+      if (r.keptWithBookings) Alert.alert('Trajet régulier arrêté', `${r.keptWithBookings} départ(s) déjà réservé(s) restent actifs : annule-les toi-même si besoin.`);
+    },
+    onError: (e) => Alert.alert('Erreur', apiErrorMessage(e)),
+  });
+
+  const upcoming = (trips.data ?? []).filter((x) => x.status === 'SCHEDULED' || x.status === 'IN_PROGRESS').sort((a, b) => a.departureAt.localeCompare(b.departureAt));
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: t.bg }}
+      contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}
+      refreshControl={<RefreshControl refreshing={driver.isRefetching} onRefresh={() => { void driver.refetch(); void trips.refetch(); void rules.refetch(); }} />}
+    >
+      <H1>Conduire</H1>
+      <QueryView query={driver}>
+        {(d) =>
+          !d ? (
+            <Empty title="Partage tes trajets" text="Tu fais déjà un trajet régulier ? Propose tes places libres et partage les frais. Ton dossier est vérifié avant ta première publication." action={<Button title="Devenir conducteur" onPress={() => router.push('/driver/apply')} />} />
+          ) : (
+            <View style={{ gap: 12 }}>
+              <Card onPress={() => router.push('/driver/apply')} accessibilityLabel="Voir mon dossier conducteur">
+                <Row wrap>
+                  <H2>Mon dossier</H2>
+                  <Badge text={d.suspended ? 'Suspendu' : VERIFICATION_LABELS[d.verificationStatus]} tone={d.suspended ? 'bad' : verificationTone(d.verificationStatus)} />
+                </Row>
+                {!d.eligibility.eligible && d.eligibility.reasons.map((r) => <Body key={r} muted small>• {r}</Body>)}
+                {d.rejectionReason && <Banner tone="warn">{d.rejectionReason}</Banner>}
+              </Card>
+
+              <Button title="Proposer un trajet" onPress={() => router.push('/driver/trip-new')} disabled={!d.eligibility.eligible} />
+              {!d.eligibility.eligible && <Body small muted>La publication est disponible dès que ton dossier est vérifié et complet.</Body>}
+
+              <H2>Mes prochains trajets</H2>
+              {upcoming.length === 0 ? (
+                <Body muted>Aucun trajet à venir.</Body>
+              ) : (
+                upcoming.map((x) => (
+                  <Card key={x.id} onPress={() => router.push({ pathname: '/driver/trip/[id]', params: { id: x.id } })} accessibilityLabel={`Trajet ${x.originLabel} vers ${x.destinationLabel}`}>
+                    <Badge text={TRIP_LABELS[x.status]} tone={tripTone(x.status)} />
+                    <Body>{x.originLabel} → {x.destinationLabel}</Body>
+                    <Body muted>{formatDateTime(x.departureAt)} · {x.seatsTotal - x.seatsAvailable}/{x.seatsTotal} place(s) réservée(s)</Body>
+                  </Card>
+                ))
+              )}
+
+              {(rules.data ?? []).filter((r) => r.active).length > 0 && <H2>Trajets réguliers</H2>}
+              {(rules.data ?? []).filter((r) => r.active).map((r) => (
+                <Card key={r.id}>
+                  <Body>{r.originLabel} → {r.destinationLabel}</Body>
+                  <Body muted>{weekdaysLabel(r.weekdays)} · {r.departureTime}</Body>
+                  <Button title="Arrêter ce trajet régulier" variant="secondary" onPress={() => Alert.alert('Arrêter ce trajet régulier ?', 'Les prochains départs sans réservation sont annulés.', [{ text: 'Garder', style: 'cancel' }, { text: 'Arrêter', style: 'destructive', onPress: () => stop.mutate(r.id) }])} loading={stop.isPending && stop.variables === r.id} />
+                </Card>
+              ))}
+            </View>
+          )
+        }
+      </QueryView>
+    </ScrollView>
+  );
+}

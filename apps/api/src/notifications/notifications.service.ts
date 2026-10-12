@@ -9,6 +9,17 @@ import { CRITICAL_TYPES, render, toSms } from './templates';
 import type { Env } from '../config/env';
 
 export const MAX_ATTEMPTS = 5;
+
+/**
+ * Données jointes à la notification push : le type et, quand ils existent, les identifiants qui permettent à
+ * l'application d'ouvrir le bon écran. Jamais de contenu personnel (le texte visible est déjà dans le titre et le corps).
+ */
+export function pushData(type: string, payload: unknown): Record<string, string> {
+  const data: Record<string, string> = { type };
+  const p = (payload ?? {}) as Record<string, unknown>;
+  for (const key of ['bookingId', 'tripId'] as const) if (typeof p[key] === 'string') data[key] = p[key] as string;
+  return data;
+}
 /** Durée pendant laquelle une notification réservée n'est reprise par personne d'autre. */
 const LEASE_SECONDS = 120;
 /** Délai avant une nouvelle tentative après un échec : croît avec le nombre de tentatives. */
@@ -94,7 +105,7 @@ export class NotificationsService {
 
       const tokens = user.deviceTokens.map((t) => t.token);
       if (prefs.allowPush && tokens.length) {
-        const res = await this.push.send(tokens, message.title, message.body, { type: n.type });
+        const res = await this.push.send(tokens, message.title, message.body, pushData(n.type, n.payload));
         if (res.invalidTokens.length) {
           await this.prisma.deviceToken.deleteMany({ where: { token: { in: res.invalidTokens } } });
         }

@@ -1,12 +1,97 @@
-import { Stack } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { isRetryable } from '../src/api';
+import { needsOnboarding, useAuth } from '../src/auth/store';
+import { usePushRegistration } from '../src/push/register';
+import { Body, Button, H1, Loading } from '../src/ui/kit';
+import { useTheme } from '../src/ui/theme';
 
-const queryClient = new QueryClient();
+function makeClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        // Nouvelle tentative seulement pour une panne (réseau, 5xx) : une erreur 404/409 ne se règle pas en réessayant.
+        retry: (count, error) => count < 2 && isRetryable(error),
+      },
+      mutations: { retry: false },
+    },
+  });
+}
 
 export default function RootLayout() {
+  const [queryClient] = useState(makeClient);
+  const theme = useTheme();
+  const { status, user, error, bootstrap } = useAuth();
+
+  useEffect(() => {
+    void bootstrap();
+  }, [bootstrap]);
+
+  // Le client de requêtes ne doit jamais conserver les données d'une personne après sa déconnexion.
+  useEffect(() => {
+    if (status === 'signedOut') queryClient.clear();
+  }, [status, queryClient]);
+
+  usePushRegistration(status === 'signedIn' && !needsOnboarding(user));
+
+  if (status === 'loading') {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: theme.bg }}>
+        <Loading label="Ouverture…" />
+      </View>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16, backgroundColor: theme.bg }}>
+        <H1>Pas de connexion</H1>
+        <Body>{error}</Body>
+        <Button title="Réessayer" onPress={() => void bootstrap()} />
+      </View>
+    );
+  }
+
+  const signedIn = status === 'signedIn';
+  const onboarding = signedIn && needsOnboarding(user);
+  const ready = signedIn && !onboarding;
+  const header = { headerStyle: { backgroundColor: theme.surface }, headerTintColor: theme.text, headerShadowVisible: false, headerBackTitle: 'Retour' };
+
   return (
-    <QueryClientProvider client={queryClient}>
-      <Stack screenOptions={{ headerTitle: 'Covoiturage Bénin' }} />
-    </QueryClientProvider>
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <StatusBar style={theme.dark ? 'light' : 'dark'} />
+        <Stack screenOptions={header}>
+          <Stack.Protected guard={!signedIn}>
+            <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+          </Stack.Protected>
+          <Stack.Protected guard={onboarding}>
+            <Stack.Screen name="onboarding" options={{ title: 'Bienvenue', headerBackVisible: false }} />
+          </Stack.Protected>
+          <Stack.Protected guard={ready}>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="search" options={{ title: 'Chercher un trajet' }} />
+            <Stack.Screen name="results" options={{ title: 'Trajets proposés' }} />
+            <Stack.Screen name="trip/[id]" options={{ title: 'Trajet' }} />
+            <Stack.Screen name="booking/[id]" options={{ title: 'Ma réservation' }} />
+            <Stack.Screen name="chat/[bookingId]" options={{ title: 'Messages' }} />
+            <Stack.Screen name="review/[bookingId]" options={{ title: 'Évaluer le trajet', presentation: 'modal' }} />
+            <Stack.Screen name="driver/apply" options={{ title: 'Devenir conducteur' }} />
+            <Stack.Screen name="driver/vehicle-new" options={{ title: 'Ajouter un véhicule' }} />
+            <Stack.Screen name="driver/trip-new" options={{ title: 'Proposer un trajet' }} />
+            <Stack.Screen name="driver/trip/[id]" options={{ title: 'Mon trajet' }} />
+            <Stack.Screen name="sos" options={{ title: 'Urgence', presentation: 'modal' }} />
+            <Stack.Screen name="report" options={{ title: 'Signaler', presentation: 'modal' }} />
+            <Stack.Screen name="edit-profile" options={{ title: 'Mon profil' }} />
+            <Stack.Screen name="blocked" options={{ title: 'Personnes bloquées' }} />
+          </Stack.Protected>
+        </Stack>
+      </QueryClientProvider>
+    </SafeAreaProvider>
   );
 }
