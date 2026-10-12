@@ -1,5 +1,6 @@
 import { Global, Injectable, Module } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { AbuseThresholds, DEFAULT_THRESHOLDS } from '../abuse/abuse.rules';
 import { DEFAULT_FARE_SETTINGS, FareSettings } from '../trips/fare';
 
 const TTL_MS = 60_000;
@@ -22,6 +23,22 @@ export class SettingsService {
 
   async fare(): Promise<FareSettings> {
     return { ...DEFAULT_FARE_SETTINGS, ...(await this.raw<Partial<FareSettings>>('fare', {})) };
+  }
+
+  /**
+   * Numéros d'urgence affichés par l'application. Valeurs par défaut À VÉRIFIER avant la mise en
+   * production (et modifiables depuis le back-office) : l'application n'appelle pas les secours.
+   */
+  async emergencyNumbers(): Promise<{ label: string; number: string }[]> {
+    return this.raw('emergency.numbers', [
+      { label: 'Police / Gendarmerie', number: '117' },
+      { label: 'Sapeurs-pompiers', number: '118' },
+      { label: 'Urgence médicale', number: '112' },
+    ]);
+  }
+
+  async abuseThresholds(): Promise<AbuseThresholds> {
+    return { ...DEFAULT_THRESHOLDS, ...(await this.raw<Partial<AbuseThresholds>>('abuse', {})) };
   }
 
   /** Délai accordé au conducteur pour répondre à une demande de place (heures). */

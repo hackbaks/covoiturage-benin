@@ -94,6 +94,19 @@ describe('AuthService', () => {
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
   });
 
+  it("conserve la date de connexion d'origine lors de la rotation du refresh token", async () => {
+    const { service, prisma } = build();
+    const original = new Date('2026-10-12T06:00:00Z');
+    const secret = 'secret-de-test';
+    const hash = (service as any).hash(secret);
+    prisma.authSession.findUnique.mockResolvedValue({
+      id: 's1', userId: 'u1', refreshTokenHash: hash, revokedAt: null, deviceInfo: null,
+      authenticatedAt: original, expiresAt: new Date(Date.now() + 10_000),
+    });
+    await service.refresh(`s1.${secret}`);
+    expect(prisma.authSession.create.mock.calls[0][0].data.authenticatedAt).toEqual(original);
+  });
+
   it('révoque la session si un refresh token invalide est présenté', async () => {
     const { service, prisma } = build();
     prisma.authSession.findUnique.mockResolvedValue({

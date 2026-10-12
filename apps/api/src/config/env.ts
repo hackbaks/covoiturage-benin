@@ -19,6 +19,10 @@ const schema = z.object({
   S3_SECRET_KEY: z.string().default('minioadmin'),
   S3_FORCE_PATH_STYLE: z.preprocess((v) => v === true || v === 'true', z.boolean()).default(false),
   DOCUMENT_EXPIRY_WARNING_DAYS: z.coerce.number().default(30),
+  /** Durée maximale d'une session d'administration avant nouvelle authentification par OTP. */
+  ADMIN_SESSION_MAX_HOURS: z.coerce.number().min(1).max(72).default(12),
+  /** Adresse publique de l'API (liens de partage de trajet). */
+  PUBLIC_BASE_URL: z.string().url().default('http://localhost:3000'),
   SMS_PROVIDER: z.enum(['console']).default('console'),
   MAPS_PROVIDER: z.enum(['stub', 'google']).default('stub'),
   PUSH_PROVIDER: z.enum(['console', 'fcm']).default('console'),

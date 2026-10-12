@@ -93,6 +93,7 @@ run('Base de données (PostGIS)', () => {
     await prisma.trip.deleteMany({ where: { id: { in: tripIds } } });
     await prisma.recurringTrip.deleteMany({ where: { driverId: { in: userIds } } });
     await prisma.notification.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.searchEvent.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.block.deleteMany({ where: { OR: [{ blockerId: { in: userIds } }, { blockedId: { in: userIds } }] } });
     await prisma.vehicle.deleteMany({ where: { driverId: { in: userIds } } });
     await prisma.driverDocument.deleteMany({ where: { driverId: { in: userIds } } });
@@ -250,6 +251,6 @@ run('Base de données (PostGIS)', () => {
     await expect(trips.create(driverId, tripInput({ departureAt: new Date(Date.now() + 50 * 3_600_000) }))).rejects.toBeInstanceOf(
       UnprocessableEntityException,
     );
-    await settings.set('limits.tripsPer24h', 6);
+    await prisma.setting.deleteMany({ where: { key: 'limits.tripsPer24h' } }); // retour aux valeurs par défaut
   });
 });

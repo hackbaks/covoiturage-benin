@@ -125,6 +125,8 @@ model AuthSession {
   expiresAt        DateTime
   revokedAt        DateTime?
   createdAt        DateTime  @default(now())
+  /// Date de la connexion par OTP d'origine, conservée à travers les rotations du jeton de rafraîchissement.
+  authenticatedAt  DateTime  @default(now())
 
   @@index([userId])
 }
@@ -248,6 +250,8 @@ model Trip {
 
   waypoints TripWaypoint[]
   bookings  Booking[]
+  shares    TripShare[]
+  location  TripLocation?
 
   @@unique([recurringId, departureAt])
   @@index([status, departureAt])
@@ -351,11 +355,17 @@ model Report {
   target     User?        @relation("ReportTarget", fields: [targetId], references: [id])
   tripId     String?
   messageId  String?
+  bookingId  String?
   reason     String
   details    String?
   status     ReportStatus @default(OPEN)
   resolution String?
+  handledBy  String?
+  handledAt  DateTime?
   createdAt  DateTime     @default(now())
+
+  @@index([status, createdAt])
+  @@index([targetId])
 }
 
 model Block {
@@ -375,7 +385,11 @@ model EmergencyEvent {
   position  Unsupported("geography(Point,4326)")?
   handled   Boolean                               @default(false)
   note      String?
+  handledBy String?
+  handledAt DateTime?
   createdAt DateTime                              @default(now())
+
+  @@index([handled, createdAt])
 }
 
 model Notification {
@@ -420,4 +434,61 @@ model AuditLog {
   createdAt  DateTime @default(now())
 
   @@index([actorId, createdAt])
+}
+
+enum AbuseStatus {
+  OPEN
+  DISMISSED
+  ACTIONED
+}
+
+/// Lien de partage de trajet avec un proche. Seul le hachage du jeton est conservé.
+model TripShare {
+  id        String    @id @default(uuid())
+  tripId    String
+  trip      Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  userId    String
+  tokenHash String    @unique
+  label     String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([tripId])
+  @@index([userId])
+}
+
+/// Dernière position connue du conducteur pendant le trajet (partagée uniquement via un lien de partage).
+model TripLocation {
+  tripId    String                               @id
+  trip      Trip                                 @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  position  Unsupported("geography(Point,4326)")
+  updatedAt DateTime
+}
+
+/// Comportement inhabituel détecté automatiquement, à examiner par la modération.
+model AbuseFlag {
+  id         String      @id @default(uuid())
+  userId     String
+  kind       String
+  /// Jour (AAAA-MM-JJ) : au plus un signalement par type, par utilisateur et par jour.
+  day        String
+  details    Json
+  status     AbuseStatus @default(OPEN)
+  resolvedBy String?
+  note       String?
+  createdAt  DateTime    @default(now())
+
+  @@unique([userId, kind, day])
+  @@index([status, createdAt])
+}
+
+/// Journal minimal des recherches, pour mesurer le taux de matching. Aucune position n'est conservée.
+model SearchEvent {
+  id          String   @id @default(uuid())
+  userId      String
+  resultCount Int
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
 }

@@ -53,5 +53,18 @@ Documentation de l'API : http://localhost:3000/api/docs (hors production).
 | 2. Profils, conducteurs, véhicules, documents, vérification admin | Terminée |
 | 3. Trajets, cartographie, recherche et matching | Terminée |
 | 4. Réservations, notifications, chat, évaluations | Terminée |
-| 5. Sécurité utilisateur, signalements, back-office complet | À faire |
-| 6. Durcissement, tests de charge, déploiement | À faire |
+| 5. Sécurité utilisateur (signalements, blocage, urgence, partage de trajet, détection d'abus) et API d'administration | Terminée |
+| 6. Back-office web (Next.js) complet | À faire |
+| 7. Application mobile (React Native) complète | À faire |
+| 8. Durcissement, tests de charge, conteneurs et déploiement | À faire |
+
+### Créer le premier super-administrateur
+```bash
+pnpm --filter @covoiturage/api admin:create +22901XXXXXXXX
+```
+Le compte se connecte ensuite par OTP. Les administrateurs doivent se reconnecter après 12 h (`ADMIN_SESSION_MAX_HOURS`).
+
+### Points à valider avant la production
+- Les **numéros d'urgence** par défaut (117, 118, 112) sont modifiables dans le back-office : à vérifier auprès des autorités.
+- Le **barème de participation** et les **seuils anti-abus** sont des valeurs de départ, à fixer après validation du cadre de partage de frais.
+- Les paramètres sont mis en cache 60 s par instance de l'API : un changement peut mettre jusqu'à une minute à se propager.

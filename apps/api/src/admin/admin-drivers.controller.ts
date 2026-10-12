@@ -1,9 +1,9 @@
-import { Body, Controller, DefaultValuePipe, Get, HttpCode, Param, ParseEnumPipe, ParseIntPipe, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { VerificationStatus } from '@prisma/client';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AdminRoles, RolesGuard } from '../auth/roles.guard';
+import { DriversQuery } from '../common/query.dto';
 import { ReviewDriverDto } from '../drivers/drivers.dto';
 import { AdminDriversService } from './admin-drivers.service';
 
@@ -21,12 +21,8 @@ export class AdminDriversController {
   constructor(private readonly service: AdminDriversService) {}
 
   @Get()
-  list(
-    @Query('status', new ParseEnumPipe(VerificationStatus, { optional: true })) status?: VerificationStatus,
-    @Query('take', new DefaultValuePipe(50), ParseIntPipe) take?: number,
-    @Query('skip', new DefaultValuePipe(0), ParseIntPipe) skip?: number,
-  ) {
-    return this.service.list(status, take, skip);
+  list(@Query() q: DriversQuery) {
+    return this.service.list(q.status, q.take ?? 50, q.skip ?? 0);
   }
 
   @Get(':id')

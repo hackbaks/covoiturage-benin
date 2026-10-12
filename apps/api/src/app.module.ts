@@ -21,6 +21,8 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { ReviewsModule } from './reviews/reviews.module';
+import { SafetyModule } from './safety/safety.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -48,6 +50,8 @@ import { ReviewsModule } from './reviews/reviews.module';
     BookingsModule,
     MessagingModule,
     ReviewsModule,
+    SafetyModule,
+    AdminModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

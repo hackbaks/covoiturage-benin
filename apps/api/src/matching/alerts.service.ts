@@ -50,7 +50,7 @@ export class AlertsService {
         windowMin: 90,
         seats: c.seats ?? 1,
         maxWalkM: 1500,
-      });
+      }, { log: false });
       if (!results.length) continue;
       await this.notifications.enqueue(alert.userId, 'ALERT_TRIP_AVAILABLE', { tripId: results[0].tripId, alertId: alert.id }, `alert:${alert.id}:${results[0].tripId}`);
       await this.prisma.savedSearch.update({ where: { id: alert.id }, data: { active: false } }); // une seule alerte par recherche

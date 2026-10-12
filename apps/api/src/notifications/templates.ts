@@ -11,6 +11,7 @@ export const CRITICAL_TYPES = new Set([
   'BOOKING_CANCELLED',
   'TRIP_CANCELLED',
   'TRIP_REMINDER',
+  'EMERGENCY_ALERT',
 ]);
 
 type Payload = Record<string, unknown>;
@@ -26,7 +27,7 @@ const TEMPLATES: Record<string, (p: Payload) => Rendered> = {
   BOOKING_EXPIRED: () => ({ title: 'Demande expirée', body: "Le conducteur n'a pas répondu à temps. Essayez un autre trajet." }),
   BOOKING_CANCELLED: (p) => ({
     title: 'Réservation annulée',
-    body: p.by === 'DRIVER' ? 'Le conducteur a annulé la réservation.' : 'Le passager a annulé sa réservation.',
+    body: p.by === 'DRIVER' ? 'Le conducteur a annulé la réservation.' : p.by === 'SYSTEM' ? 'La réservation a été annulée.' : 'Le passager a annulé sa réservation.',
   }),
   TRIP_CANCELLED: () => ({ title: 'Trajet annulé', body: 'Le conducteur a annulé ce trajet.' }),
   TRIP_REMINDER: (p) => ({ title: 'Départ bientôt', body: `Rappel : départ dans ${p.minutes ?? 60} minutes. Point de rendez-vous : ${str(p.pickup, 'voir le trajet')}.` }),
@@ -38,6 +39,7 @@ const TEMPLATES: Record<string, (p: Payload) => Rendered> = {
   DRIVER_REJECTED: (p) => ({ title: 'Dossier refusé', body: str(p.note, 'Votre dossier conducteur a été refusé.') }),
   DOCUMENT_EXPIRING: (p) => ({ title: 'Document bientôt expiré', body: `Votre ${str(p.documentType, 'document')} expire bientôt. Mettez-le à jour.` }),
   DOCUMENT_EXPIRED: () => ({ title: 'Document expiré', body: 'Votre compte conducteur est suspendu tant que vos pièces ne sont pas à jour.' }),
+  EMERGENCY_ALERT: () => ({ title: 'ALERTE URGENCE', body: 'Un utilisateur a déclenché une alerte. Ouvrez le back-office.' }),
   ALERT_TRIP_AVAILABLE: () => ({ title: 'Un trajet correspond à votre alerte', body: 'Un nouveau trajet compatible vient d’être publié.' }),
 };
 

@@ -42,7 +42,17 @@ const iso = (d: Date) => d.toISOString();
 export class MatchingService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async search(userId: string, p: SearchParams) {
+  /** `log: false` pour les recherches automatiques (alertes) : seules les recherches des utilisateurs comptent. */
+  async search(userId: string, p: SearchParams, opts: { log?: boolean } = {}) {
+    const out = await this.run(userId, p);
+    if (opts.log !== false) {
+      // Journal anonyme (nombre de résultats seulement) : ne doit jamais faire échouer la recherche.
+      void this.prisma.searchEvent.create({ data: { userId, resultCount: out.results.length } }).catch(() => undefined);
+    }
+    return out;
+  }
+
+  private async run(userId: string, p: SearchParams) {
     const from = new Date(p.departAt.getTime() - p.windowMin * 60_000);
     const to = new Date(p.departAt.getTime() + p.windowMin * 60_000);
 

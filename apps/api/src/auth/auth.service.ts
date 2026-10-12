@@ -100,7 +100,8 @@ export class AuthService {
       data: { revokedAt: new Date() },
     });
     if (rotated.count !== 1) throw new UnauthorizedException();
-    return this.issueTokens(session.userId, session.deviceInfo ?? undefined);
+    // La date de connexion d'origine est conservée : une rotation ne « rafraîchit » pas l'authentification.
+    return this.issueTokens(session.userId, session.deviceInfo ?? undefined, session.authenticatedAt);
   }
 
   async logout(refreshToken: string): Promise<void> {
@@ -109,13 +110,14 @@ export class AuthService {
     await this.prisma.authSession.updateMany({ where: { id: sessionId, revokedAt: null }, data: { revokedAt: new Date() } });
   }
 
-  private async issueTokens(userId: string, deviceInfo?: string): Promise<TokenPair> {
+  private async issueTokens(userId: string, deviceInfo?: string, authenticatedAt?: Date): Promise<TokenPair> {
     const secret = randomBytes(32).toString('hex');
     const days = this.config.get('REFRESH_TTL_DAYS', { infer: true });
     const session = await this.prisma.authSession.create({
       data: {
         userId,
         deviceInfo,
+        ...(authenticatedAt ? { authenticatedAt } : {}),
         refreshTokenHash: this.hash(secret),
         expiresAt: new Date(Date.now() + days * 86_400_000),
       },

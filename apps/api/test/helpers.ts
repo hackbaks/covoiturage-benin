@@ -1,3 +1,8 @@
+import { AbuseService } from '../src/abuse/abuse.service';
+import { AdminInsightsService } from '../src/admin/admin-insights.service';
+import { AdminModerationService } from '../src/admin/admin-moderation.service';
+import { AdminSettingsService } from '../src/admin/admin-settings.service';
+import { AdminUsersService } from '../src/admin/admin-users.service';
 import { AuditService } from '../src/admin/audit.service';
 import { BookingJobs } from '../src/bookings/bookings.jobs';
 import { BookingsService } from '../src/bookings/bookings.service';
@@ -10,6 +15,10 @@ import { NotificationsService } from '../src/notifications/notifications.service
 import { PushProvider } from '../src/notifications/push.provider';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ReviewsService } from '../src/reviews/reviews.service';
+import { BlocksService } from '../src/safety/blocks.service';
+import { EmergencyService } from '../src/safety/emergency.service';
+import { ReportsService } from '../src/safety/reports.service';
+import { ShareService } from '../src/safety/share.service';
 import { SettingsService } from '../src/settings/settings.service';
 import { SmsProvider } from '../src/sms/sms.provider';
 import { RecurringTripsService } from '../src/trips/recurring-trips.service';
@@ -34,7 +43,8 @@ export function buildServices() {
   const sms = {
     send: async (phone: string, message: string) => void texts.push({ phone, message }),
   } as SmsProvider;
-  const config: any = { get: () => true };
+  const settingsValues: Record<string, unknown> = { PUBLIC_BASE_URL: 'http://localhost:3000', ADMIN_SESSION_MAX_HOURS: 12, DOCUMENT_EXPIRY_WARNING_DAYS: 30 };
+  const config: any = { get: (key: string) => settingsValues[key] ?? true };
 
   const settings = new SettingsService(prisma);
   const maps = new MapsService(new StubMapsProvider());
@@ -47,8 +57,21 @@ export function buildServices() {
   const messaging = new MessagingService(prisma, notifications);
   const reviews = new ReviewsService(prisma, new AuditService(prisma));
   const alerts = new AlertsService(prisma, matching, notifications, config);
+  const audit = new AuditService(prisma);
+  const reports = new ReportsService(prisma);
+  const blocks = new BlocksService(prisma, notifications);
+  const emergency = new EmergencyService(prisma, notifications, settings, audit);
+  const shares = new ShareService(prisma, config);
+  const abuse = new AbuseService(prisma, settings, config);
+  const adminUsers = new AdminUsersService(prisma, audit, trips, bookings);
+  const adminModeration = new AdminModerationService(prisma, audit, adminUsers);
+  const adminInsights = new AdminInsightsService(prisma, audit, trips);
+  const adminSettings = new AdminSettingsService(prisma, settings, audit);
 
-  return { prisma, control, pushed, texts, settings, maps, notifications, trips, recurring, matching, bookings, jobs, messaging, reviews, alerts };
+  return {
+    prisma, control, pushed, texts, settings, maps, notifications, trips, recurring, matching, bookings, jobs, messaging, reviews, alerts,
+    audit, reports, blocks, emergency, shares, abuse, adminUsers, adminModeration, adminInsights, adminSettings,
+  };
 }
 
 export type Services = ReturnType<typeof buildServices>;
@@ -87,6 +110,13 @@ export class Fixture {
     return { id: user.id, vehicleId: vehicleId! };
   }
 
+  /** Utilisateur doté d'un rôle d'administration. */
+  async admin(role: 'SUPER_ADMIN' | 'SUPPORT' | 'VERIFICATION' | 'MODERATION' | 'FINANCE') {
+    const u = await this.user();
+    await this.s.prisma.adminRole.create({ data: { userId: u.id, role } });
+    return u;
+  }
+
   /** Trajet Cotonou → Porto-Novo dans `hours` heures. */
   async trip(driver: { id: string; vehicleId: string }, seats = 3, hours = 3) {
     return this.s.trips.create(driver.id, {
@@ -107,6 +137,10 @@ export class Fixture {
     const trips = (await p.trip.findMany({ where: { driverId: { in: ids } }, select: { id: true } })).map((t) => t.id);
     const bookings = (await p.booking.findMany({ where: { OR: [{ tripId: { in: trips } }, { passengerId: { in: ids } }] }, select: { id: true } })).map((b) => b.id);
     await p.report.deleteMany({ where: { OR: [{ authorId: { in: ids } }, { targetId: { in: ids } }] } });
+    await p.emergencyEvent.deleteMany({ where: { userId: { in: ids } } });
+    await p.abuseFlag.deleteMany({ where: { userId: { in: ids } } });
+    await p.searchEvent.deleteMany({ where: { userId: { in: ids } } });
+    await p.auditLog.deleteMany({ where: { OR: [{ actorId: { in: ids } }, { targetId: { in: ids } }] } });
     await p.review.deleteMany({ where: { bookingId: { in: bookings } } });
     await p.message.deleteMany({ where: { bookingId: { in: bookings } } });
     await p.bookingEvent.deleteMany({ where: { bookingId: { in: bookings } } });
@@ -121,6 +155,7 @@ export class Fixture {
     await p.vehicle.deleteMany({ where: { driverId: { in: ids } } });
     await p.driverDocument.deleteMany({ where: { driverId: { in: ids } } });
     await p.driver.deleteMany({ where: { userId: { in: ids } } });
+    await p.adminRole.deleteMany({ where: { userId: { in: ids } } });
     await p.userPreference.deleteMany({ where: { userId: { in: ids } } });
     await p.user.deleteMany({ where: { id: { in: ids } } });
   }
