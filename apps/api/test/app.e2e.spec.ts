@@ -55,6 +55,17 @@ describe('API (e2e, base simulée)', () => {
     await request(app.getHttpServer()).get('/api/v1/me').expect(401);
   });
 
+  it.each([
+    ['GET', '/api/v1/drivers/me'],
+    ['POST', '/api/v1/drivers/apply'],
+    ['GET', '/api/v1/vehicles'],
+    ['GET', '/api/v1/admin/drivers'],
+    ['POST', '/api/v1/me/device-tokens'],
+    ['DELETE', '/api/v1/me'],
+  ])('%s %s exige une authentification (401)', async (method, url) => {
+    await (request(app.getHttpServer()) as any)[method.toLowerCase()](url).expect(401);
+  });
+
   it('refuse un jeton falsifié (401)', async () => {
     await request(app.getHttpServer()).get('/api/v1/me').set('Authorization', 'Bearer faux.jeton.ici').expect(401);
   });

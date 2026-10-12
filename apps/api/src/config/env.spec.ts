@@ -18,6 +18,11 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow('interdit en production');
   });
 
+  it('refuse les identifiants S3 par défaut en production', () => {
+    expect(() => validateEnv({ ...base, NODE_ENV: 'production', SMS_PROVIDER: 'console' })).toThrow();
+    expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow('S3 par défaut');
+  });
+
   it('refuse un secret JWT trop court', () => {
     expect(() => validateEnv({ ...base, JWT_ACCESS_SECRET: 'court' })).toThrow('Configuration invalide');
   });

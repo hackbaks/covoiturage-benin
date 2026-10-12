@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
-import { CurrentUser, AuthUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { PrismaService } from '../prisma/prisma.service';
+import { IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { UsersService } from './users.service';
 
 class UpdateProfileDto {
   @IsOptional() @IsString() @MaxLength(60) firstName?: string;
@@ -10,27 +10,62 @@ class UpdateProfileDto {
   @IsOptional() @IsString() @MaxLength(80) district?: string;
 }
 
+class PhotoUploadDto {
+  @IsIn(['image/jpeg', 'image/png']) contentType: string;
+}
+
+class PhotoDto {
+  @IsString() @MaxLength(200) storageKey: string;
+}
+
+class DeviceTokenDto {
+  @IsString() @MinLength(10) @MaxLength(4096) token: string;
+  @IsIn(['android', 'ios']) platform: string;
+}
+
 @ApiTags('users')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller('me')
 export class UsersController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly users: UsersService) {}
 
   @Get()
-  me(@CurrentUser() user: AuthUser) {
-    return this.prisma.user.findUniqueOrThrow({
-      where: { id: user.id },
-      select: { id: true, phone: true, firstName: true, lastName: true, district: true, createdAt: true },
-    });
+  me(@CurrentUser() u: AuthUser) {
+    return this.users.me(u.id);
   }
 
   @Patch()
-  update(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
-    return this.prisma.user.update({
-      where: { id: user.id },
-      data: dto,
-      select: { id: true, phone: true, firstName: true, lastName: true, district: true },
-    });
+  update(@CurrentUser() u: AuthUser, @Body() dto: UpdateProfileDto) {
+    return this.users.update(u.id, dto);
+  }
+
+  @Post('consent')
+  @HttpCode(200)
+  consent(@CurrentUser() u: AuthUser) {
+    return this.users.recordConsent(u.id);
+  }
+
+  @Post('photo/upload-url')
+  @HttpCode(200)
+  photoUpload(@CurrentUser() u: AuthUser, @Body() dto: PhotoUploadDto) {
+    return this.users.createPhotoUpload(u.id, dto.contentType);
+  }
+
+  @Put('photo')
+  setPhoto(@CurrentUser() u: AuthUser, @Body() dto: PhotoDto) {
+    return this.users.setPhoto(u.id, dto.storageKey);
+  }
+
+  @Post('device-tokens')
+  @HttpCode(204)
+  async deviceToken(@CurrentUser() u: AuthUser, @Body() dto: DeviceTokenDto) {
+    await this.users.registerDeviceToken(u.id, dto.token, dto.platform);
+  }
+
+  @Delete()
+  @HttpCode(204)
+  async remove(@CurrentUser() u: AuthUser) {
+    await this.users.deleteAccount(u.id);
   }
 }

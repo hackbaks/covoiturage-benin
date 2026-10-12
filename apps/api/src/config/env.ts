@@ -12,7 +12,17 @@ const schema = z.object({
   OTP_TTL_SECONDS: z.coerce.number().default(300),
   OTP_MAX_ATTEMPTS: z.coerce.number().default(5),
   OTP_MAX_REQUESTS_PER_HOUR: z.coerce.number().default(5),
+  S3_ENDPOINT: z.string().optional(),
+  S3_REGION: z.string().default('us-east-1'),
+  S3_BUCKET: z.string().default('covoiturage-documents'),
+  S3_ACCESS_KEY: z.string().default('minioadmin'),
+  S3_SECRET_KEY: z.string().default('minioadmin'),
+  S3_FORCE_PATH_STYLE: z.preprocess((v) => v === true || v === 'true', z.boolean()).default(false),
+  DOCUMENT_EXPIRY_WARNING_DAYS: z.coerce.number().default(30),
   SMS_PROVIDER: z.enum(['console']).default('console'),
+}).refine((e) => !(e.NODE_ENV === 'production' && (e.S3_ACCESS_KEY === 'minioadmin' || e.S3_SECRET_KEY === 'minioadmin')), {
+  path: ['S3_SECRET_KEY'],
+  message: 'Les identifiants S3 par défaut sont interdits en production',
 }).refine((e) => !(e.NODE_ENV === 'production' && e.SMS_PROVIDER === 'console'), {
   path: ['SMS_PROVIDER'],
   message: 'Le fournisseur SMS "console" est interdit en production',

@@ -2,13 +2,16 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
 import { validateEnv } from './config/env';
 import { PrismaModule } from './prisma/prisma.module';
 import { SmsModule } from './sms/sms.module';
 import { AuthModule } from './auth/auth.module';
 import { HealthController } from './health/health.controller';
-import { UsersController } from './users/users.controller';
+import { StorageModule } from './storage/storage.module';
+import { UsersModule } from './users/users.module';
+import { DriversModule } from './drivers/drivers.module';
 
 @Module({
   imports: [
@@ -21,10 +24,14 @@ import { UsersController } from './users/users.controller';
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     PrismaModule,
+    ScheduleModule.forRoot(),
     SmsModule,
+    StorageModule,
     AuthModule,
+    UsersModule,
+    DriversModule,
   ],
-  controllers: [HealthController, UsersController],
+  controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
