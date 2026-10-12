@@ -54,6 +54,13 @@ run('Administration (HTTP, PostGIS)', () => {
       }
     });
 
+    it("/admin/me renvoie le rôle de l'administrateur connecté", async () => {
+      const a = await fx.admin('MODERATION');
+      const res = await api().get('/api/v1/admin/me').set('Authorization', await auth(a.id)).expect(200);
+      expect(res.body).toMatchObject({ id: a.id, role: 'MODERATION' });
+      expect(res.body.phone).toBeUndefined();
+    });
+
     it('chaque rôle accède à son périmètre et à rien d’autre', async () => {
       const support = await auth((await fx.admin('SUPPORT')).id);
       const moderation = await auth((await fx.admin('MODERATION')).id);

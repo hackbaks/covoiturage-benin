@@ -16,6 +16,12 @@ export class AdminUsersService {
     private readonly bookings: BookingsService,
   ) {}
 
+  /** Identité et rôle de l'administrateur connecté : sert à adapter le menu du back-office. */
+  async currentAdmin(userId: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, firstName: true, lastName: true, adminRole: { select: { role: true } } } });
+    return { id: user.id, firstName: user.firstName, lastName: user.lastName, role: user.adminRole!.role };
+  }
+
   async list(q: { search?: string; status?: 'ACTIVE' | 'SUSPENDED' | 'DELETED'; take?: number; skip?: number }) {
     const search = q.search?.trim();
     const where: Prisma.UserWhereInput = {

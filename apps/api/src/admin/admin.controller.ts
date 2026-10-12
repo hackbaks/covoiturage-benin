@@ -71,6 +71,12 @@ export class AdminController {
     private readonly settings: AdminSettingsService,
   ) {}
 
+  // ----- Identité (tout administrateur) -----
+  @Get('me')
+  me(@CurrentUser() a: AuthUser) {
+    return this.users.currentAdmin(a.id);
+  }
+
   // ----- Tableau de bord (tout administrateur) -----
   @Get('stats')
   stats(@Query() q: StatsQuery) {

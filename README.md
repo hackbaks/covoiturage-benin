@@ -41,7 +41,7 @@ pnpm install
 cp .env.example apps/api/.env      # puis adapter les secrets
 pnpm infra:up                      # PostgreSQL/PostGIS (port 5433), Redis, MinIO, Mailpit
 pnpm --filter @covoiturage/api prisma:deploy
-pnpm dev                           # API :3000, back-office :3001
+pnpm dev                           # API :3000, back-office :3001 (voir apps/admin/README.md)
 cd apps/mobile && npm install && npx expo start
 ```
 Documentation de l'API : http://localhost:3000/api/docs (hors production).
@@ -54,7 +54,7 @@ Documentation de l'API : http://localhost:3000/api/docs (hors production).
 | 3. Trajets, cartographie, recherche et matching | Terminée |
 | 4. Réservations, notifications, chat, évaluations | Terminée |
 | 5. Sécurité utilisateur (signalements, blocage, urgence, partage de trajet, détection d'abus) et API d'administration | Terminée |
-| 6. Back-office web (Next.js) complet | À faire |
+| 6. Back-office web (Next.js) complet | Terminée — [apps/admin](apps/admin/README.md) |
 | 7. Application mobile (React Native) complète | À faire |
 | 8. Durcissement, tests de charge, conteneurs et déploiement | À faire |
 

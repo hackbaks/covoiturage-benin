@@ -1,0 +1,77 @@
+import Link from 'next/link';
+import type { Metadata } from 'next';
+import { Card, Field, KeyValue, PageHeader, StatusBadge, Table } from '@/components/ui';
+import { SubmitButton } from '@/components/SubmitButton';
+import { apiOrThrow } from '@/lib/api';
+import { displayName, formatDateTime, formatXof } from '@/lib/format';
+import { cancelTrip } from '../actions';
+
+export const metadata: Metadata = { title: 'Trajet' };
+
+interface Detail {
+  id: string;
+  driverId: string;
+  originLabel: string;
+  destinationLabel: string;
+  departureAt: string;
+  status: string;
+  seatsTotal: number;
+  seatsAvailable: number;
+  maxDetourMin: number;
+  fareXof: number | null;
+  suggestedFareXof: number | null;
+  notes: string | null;
+  vehicle: { brand: string; model: string; color: string; plate: string };
+  bookings: { id: string; status: string; seats: number; createdAt: string; passenger: { id: string; firstName: string | null } }[];
+}
+
+export default async function TripDetail({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const t = await apiOrThrow<Detail>(`/admin/trips/${id}`);
+
+  return (
+    <>
+      <PageHeader title={`${t.originLabel} → ${t.destinationLabel}`} subtitle={formatDateTime(t.departureAt)}>
+        <Link className="btn" prefetch={false} href="/trips">← Retour à la liste</Link>
+      </PageHeader>
+
+      <Card title="Trajet">
+        <KeyValue
+          items={[
+            ['Statut', <StatusBadge key="s" status={t.status} />],
+            ['Conducteur', <Link key="d" href={`/users/${t.driverId}`} prefetch={false}>voir le profil</Link>],
+            ['Véhicule', `${t.vehicle.brand} ${t.vehicle.model} ${t.vehicle.color} — ${t.vehicle.plate}`],
+            ['Places', `${t.seatsTotal - t.seatsAvailable} réservée(s) sur ${t.seatsTotal}`],
+            ['Participation', `${formatXof(t.fareXof)} (recommandée : ${formatXof(t.suggestedFareXof)})`],
+            ['Détour maximal accepté', `${t.maxDetourMin} min`],
+            ['Notes du conducteur', t.notes ?? '—'],
+          ]}
+        />
+      </Card>
+
+      <Card title="Réservations">
+        <Table head={['Passager', 'Places', 'Statut', 'Demandée le']} empty={t.bookings.length === 0}>
+          {t.bookings.map((b) => (
+            <tr key={b.id}>
+              <td><Link href={`/users/${b.passenger.id}`} prefetch={false}>{displayName(b.passenger)}</Link></td>
+              <td>{b.seats}</td>
+              <td><StatusBadge status={b.status} /></td>
+              <td>{formatDateTime(b.createdAt)}</td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+
+      {t.status === 'SCHEDULED' && (
+        <Card title="Annuler ce trajet">
+          <form action={cancelTrip} className="stack">
+            <input type="hidden" name="id" value={t.id} />
+            <Field label="Motif (journalisé)"><input name="reason" maxLength={500} required /></Field>
+            <p className="muted small">Les réservations sont annulées et les passagers prévenus.</p>
+            <div><SubmitButton variant="danger" confirm="Annuler ce trajet et prévenir les passagers ?">Annuler le trajet</SubmitButton></div>
+          </form>
+        </Card>
+      )}
+    </>
+  );
+}
