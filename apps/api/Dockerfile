@@ -20,8 +20,8 @@ FROM base AS runtime
 ENV NODE_ENV=production PORT=3000
 WORKDIR /app
 COPY --from=build /out ./
-# Le client Prisma généré est requis à l'exécution ; la CLI sert aux migrations (prisma migrate deploy).
-RUN npx prisma generate && useradd --system --uid 10001 app && chown -R app /app
+# La CLI Prisma (devDependency, absente de l'image de production) sert à générer le client et à migrer (prisma migrate deploy).
+RUN npm install -g prisma@6.19.3 && prisma generate && useradd --system --uid 10001 app && chown -R app /app
 USER app
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=3 \
