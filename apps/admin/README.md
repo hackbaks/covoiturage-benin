@@ -14,10 +14,6 @@ pnpm --filter @covoiturage/admin dev                     # back-office : http://
 ```
 En développement le code SMS s'affiche dans le journal de l'API (`[SMS simulé] …`).
 
-| Variable (serveur uniquement) | Rôle | Défaut |
-|---|---|---|
-| `API_URL` | Adresse de l'API | `http://localhost:3000/api/v1` |
-
 ## Principes de sécurité
 
 - **Le navigateur ne parle jamais à l'API.** Il parle au serveur Next (BFF) ; les jetons sont dans des cookies
@@ -34,15 +30,25 @@ En développement le code SMS s'affiche dans le journal de l'API (`[SMS simulé]
 
 ## Déploiement : reverse proxy obligatoire
 
-Le back-office doit se trouver **derrière un reverse proxy de confiance** (Caddy, Nginx…) qui pose
-`X-Forwarded-For`. Il transmet l'adresse du visiteur à l'API pour que les limites de débit (envoi de codes SMS,
-tentatives) s'appliquent à chaque visiteur et non à ce serveur. Ne l'exposez jamais directement : l'en-tête
-pourrait alors être forgé. Côté API, définir `TRUST_PROXY=1`.
+Le back-office doit se trouver **derrière un reverse proxy de confiance** (Caddy, Nginx…). Il transmet l'adresse du
+visiteur à l'API pour que les limites de débit (envoi de codes SMS, tentatives) s'appliquent à chaque visiteur et non
+à ce serveur.
+
+Un proxy classique **ajoute** l'adresse qu'il voit à la fin de `X-Forwarded-For` : tout ce qui est à gauche vient du
+visiteur et peut être forgé. Le back-office lit donc l'adresse **en partant de la droite**, selon le nombre de proxys de
+confiance (`TRUSTED_PROXY_HOPS`, 1 par défaut ; ne jamais lire l'entrée de gauche). Ne l'exposez jamais sans proxy.
+Les limites par numéro de téléphone (5 codes par heure, 5 essais par code) restent appliquées par l'API quoi qu'il arrive.
+Côté API, définir `TRUST_PROXY=1`.
+
+| Variable (serveur uniquement) | Rôle | Défaut |
+|---|---|---|
+| `API_URL` | Adresse de l'API | `http://localhost:3000/api/v1` |
+| `TRUSTED_PROXY_HOPS` | Proxys de confiance devant le back-office | `1` |
 
 ## Vérifications
 
 ```bash
-pnpm --filter @covoiturage/admin test        # tests unitaires (49)
+pnpm --filter @covoiturage/admin test        # tests unitaires (54)
 pnpm --filter @covoiturage/admin typecheck && pnpm --filter @covoiturage/admin lint
 ```
 

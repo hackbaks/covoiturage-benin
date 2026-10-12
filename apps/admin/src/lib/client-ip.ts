@@ -2,22 +2,29 @@ import { isIP } from 'node:net';
 
 /**
  * Adresse IP du visiteur, à transmettre à l'API pour que ses limites de débit (envoi de codes, tentatives)
- * s'appliquent à CE visiteur et non au serveur du back-office, qui est le seul « client » vu par l'API.
+ * s'appliquent à CE visiteur et non au serveur du back-office, seul « client » vu par l'API.
  *
- * L'en-tête `X-Forwarded-For` n'est fiable que s'il est posé par NOTRE reverse proxy. Le back-office ne doit
- * donc jamais être exposé directement à Internet : sinon un attaquant forgerait cet en-tête pour contourner les limites.
- * On ne garde que la première adresse valide : une valeur malformée ne peut pas injecter autre chose dans l'en-tête.
+ * ATTENTION : un reverse proxy classique AJOUTE l'adresse qu'il voit à la fin de `X-Forwarded-For` ; tout ce qui
+ * se trouve à sa gauche a été écrit par le visiteur et peut être forgé. L'adresse fiable est donc celle ajoutée par
+ * NOTRE proxy : on compte en partant de la DROITE, selon le nombre de proxys de confiance (`TRUSTED_PROXY_HOPS`,
+ * 1 par défaut). Ne jamais lire l'entrée de gauche. Le back-office ne doit pas non plus être exposé sans proxy.
  */
-export function clientIp(headers: { get(name: string): string | null }): string | null {
-  const candidates = [headers.get('x-forwarded-for')?.split(',')[0], headers.get('x-real-ip')];
-  for (const c of candidates) {
-    const ip = c?.trim();
-    if (ip && isIP(ip)) return ip;
-  }
-  return null;
+export function clientIp(headers: { get(name: string): string | null }, hops = trustedHops()): string | null {
+  const parts = (headers.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const ip = parts[parts.length - hops];
+  return ip && isIP(ip) ? ip : null;
 }
 
-export function forwardedHeaders(headers: { get(name: string): string | null }): Record<string, string> {
-  const ip = clientIp(headers);
+/** Nombre de proxys de confiance devant le back-office (valeur invalide ou < 1 : 1). */
+export function trustedHops(env: string | undefined = process.env.TRUSTED_PROXY_HOPS): number {
+  const n = Number(env);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : 1;
+}
+
+export function forwardedHeaders(headers: { get(name: string): string | null }, hops = trustedHops()): Record<string, string> {
+  const ip = clientIp(headers, hops);
   return ip ? { 'X-Forwarded-For': ip } : {};
 }
