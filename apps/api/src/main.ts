@@ -13,6 +13,8 @@ async function bootstrap() {
   if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
   const origins = process.env.CORS_ORIGINS?.split(',').map((o) => o.trim()).filter(Boolean);
   if (origins?.length) app.enableCors({ origin: origins });
+  // Arrêt propre sur SIGTERM (déploiement) : on termine les requêtes en cours et on ferme la base.
+  app.enableShutdownHooks();
   app.useLogger(app.get(Logger));
   app.use(helmet());
   app.setGlobalPrefix('api/v1');

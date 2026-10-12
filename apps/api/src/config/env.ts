@@ -23,7 +23,11 @@ const schema = z.object({
   ADMIN_SESSION_MAX_HOURS: z.coerce.number().min(1).max(72).default(12),
   /** Adresse publique de l'API (liens de partage de trajet). */
   PUBLIC_BASE_URL: z.string().url().default('http://localhost:3000'),
-  SMS_PROVIDER: z.enum(['console']).default('console'),
+  SMS_PROVIDER: z.enum(['console', 'http']).default('console'),
+  /** Agrégateur SMS (SMS_PROVIDER=http) : URL d'envoi, jeton et nom d'expéditeur. */
+  SMS_API_URL: z.string().url().optional(),
+  SMS_API_KEY: z.string().optional(),
+  SMS_SENDER: z.string().max(11).default('Covoiturage'),
   MAPS_PROVIDER: z.enum(['stub', 'google']).default('stub'),
   PUSH_PROVIDER: z.enum(['console', 'fcm', 'expo']).default('console'),
   /** Jeton d'accès Expo (sécurité renforcée des notifications), facultatif. */
@@ -38,6 +42,9 @@ const schema = z.object({
 }).refine((e) => e.MAPS_PROVIDER !== 'google' || !!e.GOOGLE_MAPS_API_KEY, {
   path: ['GOOGLE_MAPS_API_KEY'],
   message: 'GOOGLE_MAPS_API_KEY est requis avec MAPS_PROVIDER=google',
+}).refine((e) => e.SMS_PROVIDER !== 'http' || (!!e.SMS_API_URL && !!e.SMS_API_KEY), {
+  path: ['SMS_API_URL'],
+  message: 'SMS_API_URL et SMS_API_KEY sont requis avec SMS_PROVIDER=http',
 }).refine((e) => e.PUSH_PROVIDER !== 'fcm' || !!e.FCM_SERVICE_ACCOUNT_JSON, {
   path: ['FCM_SERVICE_ACCOUNT_JSON'],
   message: 'FCM_SERVICE_ACCOUNT_JSON est requis avec PUSH_PROVIDER=fcm',

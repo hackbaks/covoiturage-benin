@@ -1,0 +1,39 @@
+# Déploiement et exploitation
+
+## Architecture cible (serveur unique)
+Caddy (HTTPS automatique) → API NestJS + back-office Next.js ; PostgreSQL/PostGIS et Redis en réseau interne.
+Fichier : `infra/docker/docker-compose.prod.yml`. Les images sont publiées sur GHCR par le workflow « Publication » (étiquette `vX.Y.Z`).
+
+## Première mise en service
+1. DNS : deux enregistrements (`API_DOMAIN`, `ADMIN_DOMAIN`) vers le serveur ; ports 80/443 ouverts, le reste fermé.
+2. `cp infra/docker/prod.env.example infra/docker/prod.env`, puis remplir **toutes** les valeurs (secrets : `openssl rand -hex 32`). Le fichier est ignoré par git.
+3. `docker compose -f infra/docker/docker-compose.prod.yml --env-file infra/docker/prod.env up -d`.
+   Le service `migrate` applique les migrations avant l'API.
+4. Créer le premier super-administrateur :
+   `docker compose … run --rm api node dist/scripts/create-admin.js +229XXXXXXXXXX`
+5. Vérifier : `https://API_DOMAIN/api/v1/health/ready` répond 200.
+
+## Mise à jour
+`TAG=vX.Y.Z` dans `prod.env`, puis `docker compose … pull && docker compose … up -d`. Les migrations sont rejouées (idempotentes) ; l'API s'arrête proprement (SIGTERM, 30 s).
+Retour arrière : remettre l'ancien `TAG`. Une migration déjà appliquée n'est pas annulée : écrire les migrations de façon rétro-compatible (ajout avant suppression).
+
+## Sauvegardes
+- `infra/scripts/backup.sh` (cron quotidien) ; **copier les fichiers hors du serveur**. `restore.sh` restaure dans une base vide.
+- Tester la restauration sur une autre machine avant la mise en production, puis périodiquement.
+- Les pièces des conducteurs sont dans le stockage S3 : activer le versionnage et la réplication côté fournisseur.
+
+## Surveillance
+- `/api/v1/health/live` (vivacité) et `/api/v1/health/ready` (503 si la base est injoignable) : à brancher sur une sonde externe.
+- Journaux JSON (pino) sur la sortie standard : `docker compose logs -f api`. Les numéros et codes OTP n'y figurent pas.
+- Le suivi d'erreurs (Sentry ou équivalent) **n'est pas intégré** : à brancher une fois l'outil choisi.
+
+## Test de charge
+`k6 run -e BASE_URL=https://préprod infra/k6/smoke-load.js` (lecture seule). Seuils : < 1 % d'erreurs, p95 < 500 ms. À lancer en préproduction uniquement.
+
+## Application mobile
+Builds Android/iOS via EAS (`eas build`), `EXPO_PUBLIC_API_URL` pointant vers l'API publique. Identifiants de publication (Google Play, Apple) à créer par l'organisation.
+
+## Prérequis à valider avant le lancement
+- **Fournisseur SMS** : `SMS_PROVIDER=http` envoie `{to, from, text}` en JSON avec un jeton Bearer. Adapter `apps/api/src/sms/http-sms.provider.ts` au contrat de l'agrégateur retenu.
+- Numéros d'urgence, barème de participation et seuils anti-abus (voir README) : valeurs de départ à faire valider.
+- Les images Docker et le compose de production **n'ont pas été exécutés** dans l'environnement de développement (pas d'accès au registre) : premier essai à faire en préproduction.

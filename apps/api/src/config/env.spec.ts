@@ -18,6 +18,12 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow('interdit en production');
   });
 
+  it('exige URL et jeton avec SMS_PROVIDER=http, et est accepté en production', () => {
+    expect(() => validateEnv({ ...base, SMS_PROVIDER: 'http' })).toThrow('SMS_API_URL');
+    const prod = { ...base, NODE_ENV: 'production', SMS_PROVIDER: 'http', SMS_API_URL: 'https://sms.test/send', SMS_API_KEY: 'k', PUSH_PROVIDER: 'expo', S3_ACCESS_KEY: 'k', S3_SECRET_KEY: 's', MAPS_PROVIDER: 'google', GOOGLE_MAPS_API_KEY: 'g' };
+    expect(() => validateEnv(prod)).not.toThrow();
+  });
+
   it('refuse les identifiants S3 par défaut en production', () => {
     expect(() => validateEnv({ ...base, NODE_ENV: 'production', SMS_PROVIDER: 'console' })).toThrow();
     expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow('S3 par défaut');

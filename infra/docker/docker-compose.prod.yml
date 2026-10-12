@@ -1,0 +1,76 @@
+# Déploiement sur un serveur unique (VPS) : Caddy (HTTPS automatique) + API + back-office + PostgreSQL/PostGIS + Redis.
+# Usage : copier infra/docker/prod.env.example vers infra/docker/prod.env, le remplir, puis
+#   docker compose -f infra/docker/docker-compose.prod.yml --env-file infra/docker/prod.env up -d
+# Les images sont publiées par le workflow « Publication » (GHCR). Les secrets ne sont JAMAIS dans le dépôt.
+name: covoiturage
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [api, admin]
+
+  api:
+    image: ${REGISTRY:?}/covoiturage-api:${TAG:-latest}
+    restart: unless-stopped
+    env_file: prod.env
+    environment:
+      NODE_ENV: production
+      TRUST_PROXY: "1"
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    stop_grace_period: 30s
+
+  # Applique les migrations avant le démarrage de l'API (idempotent).
+  migrate:
+    image: ${REGISTRY:?}/covoiturage-api:${TAG:-latest}
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  admin:
+    image: ${REGISTRY:?}/covoiturage-admin:${TAG:-latest}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_URL: http://api:3000/api/v1
+      TRUSTED_PROXY_HOPS: "1"
+    depends_on: [api]
+
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./20-init-extensions.sql:/docker-entrypoint-initdb.d/20-init-extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:

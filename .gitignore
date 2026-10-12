@@ -29,3 +29,7 @@ key.properties
 Thumbs.db
 ~$*.docx
 .claude/
+
+# Secrets de déploiement
+infra/docker/prod.env
+backups/

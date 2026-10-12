@@ -1,0 +1,11 @@
+# HTTPS automatique (Let's Encrypt). Seuls Caddy expose des ports ; API et back-office restent sur le réseau interne.
+{$API_DOMAIN} {
+	encode gzip
+	# Socket.IO (chat) passe par le même reverse proxy ; les en-têtes X-Forwarded-For sont ajoutés par Caddy.
+	reverse_proxy api:3000
+}
+
+{$ADMIN_DOMAIN} {
+	encode gzip
+	reverse_proxy admin:3001
+}

@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 /** @type {import('next').NextConfig} */
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -10,6 +12,8 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  // Image conteneur : sortie autonome (serveur minimal) ; la racine du monorepo sert au traçage des dépendances.
+  ...(process.env.NEXT_OUTPUT === 'standalone' ? { output: 'standalone', outputFileTracingRoot: fileURLToPath(new URL('../..', import.meta.url)) } : {}),
   reactStrictMode: true,
   poweredByHeader: false,
   // Le lint est exécuté séparément (script `lint`, CI) avec la configuration du projet.
