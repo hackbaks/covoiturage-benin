@@ -15,9 +15,12 @@ interface AuthState {
   setUser: (user: Me) => void;
 }
 
-/** Profil à compléter avant d'utiliser l'application : prénom et consentement. */
+/**
+ * Profil à compléter avant d'utiliser l'application : prénom, consentement et acceptation des textes à jour.
+ * Le serveur reste juge : il refuse de toute façon les actions sensibles sans acceptation.
+ */
 export function needsOnboarding(user: Me | null): boolean {
-  return !!user && (!user.firstName || !user.consentAt);
+  return !!user && (!user.firstName || !user.consentAt || user.legal?.memberUpToDate === false);
 }
 
 export const useAuth = create<AuthState>((set, get) => ({

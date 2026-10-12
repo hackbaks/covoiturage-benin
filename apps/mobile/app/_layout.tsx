@@ -70,6 +70,9 @@ export default function RootLayout() {
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           </Stack.Protected>
+          <Stack.Protected guard={signedIn}>
+            <Stack.Screen name="legal/[document]" options={{ title: 'Texte juridique' }} />
+          </Stack.Protected>
           <Stack.Protected guard={onboarding}>
             <Stack.Screen name="onboarding" options={{ title: 'Bienvenue', headerBackVisible: false }} />
           </Stack.Protected>

@@ -1,5 +1,6 @@
 import { RetentionService } from '../src/privacy/retention.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { Fixture, buildServices } from './helpers';
 
 const run = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip;
 const DAY = 86_400_000;
@@ -62,5 +63,85 @@ run('Conservation des données (PostgreSQL)', () => {
     const again = await service.run(now);
     expect(again.otp).toBe(0);
     expect(again.sessions).toBe(0);
+  });
+});
+
+run('Conservation : garde-fous (PostgreSQL)', () => {
+  const s = buildServices();
+  const fx = new Fixture(s);
+  const failing = new Set<string>();
+  const storage = {
+    delete: async (key: string) => {
+      if (failing.has(key)) throw new Error('stockage indisponible');
+    },
+  };
+  const service = new RetentionService(s.prisma, storage as never, { get: () => true } as never);
+  const now = new Date();
+  const old = new Date(now.getTime() - 400 * DAY);
+
+  beforeAll(() => s.prisma.$connect());
+  afterAll(async () => {
+    await fx.cleanup();
+    await s.prisma.$disconnect();
+  });
+
+  async function chat() {
+    const driver = await fx.user({ driver: true });
+    const pax = await fx.user();
+    const trip = await fx.trip(driver, 3, 48);
+    const booking = await s.bookings.create(pax.id, { tripId: trip.id, seats: 1 });
+    return { driver, pax, trip, booking };
+  }
+
+  it('garde les messages cités par un signalement ouvert, supprime les autres messages échus', async () => {
+    const a = await chat();
+    const b = await chat();
+    const evidence = await s.prisma.message.create({ data: { bookingId: a.booking.id, senderId: a.pax.id, body: 'preuve', createdAt: old } });
+    const plain = await s.prisma.message.create({ data: { bookingId: b.booking.id, senderId: b.pax.id, body: 'banal', createdAt: old } });
+    await s.prisma.report.create({ data: { authorId: a.driver.id, targetId: a.pax.id, reason: 'HARASSMENT', messageId: evidence.id } });
+
+    await service.run(now);
+
+    expect(await s.prisma.message.findUnique({ where: { id: evidence.id } })).not.toBeNull();
+    expect(await s.prisma.message.findUnique({ where: { id: plain.id } })).toBeNull();
+  });
+
+  it('libère les messages quand le signalement est clos depuis plus longtemps que sa durée de conservation', async () => {
+    const a = await chat();
+    const msg = await s.prisma.message.create({ data: { bookingId: a.booking.id, senderId: a.pax.id, body: 'ancien', createdAt: old } });
+    const longAgo = new Date(now.getTime() - 800 * DAY);
+    await s.prisma.report.create({
+      data: { authorId: a.driver.id, targetId: a.pax.id, reason: 'OTHER', messageId: msg.id, status: 'RESOLVED', handledAt: longAgo, createdAt: longAgo },
+    });
+    await service.run(now);
+    expect(await s.prisma.message.findUnique({ where: { id: msg.id } })).toBeNull();
+  });
+
+  it('ne purge pas la position d’un trajet en cours, mais purge celle d’un trajet terminé', async () => {
+    const driver = await fx.user({ driver: true });
+    const inProgress = await fx.trip(driver, 3, 48);
+    const finished = await fx.trip(driver, 3, 72);
+    await s.prisma.trip.update({ where: { id: inProgress.id }, data: { status: 'IN_PROGRESS' } });
+    await s.prisma.trip.update({ where: { id: finished.id }, data: { status: 'COMPLETED' } });
+    for (const id of [inProgress.id, finished.id]) {
+      await s.prisma.$executeRaw`INSERT INTO "TripLocation" ("tripId","position","updatedAt") VALUES (${id}, ST_SetSRID(ST_MakePoint(2.39, 6.37), 4326)::geography, ${old})`;
+    }
+    await service.run(now);
+    expect(await s.prisma.tripLocation.findUnique({ where: { tripId: inProgress.id } })).not.toBeNull();
+    expect(await s.prisma.tripLocation.findUnique({ where: { tripId: finished.id } })).toBeNull();
+  });
+
+  it('un fichier impossible à supprimer ne bloque pas la purge des autres pièces refusées', async () => {
+    const driver = await fx.user({ driver: true });
+    const gone = await s.prisma.driverDocument.create({ data: { driverId: driver.id, type: 'OTHER', storageKey: `t/${driver.id}/ok`, status: 'REJECTED', createdAt: old } });
+    const stuck = await s.prisma.driverDocument.create({ data: { driverId: driver.id, type: 'OTHER', storageKey: `t/${driver.id}/stuck`, status: 'REJECTED', createdAt: new Date(old.getTime() - DAY) } });
+    failing.add(stuck.storageKey);
+
+    const result = await service.run(now);
+
+    expect(result.rejectedDocuments).toBeGreaterThanOrEqual(1);
+    expect(await s.prisma.driverDocument.findUnique({ where: { id: gone.id } })).toBeNull();
+    expect(await s.prisma.driverDocument.findUnique({ where: { id: stuck.id } })).not.toBeNull(); // conservé, retenté demain
+    failing.clear();
   });
 });

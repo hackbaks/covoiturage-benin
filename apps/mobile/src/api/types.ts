@@ -11,6 +11,24 @@ export interface Tokens {
   expiresIn: string;
 }
 
+export type LegalDocument = 'TERMS' | 'PRIVACY' | 'DRIVER_CHARTER';
+
+export interface LegalText {
+  document: LegalDocument;
+  title: string;
+  version: string;
+  /** Un paragraphe commençant par « - » est une puce. */
+  paragraphs: string[];
+  /** Faux tant que l'avocat n'a pas validé le texte : l'écran l'indique. */
+  validated: boolean;
+}
+
+export interface LegalStatus {
+  documents: { document: LegalDocument; version: string; accepted: boolean; acceptedAt: string | null }[];
+  memberUpToDate: boolean;
+  driverUpToDate: boolean;
+}
+
 export interface Me {
   id: string;
   phone: string;
@@ -20,6 +38,8 @@ export interface Me {
   photoKey: string | null;
   consentAt: string | null;
   createdAt: string;
+  /** Présent sur GET /me : acceptation des textes juridiques. */
+  legal?: LegalStatus;
 }
 
 export type VerificationStatus = 'SUBMITTED' | 'UNDER_REVIEW' | 'VERIFIED' | 'TO_COMPLETE' | 'REJECTED';

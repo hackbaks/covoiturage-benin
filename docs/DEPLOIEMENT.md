@@ -27,6 +27,12 @@ Retour arrière : remettre l'ancien `TAG`. Une migration déjà appliquée n'est
 - Journaux JSON (pino) sur la sortie standard : `docker compose logs -f api`. Les numéros et codes OTP n'y figurent pas.
 - Le suivi d'erreurs (Sentry ou équivalent) **n'est pas intégré** : à brancher une fois l'outil choisi.
 
+## Textes juridiques
+L'application affiche les conditions d'utilisation, la politique de confidentialité et la charte du conducteur, et **enregistre l'acceptation de chaque version** (table `LegalAcceptance`). Sans acceptation de la version en vigueur, l'API refuse la réservation, le passage en mode conducteur et la publication de trajets.
+- Les textes sont dans `apps/api/src/legal/legal.constants.ts` ; ce sont des **projets**. Après validation par l'avocat : corriger les passages entre crochets, **changer le numéro de version** (tout le monde devra réaccepter), puis mettre `LEGAL_TEXTS_VALIDATED=true`.
+- En production l'API **refuse de démarrer** si les textes ne sont pas validés ou si `LEGAL_ENFORCEMENT=false`. Préproduction : `ALLOW_DRAFT_LEGAL_TEXTS=true`.
+- Hors production, l'exigence est désactivée par défaut (`LEGAL_ENFORCEMENT=true` pour la tester).
+
 ## Test de charge
 `k6 run -e BASE_URL=https://préprod infra/k6/smoke-load.js` (lecture seule). Seuils : < 1 % d'erreurs, p95 < 500 ms. À lancer en préproduction uniquement.
 

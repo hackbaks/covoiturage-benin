@@ -19,6 +19,7 @@ Cadre : Livre V du Code du numérique (loi n° 2017-20, modifiée par la loi n°
 | Recherches | Utilisateur, nombre de résultats | Statistiques de matching | Intérêt légitime | Admin (agrégé) | **90 jours** |
 | Notifications | Contenu, statut | Informer | Contrat | Système | **90 jours** |
 | Journal d'audit admin | Acteur, action, cible | Traçabilité | Intérêt légitime / obligation de sécurité | Super-admin | **24 mois** |
+| Acceptation des textes juridiques | Document, version, date | Preuve de consentement | Contrat, intérêt légitime | Durée du compte ; conservée avec le compte anonymisé, sans donnée d'identité |
 | Détection d'abus | Indicateurs par utilisateur | Lutte contre le détournement | Intérêt légitime | Modération | Durée du dossier, puis 24 mois |
 
 Les durées sont des **propositions** à valider avec l'avocat et l'APDP. Elles sont appliquées par une tâche automatique quotidienne de l'API (`RetentionService`).

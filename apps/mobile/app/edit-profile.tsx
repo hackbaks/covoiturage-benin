@@ -17,7 +17,8 @@ export default function EditProfile() {
     setBusy(true);
     setError(null);
     try {
-      setUser(await updateMe({ firstName: firstName.trim(), lastName: lastName.trim() || undefined, district: district.trim() || undefined }));
+      const updated = await updateMe({ firstName: firstName.trim(), lastName: lastName.trim() || undefined, district: district.trim() || undefined });
+      setUser({ ...updated, legal: user?.legal }); // PATCH /me ne renvoie pas l'état d'acceptation : on le conserve
       router.back();
     } catch (e) {
       setError(apiErrorMessage(e));

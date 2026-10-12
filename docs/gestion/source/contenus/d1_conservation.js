@@ -19,6 +19,7 @@ add(table([1900, 2300, 2000, 2826], ['Catégorie', 'Durée', 'Déclencheur', 'M�
   ['Signalements clos', '24 mois', 'Décision', 'Purge automatique quotidienne'],
   ['Journal d’audit', '24 mois', 'Création', 'Purge automatique quotidienne'],
   ['Pièces refusées', '90 jours', 'Refus', 'Purge automatique (fichier puis ligne)'],
+  ['Acceptations des textes juridiques', 'Durée du compte, puis forme anonyme', 'Fermeture du compte', 'Conservées avec le compte anonymisé : preuve de consentement, sans donnée d’identité'],
   ['Pièces des conducteurs', 'Durée de la qualité de conducteur', 'Fermeture du compte', 'Suppression à la fermeture ; contrôle manuel'],
   ['Compte et profil', 'Durée du compte', 'Suppression demandée', 'Bouton « Supprimer mon compte »'],
   ['Trajets et réservations', '5 ans, forme réduite [à vérifier]', 'Fin du trajet', 'À mettre en place après avis de l’avocat'],

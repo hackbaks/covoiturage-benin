@@ -1,6 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { DRIVER_DOCUMENTS } from '../legal/legal.constants';
+import { LegalGuard, RequireLegal } from '../legal/legal.guard';
 import { RegisterDocumentDto, UploadUrlDto, VehicleDto } from './drivers.dto';
 import { DriversService } from './drivers.service';
 import { PartialType } from '@nestjs/swagger';
@@ -16,6 +18,8 @@ export class DriversController {
 
   @Post('drivers/apply')
   @HttpCode(200)
+  @RequireLegal(...DRIVER_DOCUMENTS)
+  @UseGuards(LegalGuard)
   apply(@CurrentUser() u: AuthUser) {
     return this.drivers.apply(u.id);
   }

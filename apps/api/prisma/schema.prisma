@@ -61,6 +61,13 @@ enum ReportStatus {
   DISMISSED
 }
 
+/// Documents juridiques dont l'acceptation est enregistrée (preuve horodatée, avec la version du texte).
+enum LegalDocument {
+  TERMS
+  PRIVACY
+  DRIVER_CHARTER
+}
+
 enum NotificationChannel {
   PUSH
   SMS
@@ -85,20 +92,21 @@ model User {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
-  preferences     UserPreference?
-  driver          Driver?
-  adminRole       AdminRole?
-  sessions        AuthSession[]
-  bookings        Booking[]
-  deviceTokens    DeviceToken[]
-  reviewsGiven    Review[]       @relation("ReviewAuthor")
-  reviewsReceived Review[]       @relation("ReviewTarget")
-  messages        Message[]
-  reportsMade     Report[]       @relation("ReportAuthor")
-  reportsAgainst  Report[]       @relation("ReportTarget")
-  blocksMade      Block[]        @relation("Blocker")
-  blocksReceived  Block[]        @relation("Blocked")
-  notifications   Notification[]
+  preferences      UserPreference?
+  driver           Driver?
+  adminRole        AdminRole?
+  sessions         AuthSession[]
+  bookings         Booking[]
+  deviceTokens     DeviceToken[]
+  reviewsGiven     Review[]          @relation("ReviewAuthor")
+  reviewsReceived  Review[]          @relation("ReviewTarget")
+  messages         Message[]
+  reportsMade      Report[]          @relation("ReportAuthor")
+  reportsAgainst   Report[]          @relation("ReportTarget")
+  blocksMade       Block[]           @relation("Blocker")
+  blocksReceived   Block[]           @relation("Blocked")
+  notifications    Notification[]
+  legalAcceptances LegalAcceptance[]
 }
 
 model UserPreference {
@@ -200,9 +208,9 @@ model Vehicle {
 }
 
 model RecurringTrip {
-  id               String                               @id @default(uuid())
+  id               String                                     @id @default(uuid())
   driverId         String
-  driver           Driver                               @relation(fields: [driverId], references: [userId], onDelete: Cascade)
+  driver           Driver                                     @relation(fields: [driverId], references: [userId], onDelete: Cascade)
   vehicleId        String
   originLabel      String
   destinationLabel String
@@ -215,21 +223,21 @@ model RecurringTrip {
   suggestedFareXof Int?
   fareXof          Int?
   notes            String?
-  maxDetourMin     Int                                  @default(10)
-  active           Boolean                              @default(true)
+  maxDetourMin     Int                                        @default(10)
+  active           Boolean                                    @default(true)
   validFrom        DateTime
   validUntil       DateTime?
   trips            Trip[]
 }
 
 model Trip {
-  id                  String                                @id @default(uuid())
+  id                  String                                     @id @default(uuid())
   driverId            String
-  driver              Driver                                @relation(fields: [driverId], references: [userId])
+  driver              Driver                                     @relation(fields: [driverId], references: [userId])
   vehicleId           String
-  vehicle             Vehicle                               @relation(fields: [vehicleId], references: [id])
+  vehicle             Vehicle                                    @relation(fields: [vehicleId], references: [id])
   recurringId         String?
-  recurring           RecurringTrip?                        @relation(fields: [recurringId], references: [id])
+  recurring           RecurringTrip?                             @relation(fields: [recurringId], references: [id])
   originLabel         String
   destinationLabel    String
   origin              Unsupported("geography(Point,4326)")
@@ -239,14 +247,14 @@ model Trip {
   flexibleUntil       DateTime?
   seatsTotal          Int
   seatsAvailable      Int
-  maxDetourMin        Int                                   @default(10)
+  maxDetourMin        Int                                        @default(10)
   suggestedFareXof    Int?
   fareXof             Int?
   notes               String?
-  status              TripStatus                            @default(SCHEDULED)
-  preexistingDeclared Boolean                               @default(true)
-  createdAt           DateTime                              @default(now())
-  updatedAt           DateTime                              @updatedAt
+  status              TripStatus                                 @default(SCHEDULED)
+  preexistingDeclared Boolean                                    @default(true)
+  createdAt           DateTime                                   @default(now())
+  updatedAt           DateTime                                   @updatedAt
 
   waypoints TripWaypoint[]
   bookings  Booking[]
@@ -393,18 +401,18 @@ model EmergencyEvent {
 }
 
 model Notification {
-  id        String              @id @default(uuid())
-  userId    String
-  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  channel   NotificationChannel
-  type      String
-  payload   Json
-  dedupeKey String?             @unique
-  status    NotificationStatus  @default(QUEUED)
-  attempts  Int                 @default(0)
+  id          String              @id @default(uuid())
+  userId      String
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel     NotificationChannel
+  type        String
+  payload     Json
+  dedupeKey   String?             @unique
+  status      NotificationStatus  @default(QUEUED)
+  attempts    Int                 @default(0)
   /// Bail d'envoi : tant qu'il n'est pas échu, aucun autre processus ne reprend cette notification.
   lockedUntil DateTime?
-  createdAt DateTime            @default(now())
+  createdAt   DateTime            @default(now())
 
   @@index([userId, createdAt])
   @@index([status, lockedUntil])
@@ -491,4 +499,17 @@ model SearchEvent {
   createdAt   DateTime @default(now())
 
   @@index([createdAt])
+}
+
+/// Acceptation d'une version d'un texte juridique par une personne. Ne contient aucune donnée personnelle en dehors du lien avec le compte.
+model LegalAcceptance {
+  id         String        @id @default(uuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document   LegalDocument
+  version    String
+  acceptedAt DateTime      @default(now())
+
+  @@unique([userId, document, version])
+  @@index([userId])
 }

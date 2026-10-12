@@ -2,6 +2,8 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, UseGuards 
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { MEMBER_DOCUMENTS } from '../legal/legal.constants';
+import { LegalGuard, RequireLegal } from '../legal/legal.guard';
 import { CreateBookingDto, RejectBookingDto } from './bookings.dto';
 import { BookingsService } from './bookings.service';
 
@@ -14,6 +16,8 @@ export class BookingsController {
 
   @Post('bookings')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @RequireLegal(...MEMBER_DOCUMENTS)
+  @UseGuards(LegalGuard)
   create(@CurrentUser() u: AuthUser, @Body() dto: CreateBookingDto) {
     return this.bookings.create(u.id, dto);
   }

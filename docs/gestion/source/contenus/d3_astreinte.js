@@ -3,7 +3,7 @@ add(h1('1.', 'Objet et limites'));
 add(p('Lorsqu’un utilisateur appuie sur le bouton d’urgence, **l’équipe d’astreinte est alertée** et doit essayer de le joindre. **La société ne peut pas intervenir sur place** et ne promet aucun secours : l’application invite l’utilisateur à appeler lui-même les numéros d’urgence. Le rôle de l’équipe est de joindre la personne, vérifier sa situation, **aider à alerter les secours** et garder une trace.'));
 add(h1('2.', 'Fonctionnement de l’alerte (état du produit)'));
 add(bullet('Une alerte est enregistrée avec l’identité de l’utilisateur, le trajet concerné, une note éventuelle et **la position si le GPS était disponible**. Sans position, la page « Urgences » indique « Position indisponible : appelez la personne ».'));
-add(bullet('Les personnes ayant un rôle de super-administrateur, de support ou de modération reçoivent une notification (push, avec SMS de secours).'));
+add(bullet('Les personnes ayant un rôle de super-administrateur, de support ou de modération reçoivent une notification push ; **si le push est impossible** (aucun appareil enregistré, notifications désactivées ou jetons invalides), un SMS de secours est envoyé. Les deux ne partent donc pas en parallèle : chaque personne d’astreinte doit garder les notifications activées et un appareil enregistré.'));
 add(bullet('Un second appui dans les deux minutes ne crée pas de doublon.'));
 add(bullet('La page « Urgences » du back-office liste les alertes non traitées, avec téléphone et position, et permet de noter ce qui a été fait avant de clore.'));
 add(h1('3.', 'Organisation de l’astreinte'));

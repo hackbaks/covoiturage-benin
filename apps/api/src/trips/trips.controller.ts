@@ -4,6 +4,8 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { TripStatus } from '@prisma/client';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { DRIVER_DOCUMENTS } from '../legal/legal.constants';
+import { LegalGuard, RequireLegal } from '../legal/legal.guard';
 import { RecurringTripsService } from './recurring-trips.service';
 import { CreateRecurringTripDto, CreateTripDto, UpdateTripDto } from './trips.dto';
 import { TripsService } from './trips.service';
@@ -19,6 +21,8 @@ export class TripsController {
   ) {}
 
   @Post()
+  @RequireLegal(...DRIVER_DOCUMENTS)
+  @UseGuards(LegalGuard)
   create(@CurrentUser() u: AuthUser, @Body() dto: CreateTripDto) {
     return this.trips.create(u.id, dto);
   }
@@ -30,6 +34,8 @@ export class TripsController {
 
   // Les routes statiques « recurring » doivent précéder « :id ».
   @Post('recurring')
+  @RequireLegal(...DRIVER_DOCUMENTS)
+  @UseGuards(LegalGuard)
   createRecurring(@CurrentUser() u: AuthUser, @Body() dto: CreateRecurringTripDto) {
     return this.recurring.create(u.id, dto);
   }

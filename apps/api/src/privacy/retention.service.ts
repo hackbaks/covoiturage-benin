@@ -37,12 +37,14 @@ export class RetentionService {
       searches: async () => (await p.searchEvent.deleteMany({ where: { createdAt: { lt: cutoff('search', now) } } })).count,
       notifications: async () =>
         (await p.notification.deleteMany({ where: { createdAt: { lt: cutoff('notification', now) }, status: { not: 'QUEUED' } } })).count,
-      tripLocations: async () => (await p.tripLocation.deleteMany({ where: { updatedAt: { lt: cutoff('tripLocation', now) } } })).count,
+      // Une position n'est jamais purgée tant que le trajet est en cours.
+      tripLocations: async () =>
+        (await p.tripLocation.deleteMany({ where: { updatedAt: { lt: cutoff('tripLocation', now) }, trip: { status: { not: 'IN_PROGRESS' } } } })).count,
       tripShares: async () =>
         (await p.tripShare.deleteMany({
           where: { OR: [{ expiresAt: { lt: cutoff('tripShare', now) } }, { revokedAt: { lt: cutoff('tripShare', now) } }] },
         })).count,
-      messages: async () => (await p.message.deleteMany({ where: { createdAt: { lt: cutoff('message', now) } } })).count,
+      messages: () => this.purgeMessages(now),
       emergencies: async () =>
         (await p.emergencyEvent.deleteMany({ where: { handled: true, handledAt: { lt: cutoff('emergencyHandled', now) } } })).count,
       reports: async () =>
@@ -64,18 +66,45 @@ export class RetentionService {
     return result;
   }
 
+  /**
+   * Les messages cités par un signalement encore ouvert (ou traité depuis moins longtemps que la durée de conservation
+   * des signalements) sont des preuves : on les garde, ainsi que ceux de la réservation visée.
+   */
+  private async purgeMessages(now: Date): Promise<number> {
+    const evidence = await this.prisma.report.findMany({
+      where: {
+        OR: [{ messageId: { not: null } }, { bookingId: { not: null } }],
+        AND: [{ OR: [{ status: { in: ['OPEN', 'IN_REVIEW'] } }, { handledAt: { gte: cutoff('report', now) } }] }],
+      },
+      select: { messageId: true, bookingId: true },
+    });
+    const messageIds = evidence.flatMap((r) => (r.messageId ? [r.messageId] : []));
+    const bookingIds = evidence.flatMap((r) => (r.bookingId ? [r.bookingId] : []));
+    return (
+      await this.prisma.message.deleteMany({
+        where: { createdAt: { lt: cutoff('message', now) }, id: { notIn: messageIds }, bookingId: { notIn: bookingIds } },
+      })
+    ).count;
+  }
+
   /** Supprime le fichier avant la ligne : une ligne sans fichier se voit, un fichier sans ligne reste invisible et orphelin. */
   private async purgeRejectedDocuments(now: Date): Promise<number> {
     const docs = await this.prisma.driverDocument.findMany({
       where: { status: 'REJECTED', createdAt: { lt: cutoff('rejectedDocument', now) } },
       select: { id: true, storageKey: true },
+      orderBy: { createdAt: 'asc' },
       take: 200,
     });
     let n = 0;
     for (const d of docs) {
-      await this.storage.delete(d.storageKey);
-      await this.prisma.driverDocument.delete({ where: { id: d.id } });
-      n++;
+      // Un fichier récalcitrant ne doit pas bloquer les autres : on le journalise et on passe au suivant.
+      try {
+        await this.storage.delete(d.storageKey);
+        await this.prisma.driverDocument.delete({ where: { id: d.id } });
+        n++;
+      } catch (e) {
+        this.logger.warn(`Pièce ${d.id} non supprimée : ${(e as Error).message}`);
+      }
     }
     return n;
   }

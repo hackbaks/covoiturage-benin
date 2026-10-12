@@ -25,7 +25,7 @@ const tasks = [
   ['P4 Socle technique', 'Ouvrir domaine, hébergeur, stockage, cartographie, Expo', 'RT', '2026-11-09', '2026-11-20'],
   ['P4 Socle technique', 'Déployer la préproduction ; dérouler la liste de contrôle', 'RT', '2026-11-30', '2026-12-11'],
   ['P4 Socle technique', 'Test de restauration, test de charge, test à blanc de l’astreinte', 'RT', '2026-12-14', '2026-12-18'],
-  ['P4 Socle technique', 'Intégrer l’acceptation des textes validés ; publier la version de pilote', 'RT', '2026-11-30', '2026-12-18'],
+  ['P4 Socle technique', 'Faire valider les textes (version, LEGAL_TEXTS_VALIDATED) ; publier la version de pilote', 'RT', '2026-11-30', '2026-12-18'],
   ['P5 SMS', 'Présélectionner 3 agrégateurs ; essai de 50 SMS ; noter (document 15)', 'RT', '2026-10-26', '2026-11-13'],
   ['P5 SMS', 'Signer le contrat ; intégrer et tester en préproduction', 'RT', '2026-11-16', '2026-11-27'],
   ['P5 SMS', 'Contracter un second agrégateur de secours', 'RT', '2026-11-30', '2026-12-04'],

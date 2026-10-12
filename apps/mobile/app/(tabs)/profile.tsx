@@ -43,6 +43,9 @@ export default function Profile() {
 
       <Button title="Modifier mon profil" variant="secondary" onPress={() => router.push('/edit-profile')} />
       <Button title="Personnes bloquées" variant="secondary" onPress={() => router.push('/blocked')} />
+      <Button title="Conditions d’utilisation" variant="secondary" onPress={() => router.push('/legal/TERMS')} />
+      <Button title="Politique de confidentialité" variant="secondary" onPress={() => router.push('/legal/PRIVACY')} />
+      <Button title="Charte du conducteur" variant="secondary" onPress={() => router.push('/legal/DRIVER_CHARTER')} />
       <Button title="🆘 Urgence" variant="danger" onPress={() => router.push('/sos')} />
       <Button title="Se déconnecter" variant="secondary" onPress={() => void signOut()} />
       <Button title="Supprimer mon compte" variant="danger" onPress={confirmDelete} />

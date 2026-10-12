@@ -1,3 +1,4 @@
+Object.assign(meta, { kicker: 'DOSSIER DE CONSULTATION', title: 'Qualification juridique, protection des données et assurance d’une plateforme de partage de trajets au Bénin', subtitle: 'Questions soumises à un avocat béninois et à des assureurs', conf: 'Document confidentiel destiné aux conseils consultés', header: 'Dossier de consultation — plateforme de partage de trajets, Bénin' });
 add(h1('', 'Résumé'));
 add(p('Ce dossier présente un projet de **plateforme numérique de partage de trajets entre particuliers au Bénin**, dont le premier corridor visé est Porto-Novo – Cotonou. Le principe est qu’un conducteur propose les places libres d’un trajet qu’il effectuait déjà et que les passagers participent aux frais ; la plateforme met en relation sans transporter.'));
 add(p('Le logiciel (application mobile, interface d’administration, serveur) est réalisé et testé. **Le lancement public est conditionné à trois validations que seuls des professionnels locaux peuvent donner** : (i) la qualification juridique du service et des règles de transport applicables, (ii) les formalités de protection des données auprès de l’Autorité de protection des données à caractère personnel (APDP), (iii) une couverture d’assurance des passagers. Le présent dossier expose le service, les garde-fous déjà intégrés et les hypothèses de volume, et formule **vingt-deux questions précises** pour un avocat béninois et pour des assureurs, ainsi que la liste des pièces fournies.'));
@@ -89,6 +90,7 @@ add(bullet('Documents des conducteurs en stockage privé, liens signés de court
 add(bullet('Coordonnées floutées (3 décimales) pour les personnes non impliquées dans un trajet ; adresse du domicile non affichée.'));
 add(bullet('Suppression de compte en libre-service ; données personnelles effacées, historique conservé de façon anonyme pour les autres participants.'));
 add(bullet('**Purge automatique quotidienne** des données échues selon les durées de l’Annexe A.'));
+add(bullet('**Acceptation horodatée et versionnée** des conditions, de la politique de confidentialité et de la charte du conducteur : sans acceptation de la version en vigueur, la réservation, le passage en mode conducteur et la publication sont refusés.'));
 add(h2('5.4', 'Questions'));
 add(table([650, 1700, 6676], ['N°', 'Thème', 'Question'], [
   ['Q11', 'Formalités', 'Quels traitements exigent une déclaration, lesquels une autorisation (localisation, pièces d’identité) ? Quels délais et quels formulaires ?'],
@@ -168,6 +170,7 @@ add(table([1700, 2400, 1500, 1500, 1926], ['Traitement', 'Données', 'Finalité'
   ['Recherches', 'Utilisateur, nombre de résultats', 'Statistiques', 'Intérêt légitime', '90 jours'],
   ['Notifications', 'Contenu, statut', 'Informer', 'Contrat', '90 jours'],
   ['Journal d’audit', 'Acteur, action, cible', 'Traçabilité', 'Intérêt légitime', '24 mois'],
+  ['Acceptations des textes', 'Document, version, date', 'Preuve de consentement', 'Contrat, intérêt légitime', 'Durée du compte, puis forme anonyme'],
 ]));
 add(caption('Tableau', 'Registre synthétique. Les durées sont des propositions soumises à Q12.'));
 

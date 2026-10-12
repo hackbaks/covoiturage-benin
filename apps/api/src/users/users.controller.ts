@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Put, UseGuards } 
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { LegalService } from '../legal/legal.service';
 import { UsersService } from './users.service';
 
 class UpdateProfileDto {
@@ -28,11 +29,14 @@ class DeviceTokenDto {
 @UseGuards(JwtAuthGuard)
 @Controller('me')
 export class UsersController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly legal: LegalService,
+  ) {}
 
   @Get()
-  me(@CurrentUser() u: AuthUser) {
-    return this.users.me(u.id);
+  async me(@CurrentUser() u: AuthUser) {
+    return { ...(await this.users.me(u.id)), legal: await this.legal.status(u.id) };
   }
 
   @Patch()

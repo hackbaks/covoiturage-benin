@@ -119,4 +119,12 @@ describe('needsOnboarding', () => {
     expect(needsOnboarding(me({ firstName: null }) as never)).toBe(true);
     expect(needsOnboarding(me({ consentAt: null }) as never)).toBe(true);
   });
+
+  it('exige l’acceptation des textes à jour quand le serveur la signale manquante', () => {
+    const legal = (memberUpToDate: boolean) => ({ memberUpToDate, driverUpToDate: false, documents: [] });
+    expect(needsOnboarding(me({ legal: legal(false) }) as never)).toBe(true);
+    expect(needsOnboarding(me({ legal: legal(true) }) as never)).toBe(false);
+    // Sans information (réponse d'un autre point d'accès), on ne bloque pas : le serveur refuse de toute façon les actions sensibles.
+    expect(needsOnboarding(me() as never)).toBe(false);
+  });
 });

@@ -24,6 +24,7 @@ import { ReviewsModule } from './reviews/reviews.module';
 import { SafetyModule } from './safety/safety.module';
 import { AdminModule } from './admin/admin.module';
 import { PrivacyModule } from './privacy/privacy.module';
+import { LegalModule } from './legal/legal.module';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { PrivacyModule } from './privacy/privacy.module';
     SafetyModule,
     AdminModule,
     PrivacyModule,
+    LegalModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

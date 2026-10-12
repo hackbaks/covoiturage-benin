@@ -18,18 +18,18 @@ add(table([2000, 3300, 1900, 1826], ['Indicateur', 'Définition', 'Objectif du p
 add(caption('Tableau', 'Indicateurs d’usage. Un taux sans dénominateur s’affiche « pas de données » et non zéro.'));
 add(h1('3.', 'Indicateurs de sécurité et de conformité'));
 add(table([2700, 3000, 1800, 1526], ['Indicateur', 'Source', 'Objectif', 'Seuil d’alerte'], [
-  ['Alertes d’urgence non traitées', 'Back-office, file « Urgences »', '0 en fin de journée', '≥ 1 de plus de 30 min'],
+  ['Alertes d’urgence non traitées', 'Back-office, page « Urgences »', '0 en fin de journée', '≥ 1 de plus de 30 min'],
   ['Délai du premier appel sur alerte', 'Notes de traitement', '≤ 5 min', '> 15 min'],
-  ['Signalements ouverts', 'Back-office, file « Signalements »', '≤ 5', '> 15'],
+  ['Signalements ouverts', 'Back-office, page « Signalements »', '≤ 5', '> 15'],
   ['Âge du plus ancien signalement', 'Back-office', '≤ 48 h', '> 7 jours'],
-  ['Dossiers conducteurs à vérifier', 'Back-office, file « Conducteurs »', '≤ 5', '> 10'],
+  ['Dossiers conducteurs à vérifier', 'Back-office, page « Dossiers conducteurs »', '≤ 5', '> 10'],
   ['Délai de traitement d’un dossier', 'Dates de dépôt et de décision', '≤ 48 h', '> 5 jours'],
-  ['Alertes d’abus ouvertes', 'Back-office, file « Abus »', '≤ 3', '> 10'],
+  ['Alertes d’abus ouvertes', 'Back-office, page « Comportements »', '≤ 3', '> 10'],
   ['Incidents de sécurité des données', 'Registre (document 11)', '0', '≥ 1 de gravité 3 ou 4'],
   ['Demandes de personnes (accès, suppression) en retard', 'Registre des demandes', '0 au-delà de 30 jours', '≥ 1'],
   ['Purge de conservation exécutée', 'Journal de l’API (ligne « Purge »)', 'Chaque nuit', 'Manquée 2 nuits de suite'],
 ]));
-add(caption('Tableau', 'Indicateurs de sécurité et de conformité. Les files sont celles du back-office.'));
+add(caption('Tableau', 'Indicateurs de sécurité et de conformité. Les pages citées sont celles du back-office.'));
 add(h1('4.', 'Indicateurs de coût'));
 add(table([3000, 3500, 2526], ['Indicateur', 'Définition', 'Repère'], [
   ['Coût mensuel réel', 'Somme des factures (hébergement, SMS, cartographie, stockage, outils)', 'Comparer au budget du document 6 (490 000 à 1 030 000 FCFA)'],

@@ -74,3 +74,8 @@ export const bookingTone = (s: BookingStatus): Tone => ({ ACCEPTED: 'good', PEND
 export const tripTone = (s: TripStatus): Tone => ({ SCHEDULED: 'warn', IN_PROGRESS: 'good', COMPLETED: 'neutral', CANCELLED: 'bad' }[s] as Tone);
 export const verificationTone = (s: VerificationStatus): Tone =>
   ({ VERIFIED: 'good', SUBMITTED: 'warn', UNDER_REVIEW: 'warn', TO_COMPLETE: 'warn', REJECTED: 'bad' }[s] as Tone);
+
+/** Un paragraphe de texte juridique qui commence par « - » est une puce : le tiret devient une vraie puce. */
+export function paragraphLine(p: string): string {
+  return p.startsWith('- ') ? `•  ${p.slice(2)}` : p;
+}

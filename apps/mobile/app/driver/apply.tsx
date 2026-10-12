@@ -4,10 +4,12 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { apiErrorMessage, applyAsDriver, documentUploadUrl, getDriver, httpStatus, registerDocument, uploadToPresigned } from '../../src/api';
+import { acceptLegal, apiErrorMessage, applyAsDriver, documentUploadUrl, getDriver, getLegalTexts, getMe, httpStatus, registerDocument, uploadToPresigned } from '../../src/api';
+import { useAuth } from '../../src/auth/store';
+import { CheckRow } from '../../src/ui/CheckRow';
 import type { DocumentType } from '../../src/api/types';
 import { formatDate } from '../../src/lib/datetime';
-import { DOCUMENT_LABELS, VERIFICATION_LABELS, verificationTone } from '../../src/lib/format';
+import { DOCUMENT_LABELS, paragraphLine, VERIFICATION_LABELS, verificationTone } from '../../src/lib/format';
 import { parseFrDate } from '../../src/lib/input';
 import { Badge, Banner, Body, Button, Card, H1, H2, Row, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
@@ -95,7 +97,28 @@ export default function DriverApply() {
     queryKey: ['driver'],
     queryFn: () => getDriver().catch((e) => (httpStatus(e) === 404 || httpStatus(e) === 403 ? null : Promise.reject(e))),
   });
-  const apply = useMutation({ mutationFn: applyAsDriver, onSuccess: () => qc.invalidateQueries({ queryKey: ['driver'] }) });
+  const { user, setUser } = useAuth();
+  const charter = useQuery({ queryKey: ['legal-texts'], queryFn: getLegalTexts, select: (all) => all.find((x) => x.document === 'DRIVER_CHARTER') });
+  const [accepted, setAccepted] = useState(false);
+  const needsCharter = user?.legal?.driverUpToDate !== true;
+  const apply = useMutation({
+    mutationFn: async () => {
+      if (needsCharter) {
+        if (!charter.data) throw new Error('La charte n’est pas encore chargée. Réessaie dans un instant.');
+        await acceptLegal('DRIVER_CHARTER', charter.data.version);
+        setUser(await getMe());
+      }
+      return applyAsDriver();
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['driver'] }),
+    onError: (e) => {
+      // Texte mis à jour entre-temps : recharger la version courante et redemander l'acceptation.
+      if (httpStatus(e) === 409) {
+        setAccepted(false);
+        void qc.invalidateQueries({ queryKey: ['legal-texts'] });
+      }
+    },
+  });
   const refresh = () => void qc.invalidateQueries({ queryKey: ['driver'] });
 
   return (
@@ -107,8 +130,16 @@ export default function DriverApply() {
               <H1>Devenir conducteur</H1>
               <Body>Tu proposes les places libres d’un trajet que tu fais déjà, et tu partages les frais. Ce n’est pas un service de taxi.</Body>
               <Body muted>Nous vérifions ta pièce d’identité, ton permis et ton véhicule avant ta première publication.</Body>
-              {apply.isError && <Banner>{apiErrorMessage(apply.error)}</Banner>}
-              <Button title="Commencer" onPress={() => apply.mutate()} loading={apply.isPending} />
+              {needsCharter && charter.data && (
+                <Card>
+                  <H2>{charter.data.title}</H2>
+                  {!charter.data.validated && <Banner tone="warn">Version provisoire, en cours de relecture par un juriste.</Banner>}
+                  {charter.data.paragraphs.map((p, i) => <Body key={i}>{paragraphLine(p)}</Body>)}
+                  <CheckRow checked={accepted} onChange={setAccepted} label="J’ai lu et j’accepte la charte du conducteur">J’ai lu et j’accepte la charte du conducteur.</CheckRow>
+                </Card>
+              )}
+              {apply.isError && <Banner>{apply.error instanceof Error && !('isAxiosError' in apply.error) ? apply.error.message : apiErrorMessage(apply.error)}</Banner>}
+              <Button title="Commencer" onPress={() => apply.mutate()} loading={apply.isPending} disabled={needsCharter && !accepted} />
             </>
           ) : (
             <>

@@ -36,6 +36,12 @@ const schema = z.object({
   /** Désactive les tâches périodiques (tests, scripts d'administration). */
   JOBS_ENABLED: z.preprocess((v) => !(v === false || v === 'false' || v === '0'), z.boolean()).default(true),
   GOOGLE_MAPS_API_KEY: z.string().optional(),
+  /** Exige l'acceptation des conditions (et de la charte pour les conducteurs). Par défaut : actif en production seulement. */
+  LEGAL_ENFORCEMENT: z.preprocess((v) => (v === undefined || v === '' ? undefined : v === true || v === 'true' || v === '1'), z.boolean().optional()),
+  /** À passer à « true » uniquement quand l'avocat a validé les textes embarqués (docs/gestion). Requis en production. */
+  LEGAL_TEXTS_VALIDATED: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).default(false),
+  /** Préproduction uniquement : autorise le démarrage en mode production avec des textes encore provisoires (la bannière « provisoire » reste affichée). */
+  ALLOW_DRAFT_LEGAL_TEXTS: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).default(false),
 }).refine((e) => !(e.NODE_ENV === 'production' && (e.S3_ACCESS_KEY === 'minioadmin' || e.S3_SECRET_KEY === 'minioadmin')), {
   path: ['S3_SECRET_KEY'],
   message: 'Les identifiants S3 par défaut sont interdits en production',
@@ -45,6 +51,9 @@ const schema = z.object({
 }).refine((e) => e.SMS_PROVIDER !== 'http' || (!!e.SMS_API_URL && !!e.SMS_API_KEY), {
   path: ['SMS_API_URL'],
   message: 'SMS_API_URL et SMS_API_KEY sont requis avec SMS_PROVIDER=http',
+}).refine((e) => !(e.NODE_ENV === 'production' && e.SMS_PROVIDER === 'http' && !e.SMS_API_URL?.startsWith('https://')), {
+  path: ['SMS_API_URL'],
+  message: 'SMS_API_URL doit utiliser https:// en production (le jeton et les codes y transitent)',
 }).refine((e) => e.PUSH_PROVIDER !== 'fcm' || !!e.FCM_SERVICE_ACCOUNT_JSON, {
   path: ['FCM_SERVICE_ACCOUNT_JSON'],
   message: 'FCM_SERVICE_ACCOUNT_JSON est requis avec PUSH_PROVIDER=fcm',
@@ -54,6 +63,12 @@ const schema = z.object({
 }).refine((e) => !(e.NODE_ENV === 'production' && e.MAPS_PROVIDER === 'stub'), {
   path: ['MAPS_PROVIDER'],
   message: 'Le fournisseur cartographique "stub" est interdit en production',
+}).refine((e) => !(e.NODE_ENV === 'production' && e.LEGAL_ENFORCEMENT === false), {
+  path: ['LEGAL_ENFORCEMENT'],
+  message: "L'acceptation des conditions ne peut pas être désactivée en production",
+}).refine((e) => !(e.NODE_ENV === 'production' && !e.LEGAL_TEXTS_VALIDATED && !e.ALLOW_DRAFT_LEGAL_TEXTS), {
+  path: ['LEGAL_TEXTS_VALIDATED'],
+  message: 'Les textes juridiques doivent être validés par un avocat (LEGAL_TEXTS_VALIDATED=true) avant la production ; en préproduction seulement : ALLOW_DRAFT_LEGAL_TEXTS=true',
 }).refine((e) => !(e.NODE_ENV === 'production' && e.SMS_PROVIDER === 'console'), {
   path: ['SMS_PROVIDER'],
   message: 'Le fournisseur SMS "console" est interdit en production',
@@ -67,5 +82,6 @@ export function validateEnv(config: Record<string, unknown>): Env {
     const details = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     throw new Error(`Configuration invalide : ${details}`);
   }
-  return parsed.data;
+  // Par défaut, l'acceptation des conditions est exigée en production uniquement.
+  return { ...parsed.data, LEGAL_ENFORCEMENT: parsed.data.LEGAL_ENFORCEMENT ?? parsed.data.NODE_ENV === 'production' };
 }

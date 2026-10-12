@@ -1,7 +1,7 @@
 import type { AxiosInstance } from 'axios';
 import { apiClient } from './instance';
 import type {
-  Booking, DocumentType, DriverProfile, EmergencyResponse, LatLng, Me, Message, PlaceSuggestion, PresignedUpload, QuickMessage,
+  Booking, DocumentType, DriverProfile, EmergencyResponse, LatLng, LegalDocument, LegalStatus, LegalText, Me, Message, PlaceSuggestion, PresignedUpload, QuickMessage,
   RecurringTrip, Reputation, SearchResponse, ShareLink, Tokens, Trip, TripBooking, TripStatus, Vehicle,
 } from './types';
 
@@ -21,6 +21,10 @@ export const logoutRequest = (refreshToken: string) => h().post('/auth/logout', 
 export const getMe = () => data<Me>(h().get('/me'));
 export const updateMe = (body: { firstName?: string; lastName?: string; district?: string }) => data<Me>(h().patch('/me', body));
 export const recordConsent = () => data<{ consentAt: string }>(h().post('/me/consent'));
+
+// ---- Textes juridiques
+export const getLegalTexts = () => data<LegalText[]>(h().get('/legal'));
+export const acceptLegal = (document: LegalDocument, version: string) => data<LegalStatus>(h().post('/me/legal/accept', { document, version }));
 export const registerDeviceToken = (token: string, platform: 'android' | 'ios') => h().post('/me/device-tokens', { token, platform });
 export const deleteAccount = () => h().delete('/me');
 export const photoUploadUrl = (contentType: 'image/jpeg' | 'image/png') => data<PresignedUpload>(h().post('/me/photo/upload-url', { contentType }));
