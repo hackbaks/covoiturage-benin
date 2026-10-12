@@ -37,3 +37,21 @@ Builds Android/iOS via EAS (`eas build`), `EXPO_PUBLIC_API_URL` pointant vers l'
 - **Fournisseur SMS** : `SMS_PROVIDER=http` envoie `{to, from, text}` en JSON avec un jeton Bearer. Adapter `apps/api/src/sms/http-sms.provider.ts` au contrat de l'agrégateur retenu.
 - Numéros d'urgence, barème de participation et seuils anti-abus (voir README) : valeurs de départ à faire valider.
 - Les images Docker et le compose de production **n'ont pas été exécutés** dans l'environnement de développement (pas d'accès au registre) : premier essai à faire en préproduction.
+
+## Préproduction : liste de contrôle
+Environnement identique à la production, avec des données fictives, avant toute ouverture publique.
+
+**Secrets à fournir** (voir `infra/docker/prod.env.example`) : `POSTGRES_PASSWORD`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (32 caractères minimum, distincts), `SMS_API_URL` / `SMS_API_KEY`, `GOOGLE_MAPS_API_KEY`, `S3_ACCESS_KEY` / `S3_SECRET_KEY` (autres que `minioadmin`), `EXPO_ACCESS_TOKEN` (facultatif).
+
+**Parcours à dérouler et cocher**
+1. `docker compose … up -d` : tous les services « healthy », `/api/v1/health/ready` en 200.
+2. Créer un super-administrateur ; se connecter au back-office par SMS réel.
+3. Mobile (build EAS interne) : inscription, profil, candidature conducteur avec pièces (envoi vers S3 réel), validation dans le back-office.
+4. Publier un trajet, le trouver à la recherche, réserver, accepter, discuter, noter.
+5. SOS avec et sans GPS : l'alerte apparaît dans « Urgences ».
+6. Suppression de compte ; vérifier la purge (`RetentionService`) dans les journaux le lendemain.
+7. `backup.sh` puis `restore.sh` sur une base vide.
+8. `k6 run -e BASE_URL=… infra/k6/smoke-load.js`.
+9. Arrêt/redémarrage du serveur : reprise sans intervention.
+
+Les points 1 et 8 sont les premiers essais réels des images Docker.

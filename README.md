@@ -57,6 +57,7 @@ Documentation de l'API : http://localhost:3000/api/docs (hors production).
 | 6. Back-office web (Next.js) complet | Terminée — [apps/admin](apps/admin/README.md) |
 | 7. Application mobile (React Native) complète | Terminée — [apps/mobile](apps/mobile/README.md) |
 | 8. Durcissement, tests de charge, conteneurs et déploiement | Terminée (images non exécutées localement) — [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) |
+| 9. Dossier hors informatique (juridique, données, assurance, finances, pilote) | Rédigé, à faire valider par des professionnels — [docs/gestion](docs/gestion/README.md) |
 
 ### Créer le premier super-administrateur
 ```bash
