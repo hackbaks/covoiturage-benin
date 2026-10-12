@@ -16,6 +16,7 @@ Ces documents couvrent tout ce qui entoure le logiciel : cadre juridique, donné
 | 7 | [Pilote et exploitation](07-pilote-exploitation.md) | Lancement sur Porto-Novo ↔ Cotonou, support, modération, gestion des incidents, indicateurs |
 | 8 | [Fournisseurs et contrats](08-fournisseurs-contrats.md) | Comptes à ouvrir, contrats, critères de choix |
 | 9 | [Audit](09-audit.md) | Résultats de l'audit de chaque étape, par criticité, et corrections |
+| — | [Dossier de consultation (PDF)](Dossier_de_consultation.pdf) · [version éditable (HTML)](Dossier_de_consultation.html) | Document de 14 pages à remettre à l'avocat et aux assureurs : 22 questions, volumes, registre des traitements, extraits des textes |
 
 ## Ordre recommandé (chemin critique)
 1. Consultation juridique sur la qualification du service (doc 2) : **elle conditionne le modèle de participation aux frais, l'assurance et les CGU**.
