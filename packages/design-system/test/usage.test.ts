@@ -23,6 +23,7 @@ function sources(dir: string, skip: (file: string) => boolean = () => false): st
 const generated = (f: string) => f.includes(`${path.sep}design${path.sep}tokens.generated`);
 const surfaces = {
   'back-office': sources(rel('apps/admin/src')),
+  'site public': sources(rel('apps/web/src')),
   'application mobile': [...sources(rel('apps/mobile/app')), ...sources(rel('apps/mobile/src'), generated)],
 };
 
@@ -52,6 +53,22 @@ describe('les applications consomment le design system, jamais des valeurs écri
     expect(layout).toContain('@covoiturage/design-system/theme.css');
     expect(layout).toContain('@fontsource-variable/geist');
     expect(layout).toContain('@fontsource-variable/jetbrains-mono');
+  });
+
+  it('le site public charge les polices, les variables et la révélation du design system', () => {
+    const layout = readFileSync(rel('apps/web/src/app/layout.tsx'), 'utf8');
+    for (const entry of ['@covoiturage/design-system/theme.css', '@covoiturage/design-system/web/reveal.css', '@fontsource-variable/geist', '@fontsource-variable/jetbrains-mono']) {
+      expect(layout).toContain(entry);
+    }
+  });
+
+  it('le site public s’appuie sur les variables du design system, en mode clair, sans ombre ni dégradé', () => {
+    const css = readFileSync(rel('apps/web/src/app/globals.css'), 'utf8');
+    expect(css).toContain('var(--color-accent)');
+    expect(css).toContain('var(--tap-target-min)');
+    expect(css).not.toContain('prefers-color-scheme: dark');
+    expect(css).not.toMatch(/box-shadow|gradient\(|backdrop-filter|blur\(/);
+    expect(css).not.toMatch(/border-radius:(?!\s*(var\(--radius-none\)|0))/);
   });
 
   it('le back-office s’appuie sur les variables du design system et reste en mode clair', () => {
