@@ -1,48 +1,31 @@
 import type { Metadata } from 'next';
-import { PageHeader, Table } from '@/components/ui';
-import { SubmitButton } from '@/components/SubmitButton';
+import { ReviewQueue, isDisputed, type ReviewRow } from '@/components/ReviewQueue';
+import { SectionTabs } from '@/components/SectionTabs';
+import { PageHeader, oneOf } from '@/components/ui';
 import { apiOrThrow } from '@/lib/api';
-import { formatDateTime } from '@/lib/format';
-import { moderateReview } from './actions';
+import { EP } from '@/lib/endpoints';
+import { deleteReview, moderateReview } from './actions';
 
 export const metadata: Metadata = { title: 'Avis à modérer' };
 
-interface Row {
-  id: string;
-  rating: number;
-  comment: string;
-  createdAt: string;
-}
+const TABS = [
+  { href: '/reviews', label: 'Commentaires à modérer' },
+  { href: '/reviews?view=disputes', label: 'Contestations en attente' },
+];
 
-export default async function Reviews() {
-  const rows = await apiOrThrow<Row[]>('/admin/reviews/pending');
+export default async function Reviews({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const view = oneOf((await searchParams).view, ['disputes'] as const);
+  const all = await apiOrThrow<ReviewRow[]>(EP.reviewsPending);
+  const rows = view === 'disputes' ? all.filter(isDisputed) : all;
 
   return (
     <>
-      <PageHeader title="Avis à modérer" subtitle="Un commentaire n’est visible qu’une fois approuvé. Refuser le supprime ; la note chiffrée est conservée." />
-      <Table head={['Date', 'Note', 'Commentaire', 'Décision']} empty={rows.length === 0}>
-        {rows.map((r) => (
-          <tr key={r.id}>
-            <td>{formatDateTime(r.createdAt)}</td>
-            <td>{'★'.repeat(r.rating)}<span className="muted">{'★'.repeat(5 - r.rating)}</span> <span className="muted small">({r.rating}/5)</span></td>
-            <td style={{ maxWidth: 420 }}>{r.comment}</td>
-            <td>
-              <div className="row">
-                <form action={moderateReview}>
-                  <input type="hidden" name="id" value={r.id} />
-                  <input type="hidden" name="approve" value="true" />
-                  <SubmitButton variant="primary">Approuver</SubmitButton>
-                </form>
-                <form action={moderateReview}>
-                  <input type="hidden" name="id" value={r.id} />
-                  <input type="hidden" name="approve" value="false" />
-                  <SubmitButton variant="danger" confirm="Supprimer ce commentaire ?">Refuser</SubmitButton>
-                </form>
-              </div>
-            </td>
-          </tr>
-        ))}
-      </Table>
+      <PageHeader title="Évaluations" subtitle="Un commentaire n’est visible qu’une fois conservé. Refuser le supprime ; la note chiffrée est conservée. Supprimer l’évaluation retire aussi la note." />
+      <SectionTabs tabs={TABS} current={view === 'disputes' ? TABS[1].href : TABS[0].href} label="Évaluations" />
+      {view === 'disputes' && all.length > 0 && rows.length === 0 && (
+        <p className="muted">Aucune contestation identifiée parmi les {all.length} commentaires en attente.</p>
+      )}
+      <ReviewQueue rows={rows} moderate={moderateReview} remove={deleteReview} />
     </>
   );
 }

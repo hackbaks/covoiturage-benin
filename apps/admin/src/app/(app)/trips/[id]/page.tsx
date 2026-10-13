@@ -4,6 +4,7 @@ import { Card, Field, KeyValue, PageHeader, StatusBadge, Table } from '@/compone
 import { SubmitButton } from '@/components/SubmitButton';
 import { apiOrThrow } from '@/lib/api';
 import { displayName, formatDateTime, formatXof } from '@/lib/format';
+import { tripDisplayStatus } from '@/lib/trips';
 import { cancelTrip } from '../actions';
 
 export const metadata: Metadata = { title: 'Trajet' };
@@ -22,7 +23,7 @@ interface Detail {
   suggestedFareXof: number | null;
   notes: string | null;
   vehicle: { brand: string; model: string; color: string; plate: string };
-  bookings: { id: string; status: string; seats: number; createdAt: string; passenger: { id: string; firstName: string | null } }[];
+  bookings: { id: string; status: string; seats: number; createdAt: string; paymentStatus?: string | null; passenger: { id: string; firstName: string | null } }[];
 }
 
 export default async function TripDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -38,7 +39,7 @@ export default async function TripDetail({ params }: { params: Promise<{ id: str
       <Card title="Trajet">
         <KeyValue
           items={[
-            ['Statut', <StatusBadge key="s" status={t.status} />],
+            ['Statut', <StatusBadge key="s" status={tripDisplayStatus(t.status, t.seatsAvailable)} />],
             ['Conducteur', <Link key="d" href={`/users/${t.driverId}`} prefetch={false}>voir le profil</Link>],
             ['Véhicule', `${t.vehicle.brand} ${t.vehicle.model} ${t.vehicle.color} — ${t.vehicle.plate}`],
             ['Places', `${t.seatsTotal - t.seatsAvailable} réservée(s) sur ${t.seatsTotal}`],
@@ -50,12 +51,13 @@ export default async function TripDetail({ params }: { params: Promise<{ id: str
       </Card>
 
       <Card title="Réservations">
-        <Table head={['Passager', 'Places', 'Statut', 'Demandée le']} empty={t.bookings.length === 0}>
+        <Table head={['Passager', 'Places', 'Statut', 'Paiement', 'Demandée le']} empty={t.bookings.length === 0}>
           {t.bookings.map((b) => (
             <tr key={b.id}>
               <td><Link href={`/users/${b.passenger.id}`} prefetch={false}>{displayName(b.passenger)}</Link></td>
               <td>{b.seats}</td>
               <td><StatusBadge status={b.status} /></td>
+              <td>{b.paymentStatus ? <StatusBadge status={b.paymentStatus} /> : <span className="muted">—</span>}</td>
               <td>{formatDateTime(b.createdAt)}</td>
             </tr>
           ))}

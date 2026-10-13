@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { Field, PageHeader, Pager, StatusBadge, Table, intParam, one, oneOf } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { apiOrThrow } from '@/lib/api';
-import { displayName, formatDateTime, formatXof } from '@/lib/format';
+import { TRIP_STATUS_OPTIONS, displayName, formatDateTime, formatXof } from '@/lib/format';
+import { TRIP_STATUSES, priceLabel, tripDisplayStatus } from '@/lib/trips';
 
 export const metadata: Metadata = { title: 'Trajets' };
 
@@ -17,6 +18,8 @@ interface Page {
     seatsTotal: number;
     seatsAvailable: number;
     fareXof: number | null;
+    /** Statut du paiement le plus récent, si l'API le fournit. */
+    paymentStatus?: string | null;
     driver: { userId: string; user: { firstName: string | null } };
     _count: { bookings: number };
   }[];
@@ -25,7 +28,7 @@ interface Page {
 
 export default async function Trips({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  const status = oneOf(sp.status, ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const);
+  const status = oneOf(sp.status, TRIP_STATUSES);
   const isDay = (v: string | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
   const from = isDay(one(sp.from));
   const to = isDay(one(sp.to));
@@ -47,25 +50,23 @@ export default async function Trips({ searchParams }: { searchParams: Promise<Re
         <Field label="Statut">
           <select name="status" defaultValue={status ?? ''}>
             <option value="">Tous</option>
-            <option value="SCHEDULED">Programmés</option>
-            <option value="IN_PROGRESS">En cours</option>
-            <option value="COMPLETED">Terminés</option>
-            <option value="CANCELLED">Annulés</option>
+            {TRIP_STATUS_OPTIONS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
           </select>
         </Field>
         <Field label="Du"><input type="date" name="from" defaultValue={from} /></Field>
         <Field label="Au"><input type="date" name="to" defaultValue={to} /></Field>
         <SubmitButton variant="primary" pendingText="Recherche…">Filtrer</SubmitButton>
       </form>
-      <Table head={['Départ', 'Trajet', 'Conducteur', 'Places', 'Participation', 'Statut', '']} empty={items.length === 0}>
+      <Table head={['Départ', 'Trajet', 'Conducteur', 'Places', 'Prix par place', 'Statut', 'Paiement', '']} empty={items.length === 0}>
         {items.map((t) => (
           <tr key={t.id}>
             <td>{formatDateTime(t.departureAt)}</td>
             <td>{t.originLabel} → {t.destinationLabel}</td>
             <td><Link href={`/users/${t.driver.userId}`} prefetch={false}>{displayName(t.driver.user)}</Link></td>
             <td>{t.seatsTotal - t.seatsAvailable}/{t.seatsTotal} · {t._count.bookings} demande{t._count.bookings > 1 ? 's' : ''}</td>
-            <td>{formatXof(t.fareXof)}</td>
-            <td><StatusBadge status={t.status} /></td>
+            <td>{priceLabel(t.fareXof, formatXof)}</td>
+            <td><StatusBadge status={tripDisplayStatus(t.status, t.seatsAvailable)} /></td>
+            <td>{t.paymentStatus ? <StatusBadge status={t.paymentStatus} /> : <span className="muted">—</span>}</td>
             <td className="right"><Link className="btn" prefetch={false} href={`/trips/${t.id}`}>Ouvrir</Link></td>
           </tr>
         ))}

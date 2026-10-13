@@ -31,6 +31,30 @@ describe('menu par rôle', () => {
   });
 });
 
+describe('menu des nouvelles fonctions', () => {
+  it('la finance voit Finance, pas la vérification', () => {
+    expect(labels('FINANCE')).toEqual(expect.arrayContaining(['Finance', 'Incidents', 'Remplacements', 'Sécurité des transactions']));
+    expect(labels('FINANCE')).not.toContain('Vérification d’identité');
+    expect(labels('FINANCE')).not.toContain('Notifications');
+  });
+  it('la vérification voit identité et véhicules, rien de financier', () => {
+    expect(labels('VERIFICATION')).toEqual(expect.arrayContaining(['Vérification d’identité', 'Véhicules à vérifier']));
+    expect(labels('VERIFICATION')).not.toContain('Finance');
+    expect(labels('VERIFICATION')).not.toContain('Incidents');
+  });
+  it('la modération voit les incidents mais ni la finance ni les notifications', () => {
+    expect(labels('MODERATION')).toContain('Incidents');
+    expect(labels('MODERATION')).not.toContain('Finance');
+    expect(labels('MODERATION')).not.toContain('Notifications');
+  });
+  it('le support voit les notifications ; les sous-pages suivent le droit de leur section', () => {
+    expect(labels('SUPPORT')).toContain('Notifications');
+    expect(canAccess('SUPPORT', itemForPath('/finance/payments/abc')!)).toBe(false);
+    expect(canAccess('FINANCE', itemForPath('/finance/payments/abc')!)).toBe(true);
+    expect(canAccess('MODERATION', itemForPath('/identity/abc')!)).toBe(false);
+  });
+});
+
 describe('itemForPath', () => {
   it('trouve la section qui gouverne un chemin, y compris une sous-page', () => {
     expect(itemForPath('/')?.href).toBe('/');

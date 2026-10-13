@@ -2,7 +2,12 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { PageHeader, Card, intParam } from '@/components/ui';
 import { apiOrThrow } from '@/lib/api';
+import { api } from '@/lib/api';
+import { buildExtraTiles, type DashboardExtras } from '@/lib/dashboard';
+import { EP } from '@/lib/endpoints';
+import type { FinanceSummary } from '@/lib/finance';
 import { formatRate } from '@/lib/format';
+import { AdminRole, canAccess } from '@/lib/roles';
 
 export const metadata: Metadata = { title: 'Tableau de bord' };
 
@@ -28,10 +33,32 @@ function Stat({ title, value, hint, href, alert }: { title: string; value: React
   return <div className={`stat${alert ? ' alert' : ''}`}>{href ? <Link href={href} prefetch={false}>{body}</Link> : body}</div>;
 }
 
+/** Indicateurs des nouvelles fonctions : chaque source n'est interrogée que si le rôle y a accès, et une panne n'empêche pas la page. */
+async function loadExtras() {
+  const me = await api<{ role: AdminRole }>(EP.me);
+  const role = me.data?.role;
+  if (!role) return [];
+  const extras: DashboardExtras = {};
+  const calls: Promise<void>[] = [];
+  if (canAccess(role, { roles: ['VERIFICATION'] })) {
+    calls.push(api<unknown[]>(EP.identityPending, { query: { take: 100 } }).then((r) => { if (r.ok) extras.identityPending = r.data?.length ?? 0; }));
+    calls.push(api<unknown[]>(EP.vehiclesPending, { query: { take: 100 } }).then((r) => { if (r.ok) extras.vehiclesPending = r.data?.length ?? 0; }));
+  }
+  if (canAccess(role, { roles: ['SUPPORT', 'MODERATION', 'FINANCE'] })) {
+    calls.push(api<unknown>(EP.incidents, { query: { take: 100 } }).then((r) => { if (r.ok) extras.incidents = r.data; }));
+  }
+  if (canAccess(role, { roles: ['FINANCE'] })) {
+    calls.push(api<FinanceSummary>(EP.financeSummary).then((r) => { if (r.ok) extras.finance = r.data; }));
+  }
+  await Promise.all(calls);
+  return buildExtraTiles(extras);
+}
+
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const days = intParam((await searchParams).days, 30, 1, 365);
   const s = await apiOrThrow<Stats>('/admin/stats', { days });
   const q = s.queues;
+  const extraTiles = await loadExtras();
 
   return (
     <>
@@ -50,6 +77,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Stat title="Signalements ouverts" value={q.openReports} href="/reports?status=OPEN" />
         <Stat title="Comportements à examiner" value={q.openAbuseFlags} href="/abuse" />
         <Stat title="Avis à modérer" value={q.pendingComments} href="/reviews" />
+        {extraTiles.map((t) => <Stat key={t.key} title={t.title} value={t.value} href={t.href} alert={t.alert} />)}
       </div>
 
       <h2>Utilisateurs</h2>

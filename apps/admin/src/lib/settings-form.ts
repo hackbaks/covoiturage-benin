@@ -2,7 +2,9 @@
  * Conversion des formulaires de paramètres vers les valeurs attendues par l'API.
  * Pures et testées : l'API valide de toute façon (bornes, types), ici on évite les envois absurdes.
  */
-const num = (v: FormDataEntryValue | null): number => Number(String(v ?? '').trim().replace(',', '.'));
+import { findSimpleSetting } from './settings-catalog';
+
+const num =(v: FormDataEntryValue | null): number => Number(String(v ?? '').trim().replace(',', '.'));
 
 export function parseEmergencyLines(text: string): { label: string; number: string }[] {
   return text
@@ -33,7 +35,10 @@ export function settingValue(key: string, form: FormData): unknown {
     case 'limits.tripsPer24h':
     case 'booking.responseHours':
       return num(form.get('value'));
-    default:
-      throw new Error('Paramètre inconnu');
+    default: {
+      const simple = findSimpleSetting(key);
+      if (!simple) throw new Error('Paramètre inconnu');
+      return simple.kind === 'boolean' ? form.get('value') === 'true' : num(form.get('value'));
+    }
   }
 }

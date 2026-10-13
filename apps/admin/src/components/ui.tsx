@@ -27,6 +27,10 @@ const TONES: Record<string, 'ok' | 'warn' | 'bad' | 'neutral'> = {
   SUBMITTED: 'warn', UNDER_REVIEW: 'warn', TO_COMPLETE: 'warn', PENDING: 'warn', OPEN: 'warn', IN_REVIEW: 'warn', SCHEDULED: 'warn', IN_PROGRESS: 'warn',
   REJECTED: 'bad', SUSPENDED: 'bad', DELETED: 'bad', CANCELLED: 'bad', EXPIRED: 'bad',
   DISMISSED: 'neutral', ACTIONED: 'neutral',
+  RELEASED: 'ok', DONE: 'ok', PAID: 'ok', HELD: 'warn', REFUNDED: 'neutral', PARTIALLY_REFUNDED: 'neutral',
+  FAILED: 'bad', DISPUTED: 'bad', FROZEN: 'bad', DRAFT: 'neutral', ARCHIVED: 'neutral', FULL: 'warn',
+  RECEIVED: 'warn', AWAITING_DETAILS: 'warn', INVESTIGATING: 'warn', WAITING_DETAILS: 'warn', OFFERED: 'warn', DECLINED: 'neutral', NONE: 'neutral',
+  CRITICAL: 'bad', MEDIUM: 'warn', LOW: 'neutral', SENT: 'ok', QUEUED: 'warn',
 };
 
 /** Pastille de statut. La couleur est doublée d'un texte : l'information ne repose jamais sur la couleur seule. */
