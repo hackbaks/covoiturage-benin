@@ -2,6 +2,7 @@ import { BookingStatus } from '@prisma/client';
 
 /** Machine à états d'une réservation. Tout autre passage est refusé. */
 export const BOOKING_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
+  AWAITING_PAYMENT: ['PENDING', 'EXPIRED', 'CANCELLED'],
   PENDING: ['ACCEPTED', 'REJECTED', 'EXPIRED', 'CANCELLED'],
   ACCEPTED: ['CANCELLED'],
   REJECTED: [],

@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, VerificationStatus } from '@prisma/client';
+import { VerificationStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { RegisterDocumentDto, VehicleDto } from './drivers.dto';
+import { VEHICLE_DOCUMENT_TYPES, normalizePlate } from '../vehicles/vehicles.rules';
+import { RegisterDocumentDto } from './drivers.dto';
 import { evaluateEligibility } from './eligibility';
 
 const EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' };
@@ -60,7 +61,12 @@ export class DriversService {
     }
     const already = await this.prisma.driverDocument.findFirst({ where: { storageKey: dto.storageKey }, select: { id: true } });
     if (already) throw new ConflictException('Ce fichier est déjà enregistré');
-    if (dto.vehicleId) await this.ownedVehicle(userId, dto.vehicleId);
+    if (dto.vehicleId) {
+      if (!VEHICLE_DOCUMENT_TYPES.includes(dto.type)) {
+        throw new BadRequestException('Seuls la carte grise, l’assurance et le contrôle technique se rattachent à un véhicule');
+      }
+      await this.ownedVehicle(userId, dto.vehicleId);
+    }
 
     const doc = await this.prisma.$transaction(async (tx) => {
       const created = await tx.driverDocument.create({
@@ -73,62 +79,22 @@ export class DriversService {
         },
         select: { id: true, type: true, status: true, expiresAt: true },
       });
-      // Tout nouveau document remet le dossier en file de vérification.
-      await tx.driver.update({ where: { userId }, data: { verificationStatus: VerificationStatus.UNDER_REVIEW } });
+      // Tout nouveau document personnel remet le dossier en file de vérification ; un justificatif de véhicule,
+      // examiné avec le véhicule, ne retire pas au conducteur son statut vérifié.
+      if (!dto.vehicleId) {
+        await tx.driver.update({ where: { userId }, data: { verificationStatus: VerificationStatus.UNDER_REVIEW } });
+      }
       return created;
     });
     return doc;
   }
 
-  // ---- Véhicules ----
-
+  // Les véhicules sont gérés par le module `vehicles` ; ce contrôle ne sert qu'au rattachement d'un justificatif.
   private async ownedVehicle(userId: string, id: string) {
-    const vehicle = await this.prisma.vehicle.findFirst({ where: { id, driverId: userId } });
+    const vehicle = await this.prisma.vehicle.findFirst({ where: { id, driverId: userId }, select: { id: true } });
     if (!vehicle) throw new NotFoundException();
     return vehicle;
   }
-
-  listVehicles(userId: string) {
-    return this.prisma.vehicle.findMany({ where: { driverId: userId }, orderBy: { createdAt: 'asc' } });
-  }
-
-  async createVehicle(userId: string, dto: VehicleDto) {
-    await this.requireDriver(userId);
-    try {
-      return await this.prisma.vehicle.create({
-        data: { ...dto, plate: normalizePlate(dto.plate), driverId: userId },
-      });
-    } catch (e) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-        throw new ConflictException('Cette plaque est déjà enregistrée');
-      }
-      throw e;
-    }
-  }
-
-  async updateVehicle(userId: string, id: string, dto: Partial<VehicleDto>) {
-    await this.ownedVehicle(userId, id);
-    const data = { ...dto, ...(dto.plate ? { plate: normalizePlate(dto.plate) } : {}) };
-    try {
-      return await this.prisma.vehicle.update({ where: { id }, data });
-    } catch (e) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-        throw new ConflictException('Cette plaque est déjà enregistrée');
-      }
-      throw e;
-    }
-  }
-
-  async deleteVehicle(userId: string, id: string) {
-    await this.ownedVehicle(userId, id);
-    const upcoming = await this.prisma.trip.count({
-      where: { vehicleId: id, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } },
-    });
-    if (upcoming > 0) throw new ConflictException('Ce véhicule est utilisé par des trajets à venir');
-    await this.prisma.vehicle.delete({ where: { id } });
-  }
 }
 
-export function normalizePlate(plate: string): string {
-  return plate.replace(/[\s-]+/g, ' ').trim().toUpperCase();
-}
+export { normalizePlate };

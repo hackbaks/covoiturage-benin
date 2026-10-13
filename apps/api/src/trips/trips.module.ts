@@ -1,11 +1,19 @@
 import { Module } from '@nestjs/common';
+import { MatchingModule } from '../matching/matching.module';
+import { ReviewsModule } from '../reviews/reviews.module';
 import { RecurringTripsService } from './recurring-trips.service';
+import { TripArchiveJob } from './trip-archive.job';
+import { TripLifecycleController } from './trip-lifecycle.controller';
+import { TripLifecycleService } from './trip-lifecycle.service';
+import { TripSearchController } from './trip-search.controller';
 import { TripsController } from './trips.controller';
 import { TripsService } from './trips.service';
 
 @Module({
-  controllers: [TripsController],
-  providers: [TripsService, RecurringTripsService],
-  exports: [TripsService],
+  imports: [MatchingModule, ReviewsModule],
+  // Ordre important : les routes statiques (trips/search, trips/history…) doivent précéder « trips/:id ».
+  controllers: [TripSearchController, TripLifecycleController, TripsController],
+  providers: [TripsService, RecurringTripsService, TripLifecycleService, TripArchiveJob],
+  exports: [TripsService, TripLifecycleService],
 })
 export class TripsModule {}

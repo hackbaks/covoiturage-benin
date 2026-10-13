@@ -101,3 +101,27 @@ describe('estimateDetourMin', () => {
     expect(estimateDetourMin(0, 0)).toBe(0);
   });
 });
+
+describe('déprioritisation des conducteurs très mal notés', () => {
+  const policy = { lowRatingThreshold: 3, minCountForRanking: 5 };
+
+  it('abaisse le score si la moyenne est basse avec assez d’avis, et l’explique', () => {
+    const normal = scoreCandidate(c({ driverRating: 2.5, driverRatingCount: 4 }), q, policy);
+    const low = scoreCandidate(c({ driverRating: 2.5, driverRatingCount: 5 }), q, policy);
+    expect(low.score).toBeLessThan(normal.score);
+    expect(low.factors.find((f) => f.code === 'reputation')?.label).toContain('abaissé');
+    expect(normal.factors.some((f) => f.code === 'reputation')).toBe(false);
+  });
+  it('ne pénalise pas une bonne note, ni l’absence d’avis', () => {
+    expect(scoreCandidate(c({ driverRating: 4.5, driverRatingCount: 50 }), q, policy).score).toBe(100);
+    expect(scoreCandidate(c({ driverRating: null, driverRatingCount: 0 }), q, policy).factors.some((f) => f.code === 'reputation')).toBe(false);
+  });
+  it('classe un conducteur mal noté après un autre à compatibilité égale, sans l’exclure', () => {
+    const ranked = rankCandidates([c({ tripId: 'bad', driverRating: 1.5, driverRatingCount: 10 }), c({ tripId: 'ok', driverRating: 4 })], q, policy);
+    expect(ranked.map((r) => r.tripId)).toEqual(['ok', 'bad']);
+  });
+  it('respecte les seuils configurés', () => {
+    const strict = { lowRatingThreshold: 4, minCountForRanking: 1 };
+    expect(scoreCandidate(c({ driverRating: 3.5, driverRatingCount: 1 }), q, strict).factors.some((f) => f.code === 'reputation')).toBe(true);
+  });
+});

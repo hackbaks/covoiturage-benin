@@ -63,6 +63,7 @@ export class TripsController {
   @Post(':id/cancel')
   @HttpCode(200)
   cancel(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.trips.cancel(u.id, id);
+    // Les passagers acceptés reçoivent des propositions de remplacement avant tout remboursement (spécification 10).
+    return this.trips.cancel(u.id, id, { search: true });
   }
 }

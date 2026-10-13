@@ -6,6 +6,7 @@ import {
   ArrayUnique,
   Equals,
   IsArray,
+  IsBoolean,
   IsDate,
   IsInt,
   IsLatitude,
@@ -20,6 +21,8 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+
+import { TripPreferencesDto, WaypointDto, MAX_WAYPOINTS } from './trip-preferences';
 
 export class LatLngDto {
   @ApiProperty({ example: 6.3703 }) @IsLatitude() lat: number;
@@ -41,8 +44,8 @@ export class CreateTripDto {
 
   @ApiProperty({ required: false, default: 10 }) @IsOptional() @IsInt() @Min(0) @Max(60) maxDetourMin?: number;
 
-  @ApiProperty({ required: false, description: 'Participation en FCFA ; par défaut le montant recommandé' })
-  @IsOptional() @IsInt() fareXof?: number;
+  @ApiProperty({ required: false, description: 'Prix par passager en FCFA, fixé librement (0 = gratuit) ; par défaut le montant recommandé' })
+  @IsOptional() @IsInt() @Min(0) fareXof?: number;
 
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(300) notes?: string;
 
@@ -51,14 +54,26 @@ export class CreateTripDto {
   @ApiProperty({ description: 'Le conducteur déclare effectuer ce trajet indépendamment des réservations' })
   @Equals(true, { message: 'Vous devez déclarer que ce trajet était déjà prévu' })
   preexistingDeclared: boolean;
+
+  @ApiProperty({ required: false, description: 'Enregistrer comme brouillon (non recherchable, validations souples)' })
+  @IsOptional() @IsBoolean() draft?: boolean;
+
+  @ApiProperty({ required: false, type: TripPreferencesDto }) @IsOptional() @ValidateNested() @Type(() => TripPreferencesDto)
+  preferences?: TripPreferencesDto;
+
+  @ApiProperty({ required: false, type: [WaypointDto], description: `Étapes intermédiaires libres (${MAX_WAYPOINTS} au plus)` })
+  @IsOptional() @IsArray() @ArrayMaxSize(MAX_WAYPOINTS) @ValidateNested({ each: true }) @Type(() => WaypointDto)
+  waypoints?: WaypointDto[];
 }
 
 export class UpdateTripDto {
   @IsOptional() @Type(() => Date) @IsDate() departureAt?: Date;
   @IsOptional() @IsInt() @Min(1) @Max(8) seats?: number;
-  @IsOptional() @IsInt() fareXof?: number;
+  @IsOptional() @IsInt() @Min(0) fareXof?: number;
   @IsOptional() @IsString() @MaxLength(300) notes?: string;
   @IsOptional() @IsInt() @Min(0) @Max(60) maxDetourMin?: number;
+  @IsOptional() @ValidateNested() @Type(() => TripPreferencesDto) preferences?: TripPreferencesDto;
+  @IsOptional() @IsArray() @ArrayMaxSize(MAX_WAYPOINTS) @ValidateNested({ each: true }) @Type(() => WaypointDto) waypoints?: WaypointDto[];
 }
 
 export class CreateRecurringTripDto {
@@ -77,7 +92,7 @@ export class CreateRecurringTripDto {
 
   @ApiProperty({ minimum: 1, maximum: 8 }) @IsInt() @Min(1) @Max(8) seats: number;
   @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) @Max(60) maxDetourMin?: number;
-  @ApiProperty({ required: false }) @IsOptional() @IsInt() fareXof?: number;
+  @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) fareXof?: number;
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(300) notes?: string;
   @ApiProperty() @IsUUID() vehicleId: string;
   @ApiProperty({ required: false }) @IsOptional() @Type(() => Date) @IsDate() validUntil?: Date;

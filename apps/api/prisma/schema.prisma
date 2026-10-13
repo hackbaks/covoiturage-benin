@@ -36,17 +36,24 @@ enum DocumentType {
   DRIVING_LICENSE
   VEHICLE_REGISTRATION
   INSURANCE
+  PASSPORT
+  TECHNICAL_INSPECTION
   OTHER
 }
 
 enum TripStatus {
+  /// Brouillon : enregistré mais pas encore publié (invisible dans la recherche).
+  DRAFT
   SCHEDULED
   IN_PROGRESS
   COMPLETED
   CANCELLED
+  ARCHIVED
 }
 
 enum BookingStatus {
+  /// Demande créée, en attente du paiement (séquestre) avant d'être transmise au conducteur.
+  AWAITING_PAYMENT
   PENDING
   ACCEPTED
   REJECTED
@@ -56,6 +63,7 @@ enum BookingStatus {
 
 enum ReportStatus {
   OPEN
+  WAITING_DETAILS
   IN_REVIEW
   RESOLVED
   DISMISSED
@@ -69,6 +77,7 @@ enum LegalDocument {
 }
 
 enum NotificationChannel {
+  IN_APP
   PUSH
   SMS
   EMAIL
@@ -81,16 +90,21 @@ enum NotificationStatus {
 }
 
 model User {
-  id        String     @id @default(uuid())
-  phone     String     @unique
-  firstName String?
-  lastName  String?
-  photoKey  String?
-  district  String?
-  status    UserStatus @default(ACTIVE)
-  consentAt DateTime?
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  id                 String         @id @default(uuid())
+  phone              String         @unique
+  firstName          String?
+  lastName           String?
+  photoKey           String?
+  /// Adresse e-mail facultative : sert uniquement au canal e-mail des notifications (si la personne l'active).
+  email              String?
+  district           String?
+  status             UserStatus     @default(ACTIVE)
+  consentAt          DateTime?
+  /// Statut de vérification d'identité (copie du dernier dossier, pour filtrer et afficher le badge).
+  identityStatus     IdentityStatus @default(NONE)
+  identityVerifiedAt DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
   preferences      UserPreference?
   driver           Driver?
@@ -98,24 +112,32 @@ model User {
   sessions         AuthSession[]
   bookings         Booking[]
   deviceTokens     DeviceToken[]
-  reviewsGiven     Review[]          @relation("ReviewAuthor")
-  reviewsReceived  Review[]          @relation("ReviewTarget")
+  reviewsGiven     Review[]               @relation("ReviewAuthor")
+  reviewsReceived  Review[]               @relation("ReviewTarget")
   messages         Message[]
-  reportsMade      Report[]          @relation("ReportAuthor")
-  reportsAgainst   Report[]          @relation("ReportTarget")
-  blocksMade       Block[]           @relation("Blocker")
-  blocksReceived   Block[]           @relation("Blocked")
+  reportsMade      Report[]               @relation("ReportAuthor")
+  reportsAgainst   Report[]               @relation("ReportTarget")
+  blocksMade       Block[]                @relation("Blocker")
+  blocksReceived   Block[]                @relation("Blocked")
   notifications    Notification[]
   legalAcceptances LegalAcceptance[]
+  identityChecks   IdentityVerification[]
+  paymentsMade     Payment[]              @relation("Payer")
+  reportMessages   ReportMessage[]
 }
 
 model UserPreference {
-  userId     String  @id
-  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  allowPush  Boolean @default(true)
-  allowSms   Boolean @default(true)
-  allowEmail Boolean @default(false)
-  autoAccept Boolean @default(false)
+  userId         String   @id
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  allowPush      Boolean  @default(true)
+  allowSms       Boolean  @default(true)
+  allowEmail     Boolean  @default(false)
+  autoAccept     Boolean  @default(false)
+  /// Types de notification que la personne ne souhaite pas recevoir (ex. REVIEW_REQUEST).
+  mutedTypes     String[] @default([])
+  /// Plage silencieuse (heure locale du Bénin, 0 à 23) : aucune notification push ni SMS non critique.
+  quietStartHour Int?
+  quietEndHour   Int?
 }
 
 model AdminRole {
@@ -193,18 +215,35 @@ model DriverDocument {
 }
 
 model Vehicle {
-  id        String   @id @default(uuid())
-  driverId  String
-  driver    Driver   @relation(fields: [driverId], references: [userId], onDelete: Cascade)
-  plate     String   @unique
-  brand     String
-  model     String
-  color     String
-  seats     Int
-  createdAt DateTime @default(now())
-  trips     Trip[]
+  id              String              @id @default(uuid())
+  driverId        String
+  driver          Driver              @relation(fields: [driverId], references: [userId], onDelete: Cascade)
+  plate           String              @unique
+  brand           String
+  model           String
+  color           String
+  seats           Int
+  active          Boolean             @default(true)
+  verification    VehicleVerification @default(PENDING)
+  rejectionReason String?
+  verifiedAt      DateTime?
+  verifiedBy      String?
+  createdAt       DateTime            @default(now())
+  trips           Trip[]
+  photos          VehiclePhoto[]
 
   @@index([driverId])
+}
+
+model VehiclePhoto {
+  id         String   @id @default(uuid())
+  vehicleId  String
+  vehicle    Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  storageKey String
+  position   Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([vehicleId])
 }
 
 model RecurringTrip {
@@ -253,6 +292,9 @@ model Trip {
   notes               String?
   status              TripStatus                                 @default(SCHEDULED)
   preexistingDeclared Boolean                                    @default(true)
+  /// Préférences affichées aux passagers (fumeur, musique…) et étapes libres.
+  preferences         Json?
+  archivedAt          DateTime?
   createdAt           DateTime                                   @default(now())
   updatedAt           DateTime                                   @updatedAt
 
@@ -303,9 +345,12 @@ model Booking {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  messages Message[]
-  reviews  Review[]
-  events   BookingEvent[]
+  messages        Message[]
+  reviews         Review[]
+  events          BookingEvent[]
+  payments        Payment[]
+  offers          ReplacementOffer[]
+  replacementCase ReplacementCase?
 
   @@unique([tripId, passengerId])
   @@index([passengerId])
@@ -336,44 +381,71 @@ model Message {
 }
 
 model Review {
-  id            String   @id @default(uuid())
+  id            String    @id @default(uuid())
   bookingId     String
-  booking       Booking  @relation(fields: [bookingId], references: [id])
+  booking       Booking   @relation(fields: [bookingId], references: [id])
   authorId      String
-  author        User     @relation("ReviewAuthor", fields: [authorId], references: [id])
+  author        User      @relation("ReviewAuthor", fields: [authorId], references: [id])
   targetId      String
-  target        User     @relation("ReviewTarget", fields: [targetId], references: [id])
+  target        User      @relation("ReviewTarget", fields: [targetId], references: [id])
   rating        Int
   punctuality   Int?
   respect       Int?
   communication Int?
   driving       Int?
+  commitment    Int?
+  tripQuality   Int?
   comment       String?
-  moderated     Boolean  @default(false)
-  createdAt     DateTime @default(now())
+  moderated     Boolean   @default(false)
+  /// Contestation par la personne évaluée : examinée par la modération.
+  disputedAt    DateTime?
+  disputeReason String?
+  createdAt     DateTime  @default(now())
 
   @@unique([bookingId, authorId])
 }
 
 model Report {
-  id         String       @id @default(uuid())
-  authorId   String
-  author     User         @relation("ReportAuthor", fields: [authorId], references: [id])
-  targetId   String?
-  target     User?        @relation("ReportTarget", fields: [targetId], references: [id])
-  tripId     String?
-  messageId  String?
-  bookingId  String?
-  reason     String
-  details    String?
-  status     ReportStatus @default(OPEN)
-  resolution String?
-  handledBy  String?
-  handledAt  DateTime?
-  createdAt  DateTime     @default(now())
+  id            String           @id @default(uuid())
+  authorId      String
+  author        User             @relation("ReportAuthor", fields: [authorId], references: [id])
+  targetId      String?
+  target        User?            @relation("ReportTarget", fields: [targetId], references: [id])
+  tripId        String?
+  messageId     String?
+  bookingId     String?
+  reason        String
+  details       String?
+  severity      IncidentSeverity @default(MEDIUM)
+  /// Clés de stockage des preuves jointes (captures, notes) : jamais de contenu en base.
+  attachments   Json?
+  paymentId     String?
+  /// Vrai quand ce dossier a gelé les fonds du paiement lié (dégel ou remboursement à la résolution).
+  paymentFrozen Boolean          @default(false)
+  status        ReportStatus     @default(OPEN)
+  resolution    String?
+  handledBy     String?
+  handledAt     DateTime?
+  createdAt     DateTime         @default(now())
+  messages      ReportMessage[]
 
   @@index([status, createdAt])
   @@index([targetId])
+}
+
+model ReportMessage {
+  id        String   @id @default(uuid())
+  reportId  String
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  isStaff   Boolean  @default(false)
+  /// Note interne de l'équipe : jamais visible de l'auteur ni notifiée.
+  internal  Boolean  @default(false)
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([reportId, createdAt])
 }
 
 model Block {
@@ -412,6 +484,8 @@ model Notification {
   attempts    Int                 @default(0)
   /// Bail d'envoi : tant qu'il n'est pas échu, aucun autre processus ne reprend cette notification.
   lockedUntil DateTime?
+  readAt      DateTime?
+  archivedAt  DateTime?
   createdAt   DateTime            @default(now())
 
   @@index([userId, createdAt])
@@ -421,9 +495,12 @@ model Notification {
 model SavedSearch {
   id        String   @id @default(uuid())
   userId    String
+  name      String?
   criteria  Json
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 model Setting {
@@ -512,4 +589,223 @@ model LegalAcceptance {
 
   @@unique([userId, document, version])
   @@index([userId])
+}
+
+enum IdentityStatus {
+  NONE
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum VehicleVerification {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum PaymentStatus {
+  PENDING
+  HELD
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+  RELEASED
+  DISPUTED
+}
+
+enum PayoutStatus {
+  PENDING
+  PAID
+  FROZEN
+  FAILED
+}
+
+enum RefundStatus {
+  PENDING
+  DONE
+  FAILED
+}
+
+enum TransactionType {
+  PAYMENT
+  COMMISSION
+  REFUND
+  PENALTY
+  PAYOUT
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  CRITICAL
+}
+
+enum OfferStatus {
+  OFFERED
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+/// Dossier de vérification d'identité d'une personne (carte nationale, passeport…). Le document est
+/// stocké hors base (clé de stockage chiffré) ; les dossiers rejetés sont purgés après purgeAfter.
+model IdentityVerification {
+  id           String         @id @default(uuid())
+  userId       String
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentType DocumentType
+  storageKey   String
+  status       IdentityStatus @default(PENDING)
+  reviewNote   String?
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  purgeAfter   DateTime?
+  createdAt    DateTime       @default(now())
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// Paiement d'une réservation. Les fonds restent en séquestre (HELD) jusqu'à la fin du trajet.
+model Payment {
+  id               String        @id @default(uuid())
+  /// Un paiement par tentative ; un seul paiement actif à la fois par réservation (index unique partiel, migration 0010).
+  bookingId        String
+  booking          Booking       @relation(fields: [bookingId], references: [id])
+  payerId          String
+  payer            User          @relation("Payer", fields: [payerId], references: [id])
+  driverId         String
+  subtotalXof      Int
+  commissionXof    Int
+  passengerPaysXof Int
+  driverNetXof     Int
+  status           PaymentStatus @default(PENDING)
+  /// MTN_MOMO, MOOV_MONEY, ORANGE_MONEY…
+  method           String
+  /// Numéro débité : conservé masqué (derniers chiffres seulement).
+  payerPhoneMasked String?
+  provider         String
+  providerRef      String?
+  /// Clé fournie par le client : une même clé ne peut créer qu'un seul paiement.
+  idempotencyKey   String        @unique
+  failureReason    String?
+  refundedXof      Int           @default(0)
+  heldAt           DateTime?
+  releasedAt       DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  refunds Refund[]
+  payout  Payout?
+
+  @@index([bookingId])
+  @@index([payerId, createdAt])
+  @@index([driverId, createdAt])
+  @@index([status])
+}
+
+model Refund {
+  id          String       @id @default(uuid())
+  paymentId   String
+  payment     Payment      @relation(fields: [paymentId], references: [id])
+  amountXof   Int
+  reason      String
+  status      RefundStatus @default(PENDING)
+  providerRef String?
+  /// Tentatives de traitement et bail : le traitement est repris après un échec, jamais en double.
+  attempts    Int          @default(0)
+  lockedUntil DateTime?
+  createdAt   DateTime     @default(now())
+  processedAt DateTime?
+
+  @@index([paymentId])
+  @@index([status, createdAt])
+}
+
+/// Reversement au conducteur : montant net calculé à l'avance, gelé en cas de litige.
+model Payout {
+  id           String       @id @default(uuid())
+  paymentId    String       @unique
+  payment      Payment      @relation(fields: [paymentId], references: [id])
+  driverId     String
+  amountXof    Int
+  status       PayoutStatus @default(PENDING)
+  scheduledFor DateTime
+  paidAt       DateTime?
+  frozenReason String?
+  providerRef  String?
+  attempts     Int          @default(0)
+  lockedUntil  DateTime?
+  createdAt    DateTime     @default(now())
+
+  @@index([driverId, createdAt])
+  @@index([status, scheduledFor])
+}
+
+/// Écritures comptables : append-only (une contrainte en base interdit toute modification ou suppression).
+model LedgerEntry {
+  id        String          @id @default(uuid())
+  paymentId String?
+  userId    String?
+  type      TransactionType
+  /// Montant en FCFA, toujours positif : le sens est porté par le type.
+  amountXof Int
+  metadata  Json?
+  createdAt DateTime        @default(now())
+
+  @@index([paymentId])
+  @@index([userId, createdAt])
+}
+
+/// Mémorise le résultat d'une opération critique pour qu'une répétition renvoie la même réponse.
+model IdempotencyRecord {
+  scope     String
+  key       String
+  userId    String
+  response  Json?
+  createdAt DateTime @default(now())
+
+  @@id([scope, key])
+  @@index([createdAt])
+}
+
+/// Proposition d'un trajet de remplacement à un passager dont le trajet a été annulé.
+model ReplacementOffer {
+  id        String      @id @default(uuid())
+  bookingId String
+  booking   Booking     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  tripId    String
+  status    OfferStatus @default(OFFERED)
+  expiresAt DateTime
+  decidedAt DateTime?
+  createdAt DateTime    @default(now())
+
+  @@unique([bookingId, tripId])
+  @@index([bookingId, status])
+}
+
+enum ReplacementStatus {
+  SEARCHING
+  OFFERED
+  TRANSFERRED
+  REFUNDED
+}
+
+/// Suivi du remplacement d'une réservation acceptée dont le trajet a été annulé par le conducteur.
+model ReplacementCase {
+  id           String            @id @default(uuid())
+  bookingId    String            @unique
+  booking      Booking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  tripId       String
+  /// DRIVER_CANCELLED, DRIVER_UNAVAILABLE ou DRIVER_NO_SHOW.
+  reason       String
+  status       ReplacementStatus @default(SEARCHING)
+  /// Issue : TRANSFERRED, REFUND_NO_ALTERNATIVE, REFUND_EXPIRED, REFUND_DECLINED ou REFUND_REQUESTED.
+  outcome      String?
+  newBookingId String?
+  createdAt    DateTime          @default(now())
+  resolvedAt   DateTime?
+
+  @@index([status, createdAt])
 }

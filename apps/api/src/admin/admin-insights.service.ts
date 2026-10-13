@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, TripStatus } from '@prisma/client';
+import { aggregatePaymentStatus } from '../payments/payment-summary';
 import { PrismaService } from '../prisma/prisma.service';
 import { TripsService } from '../trips/trips.service';
 import { AuditService } from './audit.service';
@@ -82,7 +83,7 @@ export class AdminInsightsService {
 
   // ------------------------------------------------------------------ trajets
 
-  async listTrips(q: { status?: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'; driverId?: string; from?: Date; to?: Date; take?: number; skip?: number }) {
+  async listTrips(q: { status?: TripStatus; driverId?: string; from?: Date; to?: Date; take?: number; skip?: number }) {
     const where: Prisma.TripWhereInput = {
       ...(q.status ? { status: q.status } : {}),
       ...(q.driverId ? { driverId: q.driverId } : {}),
@@ -95,11 +96,16 @@ export class AdminInsightsService {
           id: true, originLabel: true, destinationLabel: true, departureAt: true, status: true, seatsTotal: true, seatsAvailable: true, fareXof: true,
           driver: { select: { userId: true, user: { select: { firstName: true } } } },
           _count: { select: { bookings: true } },
+          bookings: { select: { payments: { select: { status: true }, orderBy: { createdAt: 'desc' }, take: 1 } } },
         },
       }),
       this.prisma.trip.count({ where }),
     ]);
-    return { items, total };
+    // Statut de paiement du trajet : le plus préoccupant parmi les dernières tentatives de ses réservations.
+    return {
+      items: items.map(({ bookings, ...trip }) => ({ ...trip, paymentStatus: aggregatePaymentStatus(bookings.flatMap((b) => b.payments.map((p) => p.status))) })),
+      total,
+    };
   }
 
   async tripDetail(id: string) {
@@ -107,11 +113,18 @@ export class AdminInsightsService {
       where: { id },
       include: {
         vehicle: { select: { brand: true, model: true, color: true, plate: true } },
-        bookings: { select: { id: true, status: true, seats: true, createdAt: true, passenger: { select: { id: true, firstName: true } } }, orderBy: { createdAt: 'asc' } },
+        bookings: {
+          select: {
+            id: true, status: true, seats: true, createdAt: true, passenger: { select: { id: true, firstName: true } },
+            payments: { select: { status: true }, orderBy: { createdAt: 'desc' }, take: 1 },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
     if (!trip) throw new NotFoundException();
-    return { ...trip, coords: await this.trips.coords(id) };
+    const bookings = trip.bookings.map(({ payments, ...b }) => ({ ...b, paymentStatus: payments[0]?.status ?? null }));
+    return { ...trip, bookings, paymentStatus: aggregatePaymentStatus(bookings.flatMap((b) => (b.paymentStatus ? [b.paymentStatus] : []))), coords: await this.trips.coords(id) };
   }
 
   /** Annulation par l'administration : mêmes effets que l'annulation par le conducteur (places, notifications). */

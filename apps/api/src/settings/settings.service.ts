@@ -2,6 +2,7 @@ import { Global, Injectable, Module } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AbuseThresholds, DEFAULT_THRESHOLDS } from '../abuse/abuse.rules';
 import { DEFAULT_FARE_SETTINGS, FareSettings } from '../trips/fare';
+import { CancellationPolicy, CommissionPolicy, DEFAULT_CANCELLATION, DEFAULT_COMMISSION } from '../payments/money';
 
 const TTL_MS = 60_000;
 
@@ -49,6 +50,81 @@ export class SettingsService {
   /** Nombre maximal de trajets qu'un conducteur peut publier sur 24 h (anti-détournement en taxi). */
   async maxTripsPer24h(): Promise<number> {
     return Number(await this.raw<number>('limits.tripsPer24h', 6));
+  }
+
+  /** Jours après lesquels un trajet terminé ou annulé est archivé automatiquement. */
+  async tripArchiveAfterDays(): Promise<number> {
+    return Number(await this.raw<number>('trips.archiveAfterDays', 30));
+  }
+
+  /** Un trajet n'apparaît dans la recherche que s'il part dans moins de N jours. */
+  async tripSearchVisibleDaysBefore(): Promise<number> {
+    return Number(await this.raw<number>('trips.searchVisibleDaysBefore', 30));
+  }
+
+  /** Nombre maximal de recherches sauvegardées par utilisateur. */
+  async maxSavedSearches(): Promise<number> {
+    return Number(await this.raw<number>('search.maxSaved', 20));
+  }
+
+  /** Jours pendant lesquels une évaluation reste possible après la fin du trajet. */
+  async reviewWindowDays(): Promise<number> {
+    return Number(await this.raw<number>('reviews.windowDays', 7));
+  }
+
+  /** Seuils de déprioritisation des conducteurs très mal notés dans le classement. */
+  async reviewRanking(): Promise<{ lowRatingThreshold: number; minCountForRanking: number }> {
+    const [lowRatingThreshold, minCountForRanking] = await Promise.all([
+      this.raw<number>('reviews.lowRatingThreshold', 3),
+      this.raw<number>('reviews.minCountForRanking', 5),
+    ]);
+    return { lowRatingThreshold: Number(lowRatingThreshold), minCountForRanking: Number(minCountForRanking) };
+  }
+
+  /** Un passager peut modifier le nombre de places jusqu'à N heures avant le départ. */
+  async bookingModifyUntilHours(): Promise<number> {
+    return Number(await this.raw<number>('booking.modifyUntilHours', 2));
+  }
+
+  /** Rayon (km) de la recherche d'un trajet de remplacement autour du départ et de l'arrivée initiaux. */
+  async replacementRadiusKm(): Promise<number> {
+    return Number(await this.raw<number>('replacement.radiusKm', 40));
+  }
+
+  /** Durée (heures) pendant laquelle une proposition de remplacement reste valable. */
+  async replacementOfferHours(): Promise<number> {
+    return Number(await this.raw<number>('replacement.offerHours', 6));
+  }
+
+  /** Délai (jours) avant la purge d'un document d'identité rejeté. */
+  async identityRejectedPurgeDays(): Promise<number> {
+    return Number(await this.raw<number>('identity.rejectedPurgeDays', 30));
+  }
+
+  /** Si vrai, seul un véhicule vérifié peut servir à publier un trajet. */
+  async vehiclesRequireVerified(): Promise<boolean> {
+    return (await this.raw<unknown>('vehicles.requireVerified', false)) === true;
+  }
+
+  /** Commission de la plateforme (pourcentage ou montant fixe, à la charge du conducteur ou du passager). */
+  async commission(): Promise<CommissionPolicy> {
+    return { ...DEFAULT_COMMISSION, ...(await this.raw<Partial<CommissionPolicy>>('commission', {})) };
+  }
+
+  /** Barème d'annulation par le passager (paliers selon les heures restantes avant le départ). */
+  async cancellationPolicy(): Promise<CancellationPolicy> {
+    const stored = await this.raw<Partial<CancellationPolicy>>('cancellation', {});
+    return { tiers: stored.tiers?.length ? stored.tiers : DEFAULT_CANCELLATION.tiers };
+  }
+
+  /** Délai (heures) entre la fin du trajet et le reversement au conducteur. */
+  async payoutDelayHours(): Promise<number> {
+    return Number(await this.raw<number>('payouts.delayHours', 24));
+  }
+
+  /** Interrupteur du paiement intégré : désactivé, toute réservation est directement transmise au conducteur. */
+  async paymentsEnabled(): Promise<boolean> {
+    return (await this.raw<unknown>('payments.enabled', true)) !== false;
   }
 
   async set(key: string, value: unknown) {

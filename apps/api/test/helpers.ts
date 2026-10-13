@@ -4,6 +4,7 @@ import { AdminModerationService } from '../src/admin/admin-moderation.service';
 import { AdminSettingsService } from '../src/admin/admin-settings.service';
 import { AdminUsersService } from '../src/admin/admin-users.service';
 import { AuditService } from '../src/admin/audit.service';
+import { BookingChangesService } from '../src/bookings/booking-changes.service';
 import { BookingJobs } from '../src/bookings/bookings.jobs';
 import { BookingsService } from '../src/bookings/bookings.service';
 import { MapsService } from '../src/maps/maps.service';
@@ -16,10 +17,23 @@ import { PushProvider } from '../src/notifications/push.provider';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ReviewsService } from '../src/reviews/reviews.service';
 import { BlocksService } from '../src/safety/blocks.service';
+import { IncidentAccessService } from '../src/safety/incident-access.service';
+import { IncidentsAdminService } from '../src/safety/incidents-admin.service';
+import { IncidentsService } from '../src/safety/incidents.service';
 import { EmergencyService } from '../src/safety/emergency.service';
 import { ReportsService } from '../src/safety/reports.service';
 import { ShareService } from '../src/safety/share.service';
+import { IdentityService } from '../src/identity/identity.service';
+import { PaymentAdjustmentsService } from '../src/payments/payment-adjustments.service';
+import { PaymentsService } from '../src/payments/payments.service';
+import { SettlementService } from '../src/payments/settlement.service';
+import { StubPaymentProvider } from '../src/payments/stub.provider';
+import { ReplacementTransferService } from '../src/replacement/replacement-transfer.service';
+import { ReplacementService } from '../src/replacement/replacement.service';
+import { TransactionsService } from '../src/payments/transactions.service';
 import { SettingsService } from '../src/settings/settings.service';
+import { AdminVehiclesService } from '../src/vehicles/admin-vehicles.service';
+import { VehiclesService } from '../src/vehicles/vehicles.service';
 import { SmsProvider } from '../src/sms/sms.provider';
 import { RecurringTripsService } from '../src/trips/recurring-trips.service';
 import { TripsService } from '../src/trips/trips.service';
@@ -49,9 +63,18 @@ export function buildServices() {
   const settings = new SettingsService(prisma);
   const maps = new MapsService(new StubMapsProvider());
   const notifications = new NotificationsService(prisma, push, sms, config);
-  const trips = new TripsService(prisma, maps, settings);
+  // Stockage simulé : un fichier "existe" une fois ajouté à `files` ; les suppressions sont consignées dans `removed`.
+  const files = new Set<string>();
+  const removed: string[] = [];
+  const storage: any = {
+    createUpload: async () => ({ url: 'http://storage.test', fields: {}, expiresInSeconds: 300 }),
+    headValidated: async (key: string) => files.has(key),
+    delete: async (key: string) => void removed.push(key),
+    downloadUrl: async (key: string, ttl = 120) => `signed:${ttl}:${key}`,
+  };
+  const trips = new TripsService(prisma, maps, settings, storage);
   const recurring = new RecurringTripsService(prisma, maps, settings, trips);
-  const matching = new MatchingService(prisma);
+  const matching = new MatchingService(prisma, storage);
   const bookings = new BookingsService(prisma, notifications, settings);
   const jobs = new BookingJobs(prisma, notifications, config);
   const messaging = new MessagingService(prisma, notifications);
@@ -67,10 +90,28 @@ export function buildServices() {
   const adminModeration = new AdminModerationService(prisma, audit, adminUsers);
   const adminInsights = new AdminInsightsService(prisma, audit, trips);
   const adminSettings = new AdminSettingsService(prisma, settings, audit);
+  const identity = new IdentityService(prisma, storage, audit, settings);
+  const vehicles = new VehiclesService(prisma, storage, audit);
+  const adminVehicles = new AdminVehiclesService(prisma, storage, audit);
+  // Paiements : fournisseur simulé et déterministe (numéro finissant par 0000 refusé).
+  const provider = new StubPaymentProvider();
+  const payments = new PaymentsService(prisma, provider, settings, notifications, bookings, audit);
+  const settlement = new SettlementService(prisma, provider, notifications);
+  const transactions = new TransactionsService(prisma, audit);
+  // Le changement de places est relié au paiement, comme dans l'application.
+  const changes = new BookingChangesService(prisma, notifications, settings);
+  const adjustments = new PaymentAdjustmentsService(prisma, provider, settings, notifications, changes);
+  adjustments.onModuleInit();
+  const replacement = new ReplacementService(prisma, matching, trips, settings, notifications, config);
+  const replacementTransfer = new ReplacementTransferService(prisma, settings, adjustments, notifications);
+  const incidentAccess = new IncidentAccessService(prisma, config);
+  const incidents = new IncidentsService(prisma, storage, notifications, payments, audit, incidentAccess);
+  const incidentsAdmin = new IncidentsAdminService(prisma, incidents, incidentAccess, payments, adminUsers, notifications, audit);
 
   return {
     prisma, control, pushed, texts, settings, maps, notifications, trips, recurring, matching, bookings, jobs, messaging, reviews, alerts,
     audit, reports, blocks, emergency, shares, abuse, adminUsers, adminModeration, adminInsights, adminSettings,
+    files, removed, storage, identity, vehicles, adminVehicles, provider, payments, settlement, transactions, changes, adjustments, incidents, incidentsAdmin, replacement, replacementTransfer,
   };
 }
 
@@ -118,7 +159,8 @@ export class Fixture {
   }
 
   /** Trajet Cotonou → Porto-Novo dans `hours` heures. */
-  async trip(driver: { id: string; vehicleId: string }, seats = 3, hours = 3) {
+  async trip(driver: { id: string; vehicleId: string }, seats = 3, hours = 3, fareXof = 0) {
+    // Gratuit par défaut : les tests de réservation ne passent pas par l'étape de paiement (voir payments.helpers.ts).
     return this.s.trips.create(driver.id, {
       originLabel: 'Cotonou',
       destinationLabel: 'Porto-Novo',
@@ -126,6 +168,7 @@ export class Fixture {
       destination: PORTO_NOVO,
       departureAt: new Date(Date.now() + hours * 3_600_000),
       seats,
+      fareXof,
       vehicleId: driver.vehicleId,
       preexistingDeclared: true,
     });
@@ -140,7 +183,23 @@ export class Fixture {
     await p.emergencyEvent.deleteMany({ where: { userId: { in: ids } } });
     await p.abuseFlag.deleteMany({ where: { userId: { in: ids } } });
     await p.searchEvent.deleteMany({ where: { userId: { in: ids } } });
-    await p.auditLog.deleteMany({ where: { OR: [{ actorId: { in: ids } }, { targetId: { in: ids } }] } });
+    // Le journal d'audit est en écriture seule en production (déclencheur) : seul le nettoyage de test le suspend, le temps d'une transaction.
+    await p.$transaction([
+      p.$executeRawUnsafe('ALTER TABLE "AuditLog" DISABLE TRIGGER "AuditLog_append_only"'),
+      p.auditLog.deleteMany({ where: { OR: [{ actorId: { in: ids } }, { targetId: { in: ids } }] } }),
+      p.$executeRawUnsafe('ALTER TABLE "AuditLog" ENABLE TRIGGER "AuditLog_append_only"'),
+    ]);
+    // Argent : le grand livre est en écriture seule (déclencheur), suspendu le temps du nettoyage de test uniquement.
+    const paymentIds = (await p.payment.findMany({ where: { OR: [{ bookingId: { in: bookings } }, { payerId: { in: ids } }, { driverId: { in: ids } }] }, select: { id: true } })).map((x) => x.id);
+    await p.$transaction([
+      p.$executeRawUnsafe('ALTER TABLE "LedgerEntry" DISABLE TRIGGER "LedgerEntry_append_only"'),
+      p.ledgerEntry.deleteMany({ where: { OR: [{ paymentId: { in: paymentIds } }, { userId: { in: ids } }] } }),
+      p.$executeRawUnsafe('ALTER TABLE "LedgerEntry" ENABLE TRIGGER "LedgerEntry_append_only"'),
+    ]);
+    await p.refund.deleteMany({ where: { paymentId: { in: paymentIds } } });
+    await p.payout.deleteMany({ where: { paymentId: { in: paymentIds } } });
+    await p.payment.deleteMany({ where: { id: { in: paymentIds } } });
+    await p.idempotencyRecord.deleteMany({ where: { userId: { in: ids } } });
     await p.review.deleteMany({ where: { bookingId: { in: bookings } } });
     await p.message.deleteMany({ where: { bookingId: { in: bookings } } });
     await p.bookingEvent.deleteMany({ where: { bookingId: { in: bookings } } });

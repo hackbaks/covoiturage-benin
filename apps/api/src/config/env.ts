@@ -33,9 +33,14 @@ const schema = z.object({
   /** Jeton d'accès Expo (sécurité renforcée des notifications), facultatif. */
   EXPO_ACCESS_TOKEN: z.string().optional(),
   FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  /** Canal e-mail des notifications. Seul « console » (journalisation, rien n'est expédié) existe : le prestataire reste à choisir (docs/NOTIFICATIONS.md). */
+  EMAIL_PROVIDER: z.enum(['console']).default('console'),
+  EMAIL_FROM: z.string().optional(),
   /** Désactive les tâches périodiques (tests, scripts d'administration). */
   JOBS_ENABLED: z.preprocess((v) => !(v === false || v === 'false' || v === '0'), z.boolean()).default(true),
   GOOGLE_MAPS_API_KEY: z.string().optional(),
+  /** Connecteur de paiement Mobile Money. « stub » (simulation) est interdit en production ; les connecteurs réels restent à écrire (docs/PAIEMENTS.md). */
+  PAYMENT_PROVIDER: z.enum(['stub', 'mtn', 'moov', 'orange']).default('stub'),
   /** Exige l'acceptation des conditions (et de la charte pour les conducteurs). Par défaut : actif en production seulement. */
   LEGAL_ENFORCEMENT: z.preprocess((v) => (v === undefined || v === '' ? undefined : v === true || v === 'true' || v === '1'), z.boolean().optional()),
   /** À passer à « true » uniquement quand l'avocat a validé les textes embarqués (docs/gestion). Requis en production. */
@@ -63,6 +68,9 @@ const schema = z.object({
 }).refine((e) => !(e.NODE_ENV === 'production' && e.MAPS_PROVIDER === 'stub'), {
   path: ['MAPS_PROVIDER'],
   message: 'Le fournisseur cartographique "stub" est interdit en production',
+}).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'stub'), {
+  path: ['PAYMENT_PROVIDER'],
+  message: 'Le fournisseur de paiement "stub" (simulation) est interdit en production',
 }).refine((e) => !(e.NODE_ENV === 'production' && e.LEGAL_ENFORCEMENT === false), {
   path: ['LEGAL_ENFORCEMENT'],
   message: "L'acceptation des conditions ne peut pas être désactivée en production",

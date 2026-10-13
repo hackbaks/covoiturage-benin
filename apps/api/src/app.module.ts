@@ -23,8 +23,12 @@ import { MessagingModule } from './messaging/messaging.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { SafetyModule } from './safety/safety.module';
 import { AdminModule } from './admin/admin.module';
+import { PaymentsModule } from './payments/payments.module';
 import { PrivacyModule } from './privacy/privacy.module';
 import { LegalModule } from './legal/legal.module';
+import { IdentityModule } from './identity/identity.module';
+import { VehiclesModule } from './vehicles/vehicles.module';
+import { ReplacementModule } from './replacement/replacement.module';
 
 @Module({
   imports: [
@@ -53,9 +57,14 @@ import { LegalModule } from './legal/legal.module';
     MessagingModule,
     ReviewsModule,
     SafetyModule,
+    // Avant AdminModule : les routes statiques /admin/settings/commission passent avant /admin/settings/:key.
+    PaymentsModule,
     AdminModule,
     PrivacyModule,
     LegalModule,
+    IdentityModule,
+    VehiclesModule,
+    ReplacementModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

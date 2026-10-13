@@ -120,7 +120,7 @@ run('Administration (HTTP, PostGIS)', () => {
       await api().get('/api/v1/me').set('Authorization', dAuth).expect(401); // coupé immédiatement
       expect((await s.prisma.trip.findUniqueOrThrow({ where: { id: trip.id } })).status).toBe('CANCELLED');
       expect((await s.prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe('CANCELLED');
-      expect(await s.prisma.notification.count({ where: { userId: pax.id, type: 'TRIP_CANCELLED' } })).toBe(1);
+      expect(await s.prisma.notification.count({ where: { userId: pax.id, type: 'TRIP_CANCELLED', channel: 'PUSH' } })).toBe(1);
       const log = await s.prisma.auditLog.findFirstOrThrow({ where: { action: 'USER_SUSPENDED', targetId: driver.id } });
       expect(log.actorId).toBe(moderator.id);
       expect(log.metadata).toMatchObject({ reason: 'Conduite dangereuse confirmée' });
@@ -157,11 +157,36 @@ run('Administration (HTTP, PostGIS)', () => {
     });
   });
 
+  describe('numéros de téléphone', () => {
+    it('masqués dans la liste et le dossier ; révélation réservée au support, motivée et journalisée', async () => {
+      const support = await fx.admin('SUPPORT');
+      const moderator = await fx.admin('MODERATION');
+      const target = await fx.user();
+      const sAuth = await auth(support.id);
+      const full = (await s.prisma.user.findUniqueOrThrow({ where: { id: target.id } })).phone;
+
+      const list = await api().get(`/api/v1/admin/users?search=${encodeURIComponent(full)}`).set('Authorization', sAuth).expect(200);
+      expect(list.body.items[0].phone).toContain('••');
+      expect(JSON.stringify(list.body)).not.toContain(full);
+      const detail = await api().get(`/api/v1/admin/users/${target.id}`).set('Authorization', sAuth).expect(200);
+      expect(JSON.stringify(detail.body)).not.toContain(full);
+
+      await api().post(`/api/v1/admin/users/${target.id}/reveal-phone`).set('Authorization', sAuth).send({}).expect(400);
+      await api().post(`/api/v1/admin/users/${target.id}/reveal-phone`).set('Authorization', sAuth).send({ reason: 'abc' }).expect(400);
+      await api().post(`/api/v1/admin/users/${target.id}/reveal-phone`).set('Authorization', await auth(moderator.id)).send({ reason: 'Rappel du conducteur' }).expect(403);
+      const ok = await api().post(`/api/v1/admin/users/${target.id}/reveal-phone`).set('Authorization', sAuth).send({ reason: 'Rappel du conducteur' }).expect(200);
+      expect(ok.body).toEqual({ userId: target.id, phone: full });
+      const log = await s.prisma.auditLog.findFirstOrThrow({ where: { action: 'USER_PHONE_REVEALED', actorId: support.id, targetId: target.id } });
+      expect(log.metadata).toEqual({ reason: 'Rappel du conducteur' });
+      expect(JSON.stringify(log)).not.toContain(full);
+    });
+  });
+
   describe('paramètres et rôles', () => {
     it('valide strictement les paramètres, les applique et journalise avant / après', async () => {
       const root = await fx.admin('SUPER_ADMIN');
       const rAuth = await auth(root.id);
-      const put = (key: string, value: unknown) => api().put(`/api/v1/admin/settings/${key}`).set('Authorization', rAuth).send({ value });
+      const put = (key: string, value: unknown, reason: string | undefined = 'Ajustement de test') => api().put(`/api/v1/admin/settings/${key}`).set('Authorization', rAuth).send({ value, reason });
 
       await put('inconnu', 1).expect(404);
       await put('limits.tripsPer24h', 0).expect(400);
@@ -169,11 +194,14 @@ run('Administration (HTTP, PostGIS)', () => {
       await put('fare', { perKmXof: 50, minXof: 5000, maxXof: 300, capMultiplier: 1 }).expect(400); // min > max
       await put('emergency.numbers', [{ label: 'x', number: 'pas-un-numero' }]).expect(400);
 
+      await put('limits.tripsPer24h', 9, undefined as unknown as string).expect(200); // motif par défaut
+      await put('limits.tripsPer24h', 8, '').expect(400); // motif obligatoire
+      await put('limits.tripsPer24h', 8, 'abc').expect(400);
       await put('limits.tripsPer24h', 9).expect(200);
       expect((await s.prisma.setting.findUniqueOrThrow({ where: { key: 'limits.tripsPer24h' } })).value).toBe(9);
       await put('limits.tripsPer24h', 4).expect(200);
       const log = await s.prisma.auditLog.findFirstOrThrow({ where: { action: 'SETTING_CHANGED', actorId: root.id }, orderBy: { createdAt: 'desc' } });
-      expect(log.metadata).toMatchObject({ before: 9, after: 4 });
+      expect(log.metadata).toMatchObject({ before: 9, after: 4, reason: 'Ajustement de test' });
       const all = await api().get('/api/v1/admin/settings').set('Authorization', rAuth).expect(200);
       expect(all.body['limits.tripsPer24h']).toBe(4);
       expect(all.body.fare).toHaveProperty('perKmXof');

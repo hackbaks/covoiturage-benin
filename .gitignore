@@ -35,3 +35,5 @@ Thumbs.db
 # Secrets de déploiement
 infra/docker/prod.env
 backups/
+
+coverage/

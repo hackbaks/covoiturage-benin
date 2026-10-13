@@ -39,10 +39,24 @@ export interface Candidate {
   driverRating: number | null;
   /** Part des réservations annulées par le conducteur (0..1). */
   driverCancelRate: number;
+  /** Nombre d'évaluations reçues par le conducteur (0 si inconnu). */
+  driverRatingCount?: number;
+}
+
+/** Un conducteur très mal noté (assez d'avis pour être significatif) est déprioritisé, jamais masqué. */
+export interface RankingPolicy {
+  lowRatingThreshold: number;
+  minCountForRanking: number;
+}
+export const DEFAULT_RANKING_POLICY: RankingPolicy = { lowRatingThreshold: 3, minCountForRanking: 5 };
+export const LOW_RATING_FACTOR = 0.6;
+
+export function reputationMultiplier(rating: number | null, count: number, policy: RankingPolicy): number {
+  return rating !== null && count >= policy.minCountForRanking && rating < policy.lowRatingThreshold ? LOW_RATING_FACTOR : 1;
 }
 
 export interface Factor {
-  code: 'proximity' | 'itinerary' | 'time' | 'detour' | 'seats' | 'reliability';
+  code: 'proximity' | 'itinerary' | 'time' | 'detour' | 'seats' | 'reliability' | 'reputation';
   value: number; // 0..1
   label: string;
 }
@@ -72,7 +86,7 @@ export function rejectionReason(c: Candidate, q: SearchQuery): string | null {
 
 const meters = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m / 10) * 10} m`);
 
-export function scoreCandidate(c: Candidate, q: SearchQuery): ScoredCandidate {
+export function scoreCandidate(c: Candidate, q: SearchQuery, policy: RankingPolicy = DEFAULT_RANKING_POLICY): ScoredCandidate {
   const detourMin = estimateDetourMin(c.distOriginM, c.distDestM);
 
   const proximity = clamp01(1 - (c.distOriginM + c.distDestM) / (2 * q.maxWalkM));
@@ -92,8 +106,9 @@ export function scoreCandidate(c: Candidate, q: SearchQuery): ScoredCandidate {
   const base = c.driverRating === null ? 0.7 : clamp01(c.driverRating / 5);
   const reliability = clamp01(base * (1 - 0.5 * clamp01(c.driverCancelRate)));
 
+  const multiplier = reputationMultiplier(c.driverRating, c.driverRatingCount ?? 0, policy);
   const score = Math.round(
-    100 *
+    100 * multiplier *
       (WEIGHTS.proximity * proximity +
         WEIGHTS.itinerary * itinerary +
         WEIGHTS.time * time +
@@ -126,15 +141,22 @@ export function scoreCandidate(c: Candidate, q: SearchQuery): ScoredCandidate {
       label: c.driverRating === null ? 'Nouveau conducteur, pas encore évalué' : `Note du conducteur : ${c.driverRating.toFixed(1).replace('.', ',')}/5`,
     },
   ];
+  if (multiplier < 1) {
+    factors.push({
+      code: 'reputation',
+      value: multiplier,
+      label: `Classement abaissé : note moyenne inférieure à ${String(policy.lowRatingThreshold).replace('.', ',')}/5 sur ${c.driverRatingCount} avis`,
+    });
+  }
   return { tripId: c.tripId, score, detourMin, factors };
 }
 
 /** Filtre puis classe : score décroissant, puis heure de départ la plus proche. */
-export function rankCandidates(candidates: Candidate[], q: SearchQuery) {
+export function rankCandidates(candidates: Candidate[], q: SearchQuery, policy: RankingPolicy = DEFAULT_RANKING_POLICY) {
   const byId = new Map(candidates.map((c) => [c.tripId, c]));
   return candidates
     .filter((c) => rejectionReason(c, q) === null)
-    .map((c) => scoreCandidate(c, q))
+    .map((c) => scoreCandidate(c, q, policy))
     .sort(
       (a, b) =>
         b.score - a.score ||

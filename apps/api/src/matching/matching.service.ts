@@ -1,10 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { blurCoord, haversineM } from '../maps/geo';
 import { PrismaService } from '../prisma/prisma.service';
-import { Candidate, SearchQuery, rankCandidates } from './scoring';
+import { StorageService } from '../storage/storage.service';
+import { TRIP_VEHICLE_SELECT, presentTripVehicle } from '../vehicles/vehicle-presenter';
+import { SettingsService } from '../settings/settings.service';
+import { DEFAULT_RANKING_POLICY, Candidate, SearchQuery, rankCandidates } from './scoring';
+import { SearchFilters, applyPostFilters, filterSql, pricing } from './search-filters';
 
-export interface SearchParams {
+export interface SearchParams extends SearchFilters {
   originLat: number;
   originLng: number;
   destLat: number;
@@ -13,6 +17,9 @@ export interface SearchParams {
   windowMin: number;
   seats: number;
   maxWalkM: number;
+  /** Rayons de tolérance propres au départ et à l'arrivée (par défaut `maxWalkM`). */
+  originRadiusM?: number;
+  destRadiusM?: number;
 }
 
 interface Row {
@@ -40,7 +47,11 @@ const iso = (d: Date) => d.toISOString();
 
 @Injectable()
 export class MatchingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly storage?: StorageService,
+    @Optional() private readonly settings?: SettingsService,
+  ) {}
 
   /** `log: false` pour les recherches automatiques (alertes) : seules les recherches des utilisateurs comptent. */
   async search(userId: string, p: SearchParams, opts: { log?: boolean } = {}) {
@@ -55,6 +66,12 @@ export class MatchingService {
   private async run(userId: string, p: SearchParams) {
     const from = new Date(p.departAt.getTime() - p.windowMin * 60_000);
     const to = new Date(p.departAt.getTime() + p.windowMin * 60_000);
+    // Durée de visibilité : un trajet n'est cherchable que dans les N jours qui précèdent son départ.
+    const visibleDays = (await this.settings?.tripSearchVisibleDaysBefore()) ?? 30;
+    const horizon = new Date(Date.now() + visibleDays * 86_400_000);
+    const policy = (await this.settings?.reviewRanking()) ?? DEFAULT_RANKING_POLICY;
+    const originRadius = p.originRadiusM ?? p.maxWalkM;
+    const destRadius = p.destRadiusM ?? p.maxWalkM;
 
     // Présélection géographique et métier en SQL ; le score est ensuite calculé par une fonction pure.
     const rows = await this.prisma.$queryRaw<Row[]>(Prisma.sql`
@@ -71,8 +88,11 @@ export class MatchingService {
         FROM "Trip" t
         JOIN "Driver" dr ON dr."userId" = t."driverId"
         JOIN "User" u ON u.id = t."driverId"
+        JOIN "Vehicle" v ON v.id = t."vehicleId"
         WHERE t.status = 'SCHEDULED'
           AND t."seatsAvailable" >= ${p.seats}
+          AND t."departureAt" <= (${iso(horizon)}::timestamptz AT TIME ZONE 'UTC')
+          ${filterSql(p)}
           AND t."departureAt" BETWEEN (${iso(from)}::timestamptz AT TIME ZONE 'UTC') AND (${iso(to)}::timestamptz AT TIME ZONE 'UTC')
           AND dr."verificationStatus" = 'VERIFIED' AND NOT dr.suspended AND u.status = 'ACTIVE'
           AND t."driverId" <> ${userId}
@@ -90,8 +110,8 @@ export class MatchingService {
              ST_LineLocatePoint(r.line::geometry, q.d) AS "fracDest",
              ST_Length(r.line) AS "routeLengthM"
       FROM r, q
-      WHERE ST_DWithin(r.line, q.o::geography, ${p.maxWalkM}::float8)
-        AND ST_DWithin(r.line, q.d::geography, ${p.maxWalkM}::float8)
+      WHERE ST_DWithin(r.line, q.o::geography, ${originRadius}::float8)
+        AND ST_DWithin(r.line, q.d::geography, ${destRadius}::float8)
       ORDER BY r."departureAt"
       LIMIT 200`);
 
@@ -101,16 +121,18 @@ export class MatchingService {
     const [ratings, cancels, drivers, vehicles] = await Promise.all([
       this.prisma.review.groupBy({ by: ['targetId'], where: { targetId: { in: driverIds } }, _avg: { rating: true }, _count: true }),
       this.cancelRates(driverIds),
-      this.prisma.user.findMany({ where: { id: { in: driverIds } }, select: { id: true, firstName: true } }),
+      this.prisma.user.findMany({ where: { id: { in: driverIds } }, select: { id: true, firstName: true, identityStatus: true } }),
       this.prisma.trip.findMany({
         where: { id: { in: rows.map((r) => r.tripId) } },
-        select: { id: true, vehicle: { select: { brand: true, model: true, color: true } } },
+        select: { id: true, vehicle: { select: TRIP_VEHICLE_SELECT } },
       }),
     ]);
     const rating = new Map(ratings.map((r) => [r.targetId, r._avg.rating]));
     const ratingCount = new Map(ratings.map((r) => [r.targetId, r._count]));
     const driverName = new Map(drivers.map((d) => [d.id, d.firstName]));
-    const vehicleOf = new Map(vehicles.map((v) => [v.id, v.vehicle]));
+    const identityVerified = new Map(drivers.map((d) => [d.id, d.identityStatus === 'VERIFIED']));
+    // Annonce publique : badge « Véhicule vérifié » et photos signées, jamais la plaque.
+    const vehicleOf = new Map(await Promise.all(vehicles.map(async (v) => [v.id, await presentTripVehicle(this.storage, v.vehicle, false)] as const)));
 
     const candidates: Candidate[] = rows.map((r) => ({
       tripId: r.tripId,
@@ -124,6 +146,7 @@ export class MatchingService {
       routeLengthM: r.routeLengthM,
       hasRoute: r.hasRoute,
       driverRating: rating.get(r.driverId) ?? null,
+      driverRatingCount: ratingCount.get(r.driverId) ?? 0,
       driverCancelRate: cancels.get(r.driverId) ?? 0,
     }));
 
@@ -131,12 +154,12 @@ export class MatchingService {
       desiredAt: p.departAt,
       windowMin: p.windowMin,
       seats: p.seats,
-      maxWalkM: p.maxWalkM,
+      maxWalkM: Math.max(originRadius, destRadius),
       directDistanceM: haversineM({ lat: p.originLat, lng: p.originLng }, { lat: p.destLat, lng: p.destLng }),
     };
 
     const byId = new Map(rows.map((r) => [r.tripId, r]));
-    const results = rankCandidates(candidates, query).map((s) => {
+    const ranked = rankCandidates(candidates, query, policy).map((s) => {
       const r = byId.get(s.tripId)!;
       return {
         tripId: s.tripId,
@@ -151,16 +174,20 @@ export class MatchingService {
         destination: { lat: blurCoord(r.destinationLat), lng: blurCoord(r.destinationLng) },
         seatsAvailable: r.seatsAvailable,
         fareXof: r.fareXof,
+        ...pricing(r.fareXof, p.seats),
+        seatsRequested: p.seats,
         driver: {
           id: r.driverId,
           firstName: driverName.get(r.driverId) ?? null,
           verified: true,
+          identityVerified: identityVerified.get(r.driverId) ?? false,
           rating: rating.get(r.driverId) ?? null,
           ratingCount: ratingCount.get(r.driverId) ?? 0,
         },
         vehicle: vehicleOf.get(r.tripId) ?? null,
       };
     });
+    const results = applyPostFilters(ranked, p);
     return { results, canCreateAlert: results.length === 0 };
   }
 

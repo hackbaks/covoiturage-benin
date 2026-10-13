@@ -73,8 +73,18 @@ run('Parcours HTTP (PostGIS)', () => {
 
     // Il réserve, le conducteur accepte
     const booking = (await api().post('/api/v1/bookings').set('Authorization', pAuth).send({ tripId: trip.id, seats: 1 }).expect(201)).body;
-    expect(booking.status).toBe('PENDING');
-    await api().get(`/api/v1/trips/${trip.id}/bookings`).set('Authorization', dAuth).expect(200);
+    // Le prix recommandé est supérieur à 0 : la demande attend le paiement et le conducteur ne la voit pas encore.
+    expect(booking.status).toBe('AWAITING_PAYMENT');
+    expect((await api().get(`/api/v1/trips/${trip.id}/bookings`).set('Authorization', dAuth).expect(200)).body).toHaveLength(0);
+    expect(trip.pricing).toMatchObject({ priceXof: trip.fareXof, paymentRequired: true });
+    const paid = await api()
+      .post('/api/v1/payments/process')
+      .set('Authorization', pAuth)
+      .set('Idempotency-Key', `journey-${booking.id}`)
+      .send({ bookingId: booking.id, method: 'MTN_MOMO', phone: '+22997000001' })
+      .expect(201);
+    expect(paid.body).toMatchObject({ status: 'HELD', bookingStatus: 'PENDING' });
+    expect((await api().get(`/api/v1/trips/${trip.id}/bookings`).set('Authorization', dAuth).expect(200)).body).toHaveLength(1);
     await api().get(`/api/v1/trips/${trip.id}/bookings`).set('Authorization', pAuth).expect(404); // pas le conducteur
     await api().post(`/api/v1/bookings/${booking.id}/accept`).set('Authorization', pAuth).expect(404);
     await api().post(`/api/v1/bookings/${booking.id}/accept`).set('Authorization', dAuth).expect(200);

@@ -145,3 +145,72 @@ run('Conservation : garde-fous (PostgreSQL)', () => {
     failing.clear();
   });
 });
+
+run('Conservation : documents d’identité rejetés (PostgreSQL)', () => {
+  const s = buildServices();
+  const fx = new Fixture(s);
+  const failing = new Set<string>();
+  const deleted: string[] = [];
+  const storage = {
+    delete: async (key: string) => {
+      if (failing.has(key)) throw new Error('stockage indisponible');
+      deleted.push(key);
+    },
+  };
+  const service = new RetentionService(s.prisma, storage as never, { get: () => true } as never);
+  const now = new Date();
+
+  beforeAll(() => s.prisma.$connect());
+  afterAll(async () => {
+    await fx.cleanup();
+    await s.prisma.$disconnect();
+  });
+
+  const doc = (userId: string, tag: string, data: Record<string, unknown>) =>
+    s.prisma.identityVerification.create({
+      data: { userId, documentType: 'ID_CARD', storageKey: `identity/${userId}/${tag}.jpg`, ...data } as never,
+    });
+
+  it('supprime les rejetés échus (objet et ligne) sans toucher aux validés, en attente ou non échus', async () => {
+    const u = await fx.user();
+    const due = await doc(u.id, 'due', { status: 'REJECTED', purgeAfter: new Date(now.getTime() - DAY), createdAt: new Date(now.getTime() - 40 * DAY) });
+    const notYet = await doc(u.id, 'notyet', { status: 'REJECTED', purgeAfter: new Date(now.getTime() + 5 * DAY) });
+    const verified = await doc(u.id, 'verified', { status: 'VERIFIED', createdAt: new Date(now.getTime() - 900 * DAY) });
+    const pending = await doc(u.id, 'pending', { status: 'PENDING', createdAt: new Date(now.getTime() - 900 * DAY) });
+
+    const result = await service.run(now);
+
+    expect(result.rejectedIdentities).toBeGreaterThanOrEqual(1);
+    expect(deleted).toContain(due.storageKey);
+    expect(await s.prisma.identityVerification.findUnique({ where: { id: due.id } })).toBeNull();
+    for (const kept of [notYet, verified, pending]) {
+      expect(await s.prisma.identityVerification.findUnique({ where: { id: kept.id } })).not.toBeNull();
+      expect(deleted).not.toContain(kept.storageKey);
+    }
+  });
+
+  it('conserve une trace d’audit de la purge, sans donnée personnelle', async () => {
+    const u = await fx.user();
+    const due = await doc(u.id, 'audit', { status: 'REJECTED', purgeAfter: new Date(now.getTime() - DAY) });
+    await service.run(now);
+
+    const log = await s.prisma.auditLog.findFirstOrThrow({ where: { action: 'IDENTITY_PURGED', targetId: u.id } });
+    expect(log.metadata).toEqual({ verificationId: due.id });
+    expect(JSON.stringify(log)).not.toContain('identity/');
+  });
+
+  it('un fichier impossible à supprimer ne bloque pas la purge des autres, et reste retenté', async () => {
+    const u = await fx.user();
+    const stuck = await doc(u.id, 'stuck', { status: 'REJECTED', purgeAfter: new Date(now.getTime() - 2 * DAY) });
+    const fine = await doc(u.id, 'fine', { status: 'REJECTED', purgeAfter: new Date(now.getTime() - DAY) });
+    failing.add(stuck.storageKey);
+
+    await service.run(now);
+
+    expect(await s.prisma.identityVerification.findUnique({ where: { id: fine.id } })).toBeNull();
+    expect(await s.prisma.identityVerification.findUnique({ where: { id: stuck.id } })).not.toBeNull();
+    failing.clear();
+    await service.run(now);
+    expect(await s.prisma.identityVerification.findUnique({ where: { id: stuck.id } })).toBeNull();
+  });
+});

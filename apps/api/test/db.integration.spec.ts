@@ -160,8 +160,11 @@ run('Base de données (PostGIS)', () => {
     await prisma.driver.delete({ where: { userId: passengerId } });
   });
 
-  it('refuse une participation supérieure au plafond', async () => {
-    await expect(trips.create(driverId, tripInput({ fareXof: 4900 }))).rejects.toThrow('maximale');
+  it('laisse le conducteur fixer librement son prix (aucun plafond, gratuit autorisé)', async () => {
+    const free = await trips.create(driverId, tripInput({ fareXof: 0 }));
+    expect(free.fareXof).toBe(0);
+    expect((await trips.update(driverId, free.id, { fareXof: 49_000 })).fareXof).toBe(49_000);
+    await expect(trips.update(driverId, free.id, { fareXof: -5 })).rejects.toThrow('entier');
   });
 
   it('trouve le trajet compatible avec un score expliqué', async () => {
@@ -219,7 +222,7 @@ run('Base de données (PostGIS)', () => {
     const res = await trips.cancel(otherDriverId, t.id);
     expect(res.notified).toBe(1);
     expect((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe('CANCELLED');
-    expect(await prisma.notification.count({ where: { userId: passengerId, dedupeKey: { startsWith: `trip-cancelled:${t.id}` } } })).toBe(1);
+    expect(await prisma.notification.count({ where: { userId: passengerId, dedupeKey: { startsWith: `trip-cancelled:${t.id}` }, channel: 'PUSH' } })).toBe(1);
     expect((await matching.search(passengerId, searchParams())).results.filter((r) => r.tripId === t.id)).toHaveLength(0);
     // Idempotent : une seconde annulation ne renotifie pas
     expect((await trips.cancel(otherDriverId, t.id)).notified).toBe(0);

@@ -1,5 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { DriversService, normalizePlate } from './drivers.service';
 import { AdminDriversService } from '../admin/admin-drivers.service';
 
@@ -59,15 +58,45 @@ describe('DriversService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('signale une plaque déjà enregistrée (409)', async () => {
-    const prisma = prismaMock();
-    prisma.vehicle.create.mockRejectedValue(
-      new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'x' }),
-    );
-    const service = new DriversService(prisma, {} as any);
+  it('refuse de rattacher une pièce personnelle à un véhicule', async () => {
+    const storage: any = { headValidated: jest.fn().mockResolvedValue(true) };
     await expect(
-      service.createVehicle('u1', { plate: 'ab 1', brand: 'a', model: 'b', color: 'c', seats: 3 }),
-    ).rejects.toBeInstanceOf(ConflictException);
+      new DriversService(prismaMock(), storage).registerDocument('u1', {
+        type: 'ID_CARD',
+        storageKey: 'drivers/u1/x.jpg',
+        vehicleId: 'v1',
+      } as any),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('accepte un contrôle technique rattaché à un véhicule sans retirer le statut du conducteur', async () => {
+    const tx = {
+      driverDocument: { create: jest.fn().mockResolvedValue({ id: 'd1' }) },
+      driver: { update: jest.fn() },
+    };
+    const prisma = prismaMock({ tx });
+    prisma.vehicle.findFirst.mockResolvedValue({ id: 'v1' });
+    const storage: any = { headValidated: jest.fn().mockResolvedValue(true) };
+    await new DriversService(prisma, storage).registerDocument('u1', {
+      type: 'TECHNICAL_INSPECTION',
+      storageKey: 'drivers/u1/x.jpg',
+      vehicleId: 'v1',
+    } as any);
+    expect(tx.driverDocument.create).toHaveBeenCalled();
+    expect(tx.driver.update).not.toHaveBeenCalled();
+  });
+
+  it('refuse un véhicule qui n’appartient pas au conducteur', async () => {
+    const prisma = prismaMock();
+    prisma.vehicle.findFirst.mockResolvedValue(null);
+    const storage: any = { headValidated: jest.fn().mockResolvedValue(true) };
+    await expect(
+      new DriversService(prisma, storage).registerDocument('u1', {
+        type: 'INSURANCE',
+        storageKey: 'drivers/u1/x.jpg',
+        vehicleId: 'v9',
+      } as any),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it("refuse l'accès conducteur sans avoir activé le mode conducteur", async () => {

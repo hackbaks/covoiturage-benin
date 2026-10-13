@@ -43,3 +43,15 @@ describe('evaluateEligibility', () => {
     expect(evaluateEligibility({ ...ok, suspended: true, documents: docs(future) }, now).eligible).toBe(false);
   });
 });
+
+describe('evaluateEligibility : véhicules actifs', () => {
+  it('un conducteur sans véhicule actif n’est pas éligible', () => {
+    const res = evaluateEligibility({
+      verificationStatus: 'VERIFIED',
+      suspended: false,
+      vehicleCount: 0,
+      documents: [],
+    });
+    expect(res.reasons).toContain('Aucun véhicule enregistré');
+  });
+});

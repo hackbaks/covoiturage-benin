@@ -1,13 +1,25 @@
 import { Global, Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AuditService } from '../admin/audit.service';
+import { RolesGuard } from '../auth/roles.guard';
+import { ConsoleEmailProvider, EmailProvider } from './email.provider';
 import { ExpoPushProvider } from './expo-push.provider';
 import { FcmPushProvider, ConsolePushProvider, PushProvider } from './push.provider';
+import { NotificationCenterService } from './notification-center.service';
+import { NotificationsAdminController, NotificationsController } from './notifications.controller';
+import { NotificationsAdminService } from './notifications-admin.service';
 import { NotificationsService } from './notifications.service';
 import type { Env } from '../config/env';
 
 @Global()
 @Module({
+  controllers: [NotificationsController, NotificationsAdminController],
   providers: [
+    { provide: EmailProvider, useFactory: () => new ConsoleEmailProvider() },
+    NotificationCenterService,
+    NotificationsAdminService,
+    AuditService,
+    RolesGuard,
     {
       provide: PushProvider,
       inject: [ConfigService],
@@ -26,6 +38,6 @@ import type { Env } from '../config/env';
     },
     NotificationsService,
   ],
-  exports: [NotificationsService],
+  exports: [NotificationsService, EmailProvider],
 })
 export class NotificationsModule {}

@@ -20,7 +20,7 @@ run('Réservations et cycle de vie (PostGIS)', () => {
     for (let i = 0; i < 20 && (await s.notifications.dispatchBatch()) > 0; i++);
   };
 
-  const queued = (userId: string, type: string) => s.prisma.notification.count({ where: { userId, type } });
+  const queued = (userId: string, type: string) => s.prisma.notification.count({ where: { userId, type, channel: 'PUSH' } });
 
   describe('demande et décision', () => {
     it('crée une demande en attente, sans consommer de place, et prévient le conducteur', async () => {
@@ -366,7 +366,7 @@ run('Réservations et cycle de vie (PostGIS)', () => {
       const mine = s.pushed.filter((p) => p.tokens.includes(`tok-${u.id}`));
       expect(mine).toHaveLength(1);
       expect(mine[0].title).toBe('Réservation acceptée');
-      expect((await s.prisma.notification.findFirstOrThrow({ where: { userId: u.id } })).status).toBe('SENT');
+      expect((await s.prisma.notification.findFirstOrThrow({ where: { userId: u.id, channel: 'PUSH' } })).status).toBe('SENT');
       await drain();
       expect(s.pushed.filter((p) => p.tokens.includes(`tok-${u.id}`))).toHaveLength(1);
     });
@@ -388,7 +388,7 @@ run('Réservations et cycle de vie (PostGIS)', () => {
       } finally {
         s.control.failPush = false;
       }
-      const row = await s.prisma.notification.findFirstOrThrow({ where: { userId: u.id } });
+      const row = await s.prisma.notification.findFirstOrThrow({ where: { userId: u.id, channel: 'PUSH' } });
       expect(row.status).toBe('QUEUED');
       expect(row.attempts).toBe(1);
       expect(row.lockedUntil!.getTime()).toBeGreaterThan(Date.now());

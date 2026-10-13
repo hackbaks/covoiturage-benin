@@ -36,7 +36,7 @@ export class RecurringTripsService {
     const fareSettings = await this.settings.fare();
     const suggested = suggestFare(route.distanceM, fareSettings);
     const fare = dto.fareXof ?? suggested;
-    const fareError = validateFare(fare, suggested, fareSettings);
+    const fareError = validateFare(fare);
     if (fareError) throw new BadRequestException(fareError);
 
     const id = randomUUID();

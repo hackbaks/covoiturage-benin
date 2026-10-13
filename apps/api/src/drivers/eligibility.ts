@@ -34,3 +34,18 @@ export function evaluateEligibility(input: EligibilityInput, now: Date = new Dat
   }
   return { eligible: reasons.length === 0, reasons };
 }
+
+export interface UsableVehicle {
+  active: boolean;
+  verification: 'PENDING' | 'VERIFIED' | 'REJECTED';
+}
+
+/**
+ * Un véhicule désactivé ne peut jamais servir à publier ; avec le paramètre `vehicles.requireVerified`,
+ * seul un véhicule vérifié le peut. Renvoie le motif de refus (français) ou null.
+ */
+export function vehicleUsabilityIssue(vehicle: UsableVehicle, requireVerified: boolean): string | null {
+  if (!vehicle.active) return "Ce véhicule est désactivé (il n'est pas actif) : réactivez-le pour publier un trajet";
+  if (requireVerified && vehicle.verification !== 'VERIFIED') return 'Ce véhicule doit être vérifié avant de publier un trajet';
+  return null;
+}

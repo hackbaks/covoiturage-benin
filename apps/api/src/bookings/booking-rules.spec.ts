@@ -1,4 +1,5 @@
-import { canRequest, canTransition, isLateCancellation, responseDeadline } from './booking-rules';
+import { BookingStatus } from '@prisma/client';
+import { BOOKING_TRANSITIONS, canRequest, canTransition, isLateCancellation, responseDeadline } from './booking-rules';
 
 const now = new Date('2026-10-13T08:00:00Z');
 const at = (min: number) => new Date(now.getTime() + min * 60_000);
@@ -45,5 +46,27 @@ describe('isLateCancellation', () => {
   it('est tardive à moins d’une heure du départ', () => {
     expect(isLateCancellation(now, at(59))).toBe(true);
     expect(isLateCancellation(now, at(61))).toBe(false);
+  });
+});
+
+describe('machine à états d’une réservation (matrice complète)', () => {
+  const states = Object.keys(BOOKING_TRANSITIONS) as BookingStatus[];
+  const allowed: [BookingStatus, BookingStatus][] = [
+    ['AWAITING_PAYMENT', 'PENDING'], ['AWAITING_PAYMENT', 'EXPIRED'], ['AWAITING_PAYMENT', 'CANCELLED'],
+    ['PENDING', 'ACCEPTED'], ['PENDING', 'REJECTED'], ['PENDING', 'EXPIRED'], ['PENDING', 'CANCELLED'],
+    ['ACCEPTED', 'CANCELLED'],
+  ];
+  it('seuls les passages prévus sont permis, tous les autres sont refusés', () => {
+    for (const from of states) {
+      for (const to of states) {
+        const expected = allowed.some(([a, b]) => a === from && b === to);
+        expect(canTransition(from, to)).toBe(expected);
+      }
+    }
+  });
+  it('les états finaux ne mènent nulle part et aucun retour en arrière n’existe', () => {
+    for (const final of ['REJECTED', 'EXPIRED', 'CANCELLED'] as BookingStatus[]) expect(BOOKING_TRANSITIONS[final]).toEqual([]);
+    expect(canTransition('ACCEPTED', 'PENDING')).toBe(false);
+    expect(canTransition('PENDING', 'AWAITING_PAYMENT')).toBe(false);
   });
 });

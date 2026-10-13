@@ -24,6 +24,7 @@ React Native (Expo) · NestJS · PostgreSQL + PostGIS · Redis/BullMQ · Socket.
 | `Cahier_de_devis_API_Mise_en_production_Covoiturage_101850.docx` | Coût des APIs et services tiers (version générale) |
 | `Cahier_de_devis_API_200_utilisateurs_Covoiturage_Benin_101903.docx` | Même chiffrage calé sur 200 utilisateurs |
 | [`PLAN_MISE_EN_PLACE_TECHNIQUE.md`](docs/PLAN_MISE_EN_PLACE_TECHNIQUE.md) | Plan d'exécution complet : phases, modules, base de données, matching, sécurité, tests, déploiement |
+| [`FEATURES.md`](FEATURES.md) | **Spécifications fonctionnelles détaillées** — 14 fonctionnalités clés, composants API/mobile/admin, dépendances, état de mise en place, phases de développement, checklists |
 
 ## Structure prévue
 ```

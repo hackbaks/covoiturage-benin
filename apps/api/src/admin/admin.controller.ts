@@ -2,6 +2,7 @@ import {
   Body, Controller, Delete, Get, HttpCode, Param, ParseBoolPipe, ParseEnumPipe, ParseUUIDPipe, Post, Put, Query, Res, UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AbuseStatus, AdminRoleType, TripStatus, UserStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsBoolean, IsDate, IsEnum, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
@@ -94,6 +95,15 @@ export class AdminController {
   @AdminRoles(...SUPPORT_STAFF)
   user(@CurrentUser() a: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.users.detail(a.id, id);
+  }
+
+  /** Numéro complet d'une personne : motif obligatoire, révélation journalisée. */
+  @Post('users/:id/reveal-phone')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @AdminRoles('SUPPORT')
+  revealPhone(@CurrentUser() a: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReasonDto) {
+    return this.users.revealPhone(a.id, id, dto.reason);
   }
 
   @Post('users/:id/suspension')
@@ -211,8 +221,8 @@ export class AdminController {
 
   @Put('settings/:key')
   @AdminRoles()
-  setSetting(@CurrentUser() a: AuthUser, @Param('key') key: string, @Body() body: { value: unknown }) {
-    return this.settings.set(a.id, key, body?.value);
+  setSetting(@CurrentUser() a: AuthUser, @Param('key') key: string, @Body() body: { value: unknown; reason?: string }) {
+    return this.settings.set(a.id, key, body?.value, body?.reason);
   }
 
   @Get('roles')

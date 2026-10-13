@@ -15,6 +15,17 @@ export const SETTING_SCHEMAS = {
   }).refine((f) => f.minXof <= f.maxXof, { message: 'minXof doit être ≤ maxXof' }),
   'limits.tripsPer24h': z.number().int().min(1).max(50),
   'booking.responseHours': z.number().int().min(1).max(72),
+  'trips.archiveAfterDays': z.number().int().min(1).max(365),
+  'trips.searchVisibleDaysBefore': z.number().int().min(1).max(365),
+  'search.maxSaved': z.number().int().min(1).max(100),
+  'reviews.windowDays': z.number().int().min(1).max(60),
+  'reviews.lowRatingThreshold': z.number().min(1).max(5),
+  'reviews.minCountForRanking': z.number().int().min(1).max(500),
+  'booking.modifyUntilHours': z.number().int().min(0).max(72),
+  'identity.rejectedPurgeDays': z.number().int().min(1).max(365),
+  'replacement.radiusKm': z.number().int().min(30).max(50),
+  'replacement.offerHours': z.number().int().min(1).max(48),
+  'vehicles.requireVerified': z.boolean(),
   'emergency.numbers': z.array(z.object({ label: z.string().min(1).max(60), number: z.string().regex(/^\+?[0-9]{2,15}$/) })).min(1).max(8),
   abuse: z.object({
     passengersPerDay: z.number().int().min(1).max(200),
@@ -43,18 +54,31 @@ export class AdminSettingsService {
       fare: byKey.get('fare')?.value ?? (await this.settings.fare()),
       'limits.tripsPer24h': byKey.get('limits.tripsPer24h')?.value ?? (await this.settings.maxTripsPer24h()),
       'booking.responseHours': byKey.get('booking.responseHours')?.value ?? (await this.settings.bookingResponseHours()),
+      'trips.archiveAfterDays': byKey.get('trips.archiveAfterDays')?.value ?? (await this.settings.tripArchiveAfterDays()),
+      'trips.searchVisibleDaysBefore': byKey.get('trips.searchVisibleDaysBefore')?.value ?? (await this.settings.tripSearchVisibleDaysBefore()),
+      'search.maxSaved': byKey.get('search.maxSaved')?.value ?? (await this.settings.maxSavedSearches()),
+      'reviews.windowDays': byKey.get('reviews.windowDays')?.value ?? (await this.settings.reviewWindowDays()),
+      'reviews.lowRatingThreshold': byKey.get('reviews.lowRatingThreshold')?.value ?? (await this.settings.reviewRanking()).lowRatingThreshold,
+      'reviews.minCountForRanking': byKey.get('reviews.minCountForRanking')?.value ?? (await this.settings.reviewRanking()).minCountForRanking,
+      'booking.modifyUntilHours': byKey.get('booking.modifyUntilHours')?.value ?? (await this.settings.bookingModifyUntilHours()),
+      'identity.rejectedPurgeDays': byKey.get('identity.rejectedPurgeDays')?.value ?? (await this.settings.identityRejectedPurgeDays()),
+      'replacement.radiusKm': byKey.get('replacement.radiusKm')?.value ?? (await this.settings.replacementRadiusKm()),
+      'replacement.offerHours': byKey.get('replacement.offerHours')?.value ?? (await this.settings.replacementOfferHours()),
+      'vehicles.requireVerified': byKey.get('vehicles.requireVerified')?.value ?? (await this.settings.vehiclesRequireVerified()),
       'emergency.numbers': byKey.get('emergency.numbers')?.value ?? (await this.settings.emergencyNumbers()),
       abuse: byKey.get('abuse')?.value ?? (await this.settings.abuseThresholds()),
     };
   }
 
-  async set(adminId: string, key: string, value: unknown) {
+  async set(adminId: string, key: string, value: unknown, reason?: string) {
     if (!(key in SETTING_SCHEMAS)) throw new NotFoundException('Paramètre inconnu');
+    const why = reason?.trim() ?? '';
+    if (why.length < 5 || why.length > 300) throw new BadRequestException('Un motif de 5 à 300 caractères est obligatoire pour modifier un paramètre');
     const parsed = SETTING_SCHEMAS[key as SettingKey].safeParse(value);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues.map((i) => `${i.path.join('.') || key} : ${i.message}`));
     const before = await this.prisma.setting.findUnique({ where: { key } });
     await this.settings.set(key, parsed.data);
-    await this.audit.record(adminId, 'SETTING_CHANGED', { type: 'Setting', id: key }, { before: (before?.value ?? null) as never, after: parsed.data as never });
+    await this.audit.record(adminId, 'SETTING_CHANGED', { type: 'Setting', id: key }, { before: (before?.value ?? null) as never, after: parsed.data as never, reason: why });
     return { key, value: parsed.data };
   }
 

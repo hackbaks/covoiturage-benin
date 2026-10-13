@@ -67,7 +67,7 @@ run('Sécurité utilisateur (PostGIS)', () => {
       expect((await s.prisma.trip.findUniqueOrThrow({ where: { id: trip.id } })).seatsAvailable).toBe(3);
 
       // Le conducteur bloqué reçoit une annulation neutre, sans mention du blocage
-      const n = await s.prisma.notification.findFirstOrThrow({ where: { userId: driver.id, type: 'BOOKING_CANCELLED' } });
+      const n = await s.prisma.notification.findFirstOrThrow({ where: { userId: driver.id, type: 'BOOKING_CANCELLED', channel: 'PUSH' } });
       expect(JSON.stringify(n.payload)).toContain('SYSTEM');
       expect(JSON.stringify(n.payload)).not.toMatch(/block/i);
       // Le passager qui bloque n'est pas notifié de sa propre action
@@ -104,14 +104,14 @@ run('Sécurité utilisateur (PostGIS)', () => {
       expect(r.numbers.length).toBeGreaterThanOrEqual(3);
       expect(r.message).toContain('appelez vous-même');
 
-      expect(await s.prisma.notification.count({ where: { userId: staff.id, type: 'EMERGENCY_ALERT' } })).toBe(1);
+      expect(await s.prisma.notification.count({ where: { userId: staff.id, type: 'EMERGENCY_ALERT', channel: 'PUSH' } })).toBe(1);
       expect(await s.prisma.notification.count({ where: { userId: finance.id, type: 'EMERGENCY_ALERT' } })).toBe(0); // pas d'astreinte finance
       expect(await s.prisma.auditLog.count({ where: { actorId: pax.id, action: 'EMERGENCY_TRIGGERED' } })).toBe(1);
 
       // Double appui : même événement, pas de nouvelle alerte
       const again = await s.emergency.trigger(pax.id, { lat: 6.41, lng: 2.45, tripId: trip.id });
       expect(again.eventId).toBe(r.eventId);
-      expect(await s.prisma.notification.count({ where: { userId: staff.id, type: 'EMERGENCY_ALERT' } })).toBe(1);
+      expect(await s.prisma.notification.count({ where: { userId: staff.id, type: 'EMERGENCY_ALERT', channel: 'PUSH' } })).toBe(1);
     });
 
     it('accepte une alerte sans position (GPS indisponible) et ne fabrique aucune coordonnée', async () => {

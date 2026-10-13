@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { PAYMENT_WINDOW_MS } from '../payments/constants';
+import { refundBookingFunds, releaseHeldPayment } from '../payments/settlement-ops';
 import { SettingsService } from '../settings/settings.service';
 import { canRequest, canTransition, isLateCancellation, responseDeadline } from './booking-rules';
 import { CreateBookingDto } from './bookings.dto';
@@ -20,10 +22,7 @@ export class BookingsService {
 
   async create(userId: string, dto: CreateBookingDto, now = new Date()) {
     const seats = dto.seats ?? 1;
-    const trip = await this.prisma.trip.findUnique({
-      where: { id: dto.tripId },
-      include: { driver: { select: { user: { select: { preferences: { select: { autoAccept: true } } } } } } },
-    });
+    const trip = await this.prisma.trip.findUnique({ where: { id: dto.tripId } });
     if (!trip) throw new NotFoundException('Trajet introuvable');
     if (trip.status !== 'SCHEDULED') throw new ConflictException("Ce trajet n'est plus ouvert aux réservations");
     if (trip.driverId === userId) throw new BadRequestException('Vous ne pouvez pas réserver votre propre trajet');
@@ -41,24 +40,31 @@ export class BookingsService {
     // Message volontairement neutre : on ne révèle pas qu'un blocage existe.
     if (blocked) throw new NotFoundException('Trajet introuvable');
 
+    // Prix > 0 et paiement intégré actif : la demande attend son paiement (séquestre) avant d'être transmise au conducteur.
+    const needsPayment = (trip.fareXof ?? 0) * seats > 0 && (await this.settings.paymentsEnabled());
     const delay = await this.settings.bookingResponseHours();
-    const expiresAt = responseDeadline(now, trip.departureAt, delay);
+    const expiresAt = needsPayment
+      ? new Date(Math.min(now.getTime() + PAYMENT_WINDOW_MS, trip.departureAt.getTime()))
+      : responseDeadline(now, trip.departureAt, delay);
+    const status = needsPayment ? 'AWAITING_PAYMENT' : 'PENDING';
     const existing = await this.prisma.booking.findUnique({ where: { tripId_passengerId: { tripId: trip.id, passengerId: userId } } });
 
     let booking;
     try {
       if (!existing) {
         booking = await this.prisma.booking.create({
-          data: { tripId: trip.id, passengerId: userId, seats, pickupLabel: dto.pickupLabel, dropoffLabel: dto.dropoffLabel, expiresAt },
+          data: { tripId: trip.id, passengerId: userId, seats, status, pickupLabel: dto.pickupLabel, dropoffLabel: dto.dropoffLabel, expiresAt },
         });
       } else if (existing.status === 'CANCELLED' || existing.status === 'EXPIRED') {
         // Nouvelle demande après annulation ou expiration : garde atomique sur l'état terminal.
         const res = await this.prisma.booking.updateMany({
           where: { id: existing.id, status: existing.status },
-          data: { status: 'PENDING', seats, pickupLabel: dto.pickupLabel, dropoffLabel: dto.dropoffLabel, expiresAt, decidedAt: null, cancelledBy: null },
+          data: { status, seats, pickupLabel: dto.pickupLabel, dropoffLabel: dto.dropoffLabel, expiresAt, decidedAt: null, cancelledBy: null },
         });
         if (res.count !== 1) throw new ConflictException('Une demande est déjà en cours');
         booking = await this.prisma.booking.findUniqueOrThrow({ where: { id: existing.id } });
+      } else if (existing.status === 'AWAITING_PAYMENT' && existing.expiresAt && existing.expiresAt > now) {
+        return existing; // demande déjà créée : le passager n'a plus qu'à payer
       } else {
         throw new ConflictException(existing.status === 'REJECTED' ? 'Votre demande a été refusée pour ce trajet' : 'Vous avez déjà une demande pour ce trajet');
       }
@@ -67,23 +73,42 @@ export class BookingsService {
       throw e;
     }
 
-    const event = await this.prisma.bookingEvent.create({ data: { bookingId: booking.id, type: 'REQUESTED', actorId: userId } });
-    const passenger = await this.prisma.user.findUnique({ where: { id: userId }, select: { firstName: true } });
+    // En attente de paiement : le conducteur n'est ni notifié ni informé tant que les fonds ne sont pas en séquestre.
+    if (needsPayment) {
+      await this.prisma.bookingEvent.create({ data: { bookingId: booking.id, type: 'AWAITING_PAYMENT', actorId: userId } });
+      return booking;
+    }
+    return this.announceRequest(booking.id, now);
+  }
+
+  /**
+   * Transmet une demande au conducteur : événement, notification, puis acceptation automatique si activée.
+   * Appelée à la création (trajet gratuit) ou une fois le paiement placé en séquestre.
+   */
+  async announceRequest(bookingId: string, now = new Date()) {
+    const booking = await this.prisma.booking.findUniqueOrThrow({
+      where: { id: bookingId },
+      include: {
+        trip: { select: { driverId: true, driver: { select: { user: { select: { preferences: { select: { autoAccept: true } } } } } } } },
+        passenger: { select: { firstName: true } },
+      },
+    });
+    const event = await this.prisma.bookingEvent.create({ data: { bookingId, type: 'REQUESTED', actorId: booking.passengerId } });
     await this.notifications.enqueue(
-      trip.driverId,
+      booking.trip.driverId,
       'BOOKING_REQUESTED',
-      { bookingId: booking.id, tripId: trip.id, seats, passengerName: passenger?.firstName ?? '' },
+      { bookingId, tripId: booking.tripId, seats: booking.seats, passengerName: booking.passenger.firstName ?? '' },
       `booking-requested:${event.id}`,
     );
 
-    if (trip.driver.user.preferences?.autoAccept) {
+    if (booking.trip.driver.user.preferences?.autoAccept) {
       try {
-        return await this.accept(trip.driverId, booking.id, now);
+        return await this.accept(booking.trip.driverId, bookingId, now);
       } catch {
         // Plus de place ou conflit : la demande reste en attente de décision manuelle.
       }
     }
-    return booking;
+    return this.prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
   }
 
   // --------------------------------------------------------------- décisions
@@ -116,9 +141,14 @@ export class BookingsService {
   async reject(driverId: string, bookingId: string, reason?: string) {
     const booking = await this.ownedByDriver(driverId, bookingId);
     if (!canTransition(booking.status, 'REJECTED')) throw new ConflictException(`Réservation ${this.label(booking.status)}`);
-    const res = await this.prisma.booking.updateMany({ where: { id: bookingId, status: 'PENDING' }, data: { status: 'REJECTED', decidedAt: new Date() } });
-    if (res.count !== 1) throw new ConflictException('Cette demande a déjà été traitée');
-    await this.prisma.bookingEvent.create({ data: { bookingId, type: 'REJECTED', actorId: driverId } });
+    const now = new Date();
+    // Refus et remboursement intégral dans la même transaction : jamais l'un sans l'autre.
+    await this.prisma.$transaction(async (tx) => {
+      const res = await tx.booking.updateMany({ where: { id: bookingId, status: 'PENDING' }, data: { status: 'REJECTED', decidedAt: now } });
+      if (res.count !== 1) throw new ConflictException('Cette demande a déjà été traitée');
+      await tx.bookingEvent.create({ data: { bookingId, type: 'REJECTED', actorId: driverId } });
+      await refundBookingFunds(tx, bookingId, 'DRIVER_REJECTED', { now });
+    });
     await this.notifications.enqueue(booking.passengerId, 'BOOKING_REJECTED', { bookingId, tripId: booking.tripId, reason: reason ?? null }, `booking-rejected:${bookingId}`);
     return this.prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
   }
@@ -130,11 +160,19 @@ export class BookingsService {
     const isPassenger = booking.passengerId === userId;
     const isDriver = booking.trip.driverId === userId;
     if (!isPassenger && !isDriver) throw new NotFoundException();
+    if (!isPassenger && booking.status === 'AWAITING_PAYMENT') throw new NotFoundException(); // le conducteur ne voit pas encore la demande
     if (!canTransition(booking.status, 'CANCELLED')) throw new ConflictException(`Réservation ${this.label(booking.status)}`);
     if (booking.trip.status !== 'SCHEDULED') throw new ConflictException('Le trajet a déjà commencé');
 
     const role = isPassenger ? 'PASSENGER' : 'DRIVER';
     const wasAccepted = booking.status === 'ACCEPTED';
+    // Barème : seul le passager qui annule une réservation déjà acceptée subit une pénalité éventuelle ;
+    // tout autre cas (demande pas encore acceptée, annulation par le conducteur) est remboursé intégralement.
+    const money = { now, commission: await this.settings.commission(), payoutDelayHours: await this.settings.payoutDelayHours() };
+    const policy = isPassenger && wasAccepted
+      ? { cancellation: await this.settings.cancellationPolicy(), hoursBeforeDeparture: (booking.trip.departureAt.getTime() - now.getTime()) / 3_600_000 }
+      : undefined;
+    const outcome: { refund?: { refundXof: number; penaltyXof: number } } = {};
 
     await this.prisma.$transaction(async (tx) => {
       // La garde sur l'état lu évite de libérer une place pour une réservation passée entre-temps à ACCEPTED.
@@ -149,6 +187,8 @@ export class BookingsService {
           WHERE id = ${booking.tripId}`);
       }
       await tx.bookingEvent.create({ data: { bookingId, type: `CANCELLED_BY_${role}`, actorId: userId } });
+      const queued = await refundBookingFunds(tx, bookingId, isPassenger ? 'PASSENGER_CANCELLED' : 'DRIVER_CANCELLED', money, policy);
+      if (queued) outcome.refund = { refundXof: queued.refundXof, penaltyXof: queued.penaltyXof };
       if (isPassenger && wasAccepted && isLateCancellation(now, booking.trip.departureAt)) {
         await tx.bookingEvent.create({ data: { bookingId, type: 'LATE_CANCEL', actorId: userId } });
       }
@@ -156,7 +196,7 @@ export class BookingsService {
 
     const other = isPassenger ? booking.trip.driverId : booking.passengerId;
     await this.notifications.enqueue(other, 'BOOKING_CANCELLED', { bookingId, tripId: booking.tripId, by: role }, `booking-cancelled:${bookingId}:${role}`);
-    return { cancelled: true };
+    return outcome.refund ? { cancelled: true, refund: outcome.refund } : { cancelled: true };
   }
 
   /** Le conducteur signale l'absence d'un passager accepté, une fois l'heure de départ proche ou passée. */
@@ -178,6 +218,7 @@ export class BookingsService {
       orderBy: { createdAt: 'desc' },
       take: 100,
       include: {
+        payments: { select: { id: true, status: true, passengerPaysXof: true, refundedXof: true }, orderBy: { createdAt: 'desc' }, take: 1 },
         trip: {
           select: {
             id: true, originLabel: true, destinationLabel: true, departureAt: true, status: true, fareXof: true,
@@ -193,11 +234,13 @@ export class BookingsService {
     if (!trip || trip.driverId !== driverId) throw new NotFoundException();
     // Jamais de numéro de téléphone : seuls le prénom et les libellés de prise en charge sont partagés.
     return this.prisma.booking.findMany({
-      where: { tripId },
+      where: { tripId, status: { not: 'AWAITING_PAYMENT' } },
       orderBy: { createdAt: 'asc' },
       select: {
         id: true, status: true, seats: true, pickupLabel: true, dropoffLabel: true, expiresAt: true, createdAt: true,
         passenger: { select: { id: true, firstName: true } },
+        // Statut du paiement seulement : le conducteur ne voit ni montant payé par le passager ni moyen de paiement.
+        payments: { select: { status: true }, orderBy: { createdAt: 'desc' }, take: 1 },
       },
     });
   }
@@ -214,7 +257,13 @@ export class BookingsService {
     if (res.count !== 1) throw new ConflictException('Ce trajet a déjà été démarré');
 
     // Les demandes restées sans réponse ne peuvent plus être acceptées.
-    await this.prisma.booking.updateMany({ where: { tripId, status: 'PENDING' }, data: { status: 'EXPIRED', decidedAt: now } });
+    const waiting = await this.prisma.booking.findMany({ where: { tripId, status: { in: ['PENDING', 'AWAITING_PAYMENT'] } }, select: { id: true, status: true } });
+    for (const b of waiting) {
+      await this.prisma.$transaction(async (tx) => {
+        const res = await tx.booking.updateMany({ where: { id: b.id, status: b.status }, data: { status: 'EXPIRED', decidedAt: now } });
+        if (res.count === 1) await refundBookingFunds(tx, b.id, 'BOOKING_EXPIRED', { now });
+      });
+    }
     const accepted = await this.prisma.booking.findMany({ where: { tripId, status: 'ACCEPTED' }, select: { id: true, passengerId: true } });
     await Promise.all(accepted.map((b) => this.notifications.enqueue(b.passengerId, 'TRIP_STARTED', { tripId }, `trip-started:${b.id}`)));
     return { started: true, passengers: accepted.length };
@@ -232,6 +281,11 @@ export class BookingsService {
       where: { tripId, status: 'ACCEPTED' },
       select: { id: true, passengerId: true, events: { where: { type: 'NO_SHOW' }, select: { id: true } } },
     });
+    // Fonds du séquestre libérés pour toutes les réservations menées à terme (un passager absent a payé sa place : il la perd).
+    // Un paiement en litige reste gelé.
+    const payoutDelayHours = await this.settings.payoutDelayHours();
+    const payments = await this.prisma.payment.findMany({ where: { bookingId: { in: accepted.map((b) => b.id) }, status: 'HELD' }, select: { id: true } });
+    for (const p of payments) await this.prisma.$transaction((tx) => releaseHeldPayment(tx, p.id, { now, payoutDelayHours }));
     // Un passager absent n'a pas effectué le trajet : pas d'évaluation possible pour cette réservation.
     const travelled = accepted.filter((b) => b.events.length === 0);
     await this.prisma.booking.updateMany({ where: { id: { in: travelled.map((b) => b.id) } }, data: { completedAt: now } });

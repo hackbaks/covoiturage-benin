@@ -37,6 +37,9 @@ export class RetentionService {
       searches: async () => (await p.searchEvent.deleteMany({ where: { createdAt: { lt: cutoff('search', now) } } })).count,
       notifications: async () =>
         (await p.notification.deleteMany({ where: { createdAt: { lt: cutoff('notification', now) }, status: { not: 'QUEUED' } } })).count,
+      // Centre de notifications : seules les lignes IN_APP de plus de 30 jours (rien d'autre n'est touché ici).
+      inAppNotifications: async () =>
+        (await p.notification.deleteMany({ where: { channel: 'IN_APP', createdAt: { lt: cutoff('inAppNotification', now) } } })).count,
       // Une position n'est jamais purgée tant que le trajet est en cours.
       tripLocations: async () =>
         (await p.tripLocation.deleteMany({ where: { updatedAt: { lt: cutoff('tripLocation', now) }, trip: { status: { not: 'IN_PROGRESS' } } } })).count,
@@ -49,8 +52,10 @@ export class RetentionService {
         (await p.emergencyEvent.deleteMany({ where: { handled: true, handledAt: { lt: cutoff('emergencyHandled', now) } } })).count,
       reports: async () =>
         (await p.report.deleteMany({ where: { status: { in: ['RESOLVED', 'DISMISSED'] }, handledAt: { lt: cutoff('report', now) } } })).count,
-      auditLogs: async () => (await p.auditLog.deleteMany({ where: { createdAt: { lt: cutoff('audit', now) } } })).count,
+      // Jamais de purge du journal d'audit, des paiements, remboursements, reversements ni du grand livre :
+      // conservation de 7 ans minimum (obligation fiscale, FEATURES.md 12.6 et 14.7) et tables en écriture seule.
       rejectedDocuments: () => this.purgeRejectedDocuments(now),
+      rejectedIdentities: () => this.purgeRejectedIdentities(now),
     };
 
     const result: Record<string, number> = {};
@@ -105,6 +110,35 @@ export class RetentionService {
       } catch (e) {
         this.logger.warn(`Pièce ${d.id} non supprimée : ${(e as Error).message}`);
       }
+    }
+    return n;
+  }
+
+  /**
+   * Documents d'identité rejetés dont le délai (`purgeAfter`) est échu : objet de stockage puis ligne.
+   * Les dossiers vérifiés ou en attente ne sont jamais concernés. La trace d'audit (sans donnée personnelle) est conservée.
+   */
+  private async purgeRejectedIdentities(now: Date): Promise<number> {
+    const docs = await this.prisma.identityVerification.findMany({
+      where: { status: 'REJECTED', purgeAfter: { lte: now } },
+      select: { id: true, userId: true, storageKey: true },
+      orderBy: { purgeAfter: 'asc' },
+      take: 200,
+    });
+    let n = 0;
+    for (const d of docs) {
+      // Un échec de stockage ou de base ne bloque pas les autres dossiers : il sera retenté à la prochaine purge.
+      try {
+        await this.storage.delete(d.storageKey);
+        await this.prisma.identityVerification.delete({ where: { id: d.id } });
+        n++;
+      } catch (e) {
+        this.logger.warn(`Pièce d'identité ${d.id} non supprimée : ${(e as Error).message}`);
+        continue;
+      }
+      await this.prisma.auditLog
+        .create({ data: { actorId: null, action: 'IDENTITY_PURGED', targetType: 'User', targetId: d.userId, metadata: { verificationId: d.id } } })
+        .catch((e: Error) => this.logger.warn(`Audit de purge non écrit (${d.id}) : ${e.message}`));
     }
     return n;
   }

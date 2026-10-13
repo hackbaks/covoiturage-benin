@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { refundBookingFunds } from '../payments/settlement-ops';
 import type { Env } from '../config/env';
 
 /** Tâches périodiques liées aux réservations. Idempotentes : sûres si plusieurs instances tournent. */
@@ -23,6 +24,11 @@ export class BookingJobs {
   @Interval(60_000)
   async expirePendingTick() {
     if (this.enabled) await this.expirePending().catch((e) => this.logger.error(e.message));
+  }
+
+  @Interval(60_000)
+  async expireAwaitingPaymentTick() {
+    if (this.enabled) await this.expireAwaitingPayment().catch((e) => this.logger.error(e.message));
   }
 
   @Interval(5 * 60_000)
@@ -47,13 +53,21 @@ export class BookingJobs {
       const res = await this.prisma.trip.updateMany({ where: { id, status: 'SCHEDULED' }, data: { status: 'CANCELLED' } });
       if (res.count !== 1) continue;
       closed++;
-      const open = await this.prisma.booking.findMany({ where: { tripId: id, status: { in: ['PENDING', 'ACCEPTED'] } }, select: { id: true, status: true } });
+      const open = await this.prisma.booking.findMany({
+        where: { tripId: id, status: { in: ['AWAITING_PAYMENT', 'PENDING', 'ACCEPTED'] } },
+        select: { id: true, status: true },
+      });
       for (const b of open) {
-        await this.prisma.booking.updateMany({
-          where: { id: b.id, status: b.status },
-          data: b.status === 'PENDING' ? { status: 'EXPIRED', decidedAt: now } : { status: 'CANCELLED', cancelledBy: 'SYSTEM', decidedAt: now },
+        // Fermeture et remboursement intégral des fonds en séquestre dans la même transaction.
+        await this.prisma.$transaction(async (tx) => {
+          const res = await tx.booking.updateMany({
+            where: { id: b.id, status: b.status },
+            data: b.status === 'ACCEPTED' ? { status: 'CANCELLED', cancelledBy: 'SYSTEM', decidedAt: now } : { status: 'EXPIRED', decidedAt: now },
+          });
+          if (res.count !== 1) return;
+          await tx.bookingEvent.create({ data: { bookingId: b.id, type: 'TRIP_NOT_STARTED' } });
+          await refundBookingFunds(tx, b.id, 'TRIP_NOT_STARTED', { now });
         });
-        await this.prisma.bookingEvent.create({ data: { bookingId: b.id, type: 'TRIP_NOT_STARTED' } });
       }
     }
     return closed;
@@ -68,13 +82,40 @@ export class BookingJobs {
     });
     let expired = 0;
     for (const b of due) {
-      // La garde sur PENDING évite d'écraser une acceptation survenue entre-temps.
-      const res = await this.prisma.booking.updateMany({ where: { id: b.id, status: 'PENDING' }, data: { status: 'EXPIRED', decidedAt: now } });
-      if (res.count === 1) {
+      // La garde sur PENDING évite d'écraser une acceptation survenue entre-temps ; le remboursement intégral
+      // du séquestre est mis en file dans la même transaction.
+      const done = await this.prisma.$transaction(async (tx) => {
+        const res = await tx.booking.updateMany({ where: { id: b.id, status: 'PENDING' }, data: { status: 'EXPIRED', decidedAt: now } });
+        if (res.count !== 1) return false;
+        await tx.bookingEvent.create({ data: { bookingId: b.id, type: 'EXPIRED' } });
+        await refundBookingFunds(tx, b.id, 'BOOKING_EXPIRED', { now });
+        return true;
+      });
+      if (done) {
         expired++;
-        await this.prisma.bookingEvent.create({ data: { bookingId: b.id, type: 'EXPIRED' } });
         await this.notifications.enqueue(b.passengerId, 'BOOKING_EXPIRED', { bookingId: b.id, tripId: b.tripId }, `booking-expired:${b.id}`);
       }
+    }
+    return expired;
+  }
+
+  /**
+   * Une réservation restée sans paiement à l'échéance (15 min) expire sans rien prélever. Si un paiement est en
+   * cours de traitement (PENDING) ou déjà en séquestre, la réservation n'est pas touchée ici.
+   */
+  async expireAwaitingPayment(now = new Date()): Promise<number> {
+    const due = await this.prisma.booking.findMany({
+      where: { status: 'AWAITING_PAYMENT', expiresAt: { lte: now }, payments: { none: { status: { in: ['PENDING', 'HELD'] } } } },
+      select: { id: true, passengerId: true, tripId: true },
+      take: 200,
+    });
+    let expired = 0;
+    for (const b of due) {
+      const res = await this.prisma.booking.updateMany({ where: { id: b.id, status: 'AWAITING_PAYMENT' }, data: { status: 'EXPIRED', decidedAt: now } });
+      if (res.count !== 1) continue;
+      expired++;
+      await this.prisma.bookingEvent.create({ data: { bookingId: b.id, type: 'PAYMENT_EXPIRED' } });
+      await this.notifications.enqueue(b.passengerId, 'PAYMENT_EXPIRED', { bookingId: b.id, tripId: b.tripId }, `payment-expired:${b.id}`);
     }
     return expired;
   }

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, ReportStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminUsersService } from './admin-users.service';
 import { AuditService } from './audit.service';
@@ -16,7 +16,7 @@ export class AdminModerationService {
 
   // ----------------------------------------------------------- signalements
 
-  listReports(status?: 'OPEN' | 'IN_REVIEW' | 'RESOLVED' | 'DISMISSED', take = 50, skip = 0) {
+  listReports(status?: ReportStatus, take = 50, skip = 0) {
     return this.prisma.report.findMany({
       where: status ? { status } : undefined,
       orderBy: { createdAt: 'asc' },
