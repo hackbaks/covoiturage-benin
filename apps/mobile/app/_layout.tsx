@@ -101,6 +101,24 @@ export default function RootLayout() {
             <Stack.Screen name="report" options={{ title: 'Signaler', presentation: 'modal' }} />
             <Stack.Screen name="edit-profile" options={{ title: 'Mon profil' }} />
             <Stack.Screen name="blocked" options={{ title: 'Personnes bloquées' }} />
+            <Stack.Screen name="payment/[bookingId]" options={{ title: 'Paiement', headerBackVisible: false, gestureEnabled: false }} />
+            <Stack.Screen name="receipt/[paymentId]" options={{ title: 'Reçu' }} />
+            <Stack.Screen name="cancel/[bookingId]" options={{ title: 'Annulation' }} />
+            <Stack.Screen name="replacement/[bookingId]" options={{ title: 'Trajet de remplacement' }} />
+            <Stack.Screen name="transactions" options={{ title: 'Transactions' }} />
+            <Stack.Screen name="payouts" options={{ title: 'Reversements' }} />
+            <Stack.Screen name="ratings/[userId]" options={{ title: 'Évaluations' }} />
+            <Stack.Screen name="identity" options={{ title: 'Identité' }} />
+            <Stack.Screen name="notifications/index" options={{ title: 'Notifications' }} />
+            <Stack.Screen name="notifications/preferences" options={{ title: 'Préférences' }} />
+            <Stack.Screen name="incident/index" options={{ title: 'Signalements' }} />
+            <Stack.Screen name="incident/new" options={{ title: 'Signaler un incident' }} />
+            <Stack.Screen name="incident/[id]" options={{ title: 'Suivi du signalement' }} />
+            <Stack.Screen name="driver/trips" options={{ title: 'Mes trajets' }} />
+            <Stack.Screen name="driver/trip-edit/[id]" options={{ title: 'Modifier le trajet' }} />
+            <Stack.Screen name="driver/cancel/[id]" options={{ title: 'Annuler le trajet' }} />
+            <Stack.Screen name="driver/vehicles" options={{ title: 'Mes véhicules' }} />
+            <Stack.Screen name="driver/vehicle/[id]" options={{ title: 'Véhicule' }} />
           </Stack.Protected>
         </Stack>
       </QueryClientProvider>

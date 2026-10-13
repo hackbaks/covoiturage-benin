@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, Share, View } from 'react-native';
-import { acceptBooking, apiErrorMessage, cancelTrip, completeTrip, getTrip, markNoShow, rejectBooking, shareTrip, startTrip, tripBookings } from '../../../src/api';
+import { acceptBooking, apiErrorMessage, completeTrip, getTrip, markNoShow, rejectBooking, shareTrip, startTrip, tripBookings } from '../../../src/api';
 import { useTripTracking } from '../../../src/driver/useTripTracking';
 import { formatDateTime } from '../../../src/lib/datetime';
 import { BOOKING_LABELS, bookingTone, displayName, formatXof, TRIP_LABELS, tripTone } from '../../../src/lib/format';
@@ -48,7 +48,7 @@ export default function DriverTrip() {
             </Row>
             <H1>{t.originLabel} → {t.destinationLabel}</H1>
             <Body>{formatDateTime(t.departureAt)}</Body>
-            <Body muted>{t.seatsTotal - t.seatsAvailable}/{t.seatsTotal} place(s) réservée(s) · {formatXof(t.fareXof)} par personne</Body>
+            <Body muted>{t.seatsTotal - t.seatsAvailable}/{t.seatsTotal} place(s) réservée(s) · {t.fareXof === 0 ? 'gratuit' : `${formatXof(t.fareXof)} par personne`}</Body>
 
             {t.status === 'IN_PROGRESS' && (
               <Banner tone={tracking === 'on' ? 'good' : 'warn'}>
@@ -97,7 +97,8 @@ export default function DriverTrip() {
               <>
                 <Button title="Démarrer le trajet" onPress={() => confirm('Démarrer le trajet ?', 'Les demandes sans réponse expirent. Possible 30 minutes avant le départ.', () => startTrip(id))} />
                 <Button title="Partager mon trajet avec un proche" variant="secondary" onPress={share} />
-                <Button title="Annuler le trajet" variant="danger" onPress={() => confirm('Annuler ce trajet ?', 'Toutes les réservations sont annulées et les passagers prévenus.', () => cancelTrip(id), true)} />
+                <Button title="Modifier le trajet" variant="secondary" onPress={() => router.push({ pathname: '/driver/trip-edit/[id]', params: { id } })} />
+                <Button title="Annuler le trajet" variant="danger" onPress={() => router.push({ pathname: '/driver/cancel/[id]', params: { id } })} />
               </>
             )}
             {t.status === 'IN_PROGRESS' && (

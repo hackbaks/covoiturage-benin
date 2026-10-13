@@ -1,15 +1,27 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { Alert, View } from 'react-native';
+import { apiErrorMessage, deleteSavedSearch, listSavedSearches } from '../src/api';
+import type { SavedSearch } from '../src/api/types';
 import { nextSlot } from '../src/lib/datetime';
-import { Body, Button, Chips, Screen } from '../src/ui/kit';
+import { savedSearchTitle } from '../src/lib/search';
+import { Body, Button, Card, Chips, H2, Row, Screen } from '../src/ui/kit';
 import { DateTimeField } from '../src/ui/DateTimeField';
 import { PlaceField, PlaceValue } from '../src/ui/PlaceField';
 
 export default function Search() {
+  const qc = useQueryClient();
   const [origin, setOrigin] = useState<PlaceValue | null>(null);
   const [destination, setDestination] = useState<PlaceValue | null>(null);
   const [departAt, setDepartAt] = useState(() => nextSlot(new Date(), 60));
   const [seats, setSeats] = useState(1);
+  const saved = useQuery({ queryKey: ['saved-searches'], queryFn: listSavedSearches });
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteSavedSearch(id),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['saved-searches'] }),
+    onError: (e) => Alert.alert('Suppression impossible', apiErrorMessage(e)),
+  });
 
   const ready = !!origin && !!destination;
 
@@ -25,6 +37,20 @@ export default function Search() {
     });
   }
 
+  function replay(s: SavedSearch) {
+    const c = s.criteria;
+    // Une recherche sauvegardée sans date (ou périmée) est rejouée pour le prochain créneau.
+    const at = c.departAt && new Date(c.departAt).getTime() > Date.now() ? c.departAt : nextSlot(new Date(), 60).toISOString();
+    router.push({
+      pathname: '/results',
+      params: {
+        oLabel: c.originLabel ?? 'Départ', oLat: String(c.origin.lat), oLng: String(c.origin.lng),
+        dLabel: c.destinationLabel ?? 'Arrivée', dLat: String(c.destination.lat), dLng: String(c.destination.lng),
+        at, seats: String(c.seats),
+      },
+    });
+  }
+
   return (
     <Screen>
       <PlaceField label="Départ" value={origin} onChange={setOrigin} />
@@ -34,6 +60,22 @@ export default function Search() {
       <Chips options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))} value={seats} onChange={setSeats} label="Nombre de places" />
       <Button title="Chercher" onPress={go} disabled={!ready} />
       {!ready && <Body small muted>Choisis un lieu de départ et une destination dans les suggestions.</Body>}
+
+      {(saved.data?.length ?? 0) > 0 && (
+        <View style={{ gap: 12 }}>
+          <H2>Recherches sauvegardées</H2>
+          {saved.data!.map((s) => (
+            <Card key={s.id}>
+              <Body>{savedSearchTitle(s)}</Body>
+              <Body muted small>{s.criteria.seats} place{s.criteria.seats > 1 ? 's' : ''}{s.criteria.alerts ? ' · alertes activées' : ''}</Body>
+              <Row>
+                <View style={{ flex: 1 }}><Button title="Relancer" variant="secondary" onPress={() => replay(s)} /></View>
+                <View style={{ flex: 1 }}><Button title="Supprimer" variant="quiet" onPress={() => remove.mutate(s.id)} loading={remove.isPending && remove.variables === s.id} /></View>
+              </Row>
+            </Card>
+          ))}
+        </View>
+      )}
     </Screen>
   );
 }

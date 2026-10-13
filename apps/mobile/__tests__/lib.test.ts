@@ -91,8 +91,8 @@ describe('libellés', () => {
     expect(formatDuration(120)).toBe('2 h');
   });
   it('montants', () => {
-    expect(formatXof(1600)).toBe('1 600 FCFA');
-    expect(formatXof(300)).toBe('300 FCFA');
+    expect(formatXof(1600)).toBe('1 600 FCFA');
+    expect(formatXof(300)).toBe('300 FCFA');
     expect(formatXof(null)).toBe('—');
   });
   it('noms et initiales', () => {

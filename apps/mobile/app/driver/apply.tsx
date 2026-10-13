@@ -9,6 +9,7 @@ import { useAuth } from '../../src/auth/store';
 import { CheckRow } from '../../src/ui/CheckRow';
 import type { DocumentType } from '../../src/api/types';
 import { formatDate } from '../../src/lib/datetime';
+import { mentionsCappedFee } from '../../src/lib/labels';
 import { DOCUMENT_LABELS, paragraphLine, VERIFICATION_LABELS, verificationTone } from '../../src/lib/format';
 import { parseFrDate } from '../../src/lib/input';
 import { Badge, Banner, Body, Button, Card, H1, H2, Row, Screen, TextField } from '../../src/ui/kit';
@@ -128,12 +129,13 @@ export default function DriverApply() {
           !d ? (
             <>
               <H1>Devenir conducteur</H1>
-              <Body>Tu proposes les places libres d’un trajet que tu fais déjà, et tu partages les frais. Ce n’est pas un service de taxi.</Body>
+              <Body>Tu proposes les places libres d’un trajet que tu fais déjà, et tu fixes toi-même le prix de tes trajets. Ce n’est pas un service de taxi.</Body>
               <Body muted>Nous vérifions ta pièce d’identité, ton permis et ton véhicule avant ta première publication.</Body>
               {needsCharter && charter.data && (
                 <Card>
                   <H2>{charter.data.title}</H2>
                   {!charter.data.validated && <Banner tone="warn">Version provisoire, en cours de relecture par un juriste.</Banner>}
+                  {mentionsCappedFee(charter.data.paragraphs) && <Banner tone="warn">À actualiser : cette charte évoque encore une participation plafonnée, alors que le prix des trajets est désormais libre. Elle sera mise à jour après relecture juridique.</Banner>}
                   {charter.data.paragraphs.map((p, i) => <Body key={i} reading>{paragraphLine(p)}</Body>)}
                   <CheckRow checked={accepted} onChange={setAccepted} label="J’ai lu et j’accepte la charte du conducteur">J’ai lu et j’accepte la charte du conducteur.</CheckRow>
                 </Card>

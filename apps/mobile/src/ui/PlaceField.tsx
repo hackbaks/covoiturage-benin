@@ -1,7 +1,8 @@
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { apiErrorMessage, autocomplete, geocode } from '../api';
+import { apiErrorMessage, autocomplete, geocode, tripSuggestions } from '../api';
+import { mergePlaceSuggestions } from '../lib/search';
 import type { LatLng, PlaceSuggestion } from '../api/types';
 import { Button, Row, TextField } from './kit';
 import { radius, space, useTheme } from './theme';
@@ -33,8 +34,9 @@ export function PlaceField({ label, value, onChange, allowCurrentLocation = true
     const mine = ++seq.current;
     const id = setTimeout(async () => {
       try {
-        const res = await autocomplete(text.trim());
-        if (mine === seq.current) setSuggestions(res.slice(0, 5));
+        // Points de rendez-vous et lieux fréquents d'abord, puis l'autocomplétion cartographique ; une panne de l'une n'empêche pas l'autre.
+        const [maps, hints] = await Promise.all([autocomplete(text.trim()).catch(() => []), tripSuggestions(text.trim()).catch(() => [])]);
+        if (mine === seq.current) setSuggestions(mergePlaceSuggestions(maps, hints).slice(0, 6));
       } catch {
         if (mine === seq.current) setSuggestions([]);
       }

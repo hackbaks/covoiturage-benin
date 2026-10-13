@@ -2,7 +2,7 @@
 
 **Version:** 1.0  
 **Dernière mise à jour:** 2026-10-12  
-**État:** En cours de mise en place
+**État:** Implémenté côté API, back-office et mobile ; non éprouvé en conditions réelles (voir limites dans les rapports)
 
 ---
 
@@ -12,20 +12,20 @@ Cette feuille de route trace l'implémentation des 14 spécifications fonctionne
 
 | # | Spécification | Composants | Priorité | État |
 |---|---|---|---|---|
-| 1 | Fixation libre des prix + commission | API, Mobile, Admin | P1 | À faire |
-| 2 | Vérification d'identité des utilisateurs | API, Mobile, Admin | P1 | À faire |
-| 3 | Identification et vérification des véhicules | API, Mobile, Admin | P1 | À faire |
-| 4 | Évaluation réciproque après chaque trajet | API, Mobile, Admin | P2 | À faire |
-| 5 | Paiement intégré + prélèvement commission | API, Mobile, Admin | P1 | À faire |
-| 6 | Publication libre des trajets | API, Mobile, Admin | P1 | À faire |
-| 7 | Recherche de trajets et mise en correspondance | API, Mobile, Admin | P1 | À faire |
-| 8 | Réservation et confirmation des trajets | API, Mobile, Admin | P1 | À faire |
-| 9 | Annulation des réservations et trajets | API, Mobile, Admin | P2 | À faire |
-| 10 | Recherche automatique d'un trajet de remplacement | API, Mobile, Admin | P3 | À faire |
-| 11 | Notifications et suivi des opérations | API, Mobile, Admin | P2 | À faire |
-| 12 | Historique des trajets et transactions | API, Mobile, Admin | P2 | À faire |
-| 13 | Gestion des incidents et réclamations | API, Mobile, Admin | P3 | À faire |
-| 14 | Sécurité et fiabilité des transactions | API, Mobile, Admin | P1 | À faire |
+| 1 | Fixation libre des prix + commission | API, Mobile, Admin | P1 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 2 | Vérification d'identité des utilisateurs | API, Mobile, Admin | P1 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 3 | Identification et vérification des véhicules | API, Mobile, Admin | P1 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 4 | Évaluation réciproque après chaque trajet | API, Mobile, Admin | P2 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 5 | Paiement intégré + prélèvement commission | API, Mobile, Admin | P1 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 6 | Publication libre des trajets | API, Mobile, Admin | P1 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 7 | Recherche de trajets et mise en correspondance | API, Mobile, Admin | P1 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 8 | Réservation et confirmation des trajets | API, Mobile, Admin | P1 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 9 | Annulation des réservations et trajets | API, Mobile, Admin | P2 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 10 | Recherche automatique d'un trajet de remplacement | API, Mobile, Admin | P3 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 11 | Notifications et suivi des opérations | API, Mobile, Admin | P2 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 12 | Historique des trajets et transactions | API, Mobile, Admin | P2 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 13 | Gestion des incidents et réclamations | API, Mobile, Admin | P3 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
+| 14 | Sécurité et fiabilité des transactions | API, Mobile, Admin | P1 | Implémenté (à valider sur appareil, connecteur de paiement réel absent) |
 
 ---
 

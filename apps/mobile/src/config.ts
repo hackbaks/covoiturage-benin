@@ -17,3 +17,6 @@ export const API_URL = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, __DEV__);
 
 /** Adresse publique du serveur (liens de partage affichés à l'utilisateur). */
 export const SUPPORT_NUMBER_HINT = 'Les numéros d’urgence sont fournis par l’application.';
+
+/** Bannière « démonstration » : activée par EXPO_PUBLIC_DEMO_MODE=1 (par défaut en développement seulement). */
+export const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE ? process.env.EXPO_PUBLIC_DEMO_MODE === '1' : __DEV__;

@@ -1,112 +1,133 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Alert, Share } from 'react-native';
-import { apiErrorMessage, cancelBooking, getTrip, myBookings, shareTrip } from '../../src/api';
+import { useState } from 'react';
+import { Share } from 'react-native';
+import { apiErrorMessage, changeSeats, getTrip, reservationDetail, shareTrip } from '../../src/api';
+import type { ReservationItem } from '../../src/api/types';
+import { formatCountdown } from '../../src/lib/countdown';
 import { formatDateTime } from '../../src/lib/datetime';
 import { BOOKING_LABELS, bookingTone, formatXof, TRIP_LABELS, tripTone } from '../../src/lib/format';
-import { Badge, Banner, Body, Button, Card, H1, H2, Row, Screen } from '../../src/ui/kit';
+import { Badge, Banner, Body, Button, Card, Chips, H1, H2, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
-import { useState } from 'react';
+import { useCountdown } from '../../src/ui/useCountdown';
 
-const LATE_MS = 60 * 60_000;
+/** Message clair pour l'ajustement du paiement après un changement de places. */
+export function adjustmentMessage(adj: { deltaXof: number; handled: boolean } | null): string {
+  if (!adj || adj.deltaXof === 0) return 'Nombre de places modifié.';
+  const amount = formatXof(Math.abs(adj.deltaXof));
+  const what = adj.deltaXof > 0 ? `un complément de ${amount} est dû` : `${amount} te seront remboursés`;
+  return `Nombre de places modifié : ${what}.${adj.handled ? '' : ' L’ajustement du paiement sera traité par l’équipe.'}`;
+}
 
-export default function BookingDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+function SeatsEditor({ b }: { b: ReservationItem }) {
   const qc = useQueryClient();
-  const bookings = useQuery({ queryKey: ['bookings'], queryFn: myBookings });
-  const booking = bookings.data?.find((b) => b.id === id);
-  const trip = useQuery({ queryKey: ['trip', booking?.tripId], queryFn: () => getTrip(booking!.tripId), enabled: !!booking });
+  const [seats, setSeats] = useState(b.seats);
   const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
-
-  const cancel = useMutation({
-    mutationFn: () => cancelBooking(id),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ['bookings'] });
-      setMessage({ tone: 'good', text: 'Réservation annulée.' });
+  const change = useMutation({
+    mutationFn: () => changeSeats(b.id, seats),
+    onSuccess: async (r) => {
+      setMessage({ tone: 'good', text: r.changed ? adjustmentMessage(r.paymentAdjustment) : 'Aucun changement.' });
+      await qc.invalidateQueries({ queryKey: ['reservation', b.id] });
+      await qc.invalidateQueries({ queryKey: ['reservations'] });
     },
     onError: (e) => setMessage({ tone: 'bad', text: apiErrorMessage(e) }),
   });
+  return (
+    <Card accessibilityLabel="Modifier le nombre de places">
+      <H2>Modifier le nombre de places</H2>
+      <Chips options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))} value={seats} onChange={setSeats} label="Nombre de places" />
+      {message && <Banner tone={message.tone}>{message.text}</Banner>}
+      <Button title="Enregistrer" variant="secondary" onPress={() => change.mutate()} loading={change.isPending} disabled={seats === b.seats} />
+      <Body small muted>Possible jusqu’à quelques heures avant le départ ; le prix est ajusté selon le nombre de places.</Body>
+    </Card>
+  );
+}
 
-  async function share() {
-    if (!booking) return;
+export default function BookingDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const booking = useQuery({ queryKey: ['reservation', id], queryFn: () => reservationDetail(id) });
+  const trip = useQuery({ queryKey: ['trip', booking.data?.tripId], queryFn: () => getTrip(booking.data!.tripId), enabled: !!booking.data });
+  const [message, setMessage] = useState<string | null>(null);
+  const countdown = useCountdown(booking.data && (booking.data.status === 'AWAITING_PAYMENT' || booking.data.status === 'PENDING') ? booking.data.expiresAt : null);
+
+  async function share(tripId: string) {
     try {
-      const link = await shareTrip(booking.tripId);
-      // Le lien est affiché une seule fois par l'API : on ouvre directement le partage du téléphone.
+      const link = await shareTrip(tripId);
       await Share.share({ message: `Suis mon trajet en direct : ${link.url}` });
     } catch (e) {
-      setMessage({ tone: 'bad', text: apiErrorMessage(e) });
+      setMessage(apiErrorMessage(e));
     }
-  }
-
-  function confirmCancel() {
-    const late = booking?.trip && new Date(booking.trip.departureAt).getTime() - Date.now() < LATE_MS;
-    Alert.alert(
-      'Annuler la réservation ?',
-      late ? 'Le départ est dans moins d’une heure : une annulation tardive est enregistrée et pèse sur ta fiabilité.' : 'Le conducteur sera prévenu.',
-      [{ text: 'Garder', style: 'cancel' }, { text: 'Annuler la réservation', style: 'destructive', onPress: () => cancel.mutate() }],
-    );
   }
 
   return (
     <Screen>
-      <QueryView query={bookings}>
-        {() =>
-          !booking ? (
-            <Banner tone="warn">Cette réservation n’existe plus.</Banner>
-          ) : (
+      <QueryView query={booking}>
+        {(b) => {
+          const upcoming = b.trip.status === 'SCHEDULED';
+          const cancellable = upcoming && ['AWAITING_PAYMENT', 'PENDING', 'ACCEPTED'].includes(b.status);
+          const fare = b.trip.fareXof;
+          return (
             <>
               <Row wrap>
-                <Badge text={BOOKING_LABELS[booking.status]} tone={bookingTone(booking.status)} />
-                {trip.data && <Badge text={TRIP_LABELS[trip.data.status]} tone={tripTone(trip.data.status)} />}
+                <Badge text={BOOKING_LABELS[b.status]} tone={bookingTone(b.status)} />
+                <Badge text={TRIP_LABELS[b.trip.status]} tone={tripTone(b.trip.status)} />
               </Row>
-              <H1>{booking.trip?.originLabel} → {booking.trip?.destinationLabel}</H1>
-              <Body>{formatDateTime(booking.trip?.departureAt)}</Body>
-              {message && <Banner tone={message.tone}>{message.text}</Banner>}
+              <H1>{b.trip.originLabel} → {b.trip.destinationLabel}</H1>
+              <Body>{formatDateTime(b.trip.departureAt)}</Body>
+              {message && <Banner>{message}</Banner>}
 
-              {booking.status === 'PENDING' && (
-                <Banner tone="warn">En attente de la réponse du conducteur{booking.expiresAt ? ` (au plus tard le ${formatDateTime(booking.expiresAt)})` : ''}. Sans réponse, la demande expire.</Banner>
+              {b.status === 'AWAITING_PAYMENT' && (
+                <>
+                  <Banner tone={countdown === 0 ? 'bad' : 'warn'}>
+                    {countdown === 0 ? 'Le délai de paiement est dépassé : la demande va expirer sans rien débiter.' : `En attente de ton paiement${countdown !== null ? ` : il reste ${formatCountdown(countdown)}` : ''}. Le conducteur n’est prévenu qu’après le paiement.`}
+                  </Banner>
+                  {countdown !== 0 && <Button title="Payer maintenant" onPress={() => router.push({ pathname: '/payment/[bookingId]', params: { bookingId: b.id } })} />}
+                </>
+              )}
+              {b.status === 'PENDING' && (
+                <Banner tone="warn">En attente de la réponse du conducteur{b.expiresAt ? ` (au plus tard le ${formatDateTime(b.expiresAt)})` : ''}. Sans réponse, la demande expire et tu es remboursé(e).</Banner>
+              )}
+              {b.trip.status === 'CANCELLED' && b.status === 'CANCELLED' && (
+                <>
+                  <Banner>Le conducteur a annulé ce trajet.</Banner>
+                  <Button title="Voir les trajets de remplacement" onPress={() => router.push({ pathname: '/replacement/[bookingId]', params: { bookingId: b.id } })} />
+                </>
               )}
 
               <Card>
                 <H2>Détails</H2>
-                <Body>{booking.seats} place{booking.seats > 1 ? 's' : ''} · {formatXof(booking.trip?.fareXof)} par personne</Body>
-                {booking.pickupLabel && <Body muted>Prise en charge : {booking.pickupLabel}</Body>}
-                {trip.data?.vehicle && (
-                  <Body muted>
-                    {trip.data.vehicle.brand} {trip.data.vehicle.model} {trip.data.vehicle.color}
-                    {trip.data.vehicle.plate ? ` · plaque ${trip.data.vehicle.plate}` : ''}
-                  </Body>
-                )}
-                {booking.status === 'ACCEPTED' && trip.data?.vehicle?.plate && <Body small muted>Vérifie le véhicule et la plaque avant de monter.</Body>}
+                <Body>{b.seats} place{b.seats > 1 ? 's' : ''} · {fare === null ? 'prix non indiqué' : fare === 0 ? 'gratuit' : `${formatXof(fare)} par personne`}</Body>
+                {fare !== null && fare > 0 && <Body muted small>Prix du trajet : {formatXof(fare * b.seats)} (commission éventuelle : voir le reçu).</Body>}
+                <Body muted>Conducteur : {b.driver.firstName ?? '—'}</Body>
+                {b.pickupLabel && <Body muted>Prise en charge : {b.pickupLabel}</Body>}
+                {b.vehicle && <Body muted>{b.vehicle.brand} {b.vehicle.model} {b.vehicle.color}{trip.data?.vehicle?.plate ? ` · plaque ${trip.data.vehicle.plate}` : ''}</Body>}
+                {b.status === 'ACCEPTED' && trip.data?.vehicle?.plate && <Body small muted>Vérifie le véhicule et la plaque avant de monter.</Body>}
               </Card>
 
-              {(booking.status === 'PENDING' || booking.status === 'ACCEPTED') && (
-                <Button title="Messages avec le conducteur" onPress={() => router.push({ pathname: '/chat/[bookingId]', params: { bookingId: booking.id } })} />
+              {(b.status === 'PENDING' || b.status === 'ACCEPTED') && upcoming && <SeatsEditor b={b} />}
+
+              {(b.status === 'PENDING' || b.status === 'ACCEPTED') && (
+                <Button title="Messages avec le conducteur" onPress={() => router.push({ pathname: '/chat/[bookingId]', params: { bookingId: b.id } })} />
               )}
+              {b.completedAt && !b.reviewGiven && <Button title="Évaluer ce trajet" onPress={() => router.push({ pathname: '/review/[bookingId]', params: { bookingId: b.id } })} />}
+              {b.reviewGiven && <Body muted small>Tu as évalué ce trajet ({b.reviewGiven.rating}/5).</Body>}
 
-              {booking.completedAt && <Button title="Évaluer ce trajet" onPress={() => router.push({ pathname: '/review/[bookingId]', params: { bookingId: booking.id } })} />}
-
-              {booking.status === 'ACCEPTED' && trip.data && ['SCHEDULED', 'IN_PROGRESS'].includes(trip.data.status) && (
+              {b.status === 'ACCEPTED' && ['SCHEDULED', 'IN_PROGRESS'].includes(b.trip.status) && (
                 <>
-                  <Button title="Partager mon trajet avec un proche" variant="secondary" onPress={share} />
-                  <Button title="🆘 Urgence" variant="danger" onPress={() => router.push({ pathname: '/sos', params: { tripId: booking.tripId } })} />
+                  <Button title="Partager mon trajet avec un proche" variant="secondary" onPress={() => void share(b.tripId)} />
+                  <Button title="🆘 Urgence" variant="danger" onPress={() => router.push({ pathname: '/sos', params: { tripId: b.tripId } })} />
                 </>
               )}
 
-              {(booking.status === 'PENDING' || booking.status === 'ACCEPTED') && trip.data?.status === 'SCHEDULED' && (
-                <Button title="Annuler la réservation" variant="danger" onPress={confirmCancel} loading={cancel.isPending} />
-              )}
+              {cancellable && <Button title="Annuler la réservation" variant="danger" onPress={() => router.push({ pathname: '/cancel/[bookingId]', params: { bookingId: b.id } })} />}
 
-              {trip.data && (
-                <Button
-                  title="Signaler un problème"
-                  variant="secondary"
-                  onPress={() => router.push({ pathname: '/report', params: { bookingId: booking.id, tripId: booking.tripId, targetId: trip.data!.driverId } })}
-                />
+              {(b.status === 'ACCEPTED' || !!b.completedAt) && (
+                <Button title="Signaler un incident" variant="secondary" onPress={() => router.push({ pathname: '/incident/new', params: { bookingId: b.id, tripId: b.tripId } })} />
               )}
+              <Button title="Signaler une personne" variant="secondary" onPress={() => router.push({ pathname: '/report', params: { bookingId: b.id, tripId: b.tripId, targetId: b.driver.id } })} />
             </>
-          )
-        }
+          );
+        }}
       </QueryView>
     </Screen>
   );

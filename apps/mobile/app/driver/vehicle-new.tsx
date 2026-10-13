@@ -22,9 +22,11 @@ export default function VehicleNew() {
     setBusy(true);
     setError(null);
     try {
-      await createVehicle(draft);
+      const created = await createVehicle(draft);
       await qc.invalidateQueries({ queryKey: ['driver'] });
-      router.back();
+      await qc.invalidateQueries({ queryKey: ['vehicles'] });
+      // Étape suivante : les photos (1 à 5) servent à la vérification et à la reconnaissance au départ.
+      router.replace({ pathname: '/driver/vehicle/[id]', params: { id: created.id } });
     } catch (e) {
       setError(httpStatus(e) === 409 ? 'Cette plaque est déjà enregistrée.' : apiErrorMessage(e));
     } finally {

@@ -4,8 +4,9 @@ import { Alert } from 'react-native';
 import { apiErrorMessage, deleteAccount, getReputation } from '../../src/api';
 import { useAuth } from '../../src/auth/store';
 import { displayName, formatRating } from '../../src/lib/format';
+import { IDENTITY_LABELS, identityTone } from '../../src/lib/labels';
 import { formatPhone } from '../../src/lib/phone';
-import { Body, Button, Card, H1, H2, Screen } from '../../src/ui/kit';
+import { Badge, Body, Button, Card, H1, H2, Row, Screen } from '../../src/ui/kit';
 
 export default function Profile() {
   const { user, signOut } = useAuth();
@@ -41,6 +42,17 @@ export default function Profile() {
         )}
       </Card>
 
+      <Card>
+        <Row wrap>
+          <H2>Identité</H2>
+          <Badge text={IDENTITY_LABELS[user?.identityStatus ?? 'NONE']} tone={identityTone(user?.identityStatus ?? 'NONE')} />
+        </Row>
+        <Button title={user?.identityVerified ? 'Voir ma vérification' : 'Vérifier mon identité'} variant="secondary" onPress={() => router.push('/identity')} />
+      </Card>
+      <Button title="Mes évaluations" variant="secondary" onPress={() => user && router.push({ pathname: '/ratings/[userId]', params: { userId: user.id } })} />
+      <Button title="Notifications" variant="secondary" onPress={() => router.push('/notifications')} />
+      <Button title="Transactions" variant="secondary" onPress={() => router.push('/transactions')} />
+      <Button title="Mes signalements" variant="secondary" onPress={() => router.push('/incident')} />
       <Button title="Modifier mon profil" variant="secondary" onPress={() => router.push('/edit-profile')} />
       <Button title="Personnes bloquées" variant="secondary" onPress={() => router.push('/blocked')} />
       <Button title="Conditions d’utilisation" variant="secondary" onPress={() => router.push('/legal/TERMS')} />

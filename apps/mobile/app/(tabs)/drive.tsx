@@ -52,6 +52,9 @@ export default function Drive() {
               </Card>
 
               <Button title="Proposer un trajet" onPress={() => router.push('/driver/trip-new')} disabled={!d.eligibility.eligible} />
+              <Button title="Mes trajets et revenus" variant="secondary" onPress={() => router.push('/driver/trips')} />
+              <Button title="Mes véhicules" variant="secondary" onPress={() => router.push('/driver/vehicles')} />
+              <Button title="Mes reversements" variant="secondary" onPress={() => router.push('/payouts')} />
               {!d.eligibility.eligible && <Body small muted>La publication est disponible dès que ton dossier est vérifié et complet.</Body>}
 
               <H2>Mes prochains trajets</H2>

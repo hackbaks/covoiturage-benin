@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { getLegalTexts } from '../../src/api';
 import type { LegalDocument, LegalText } from '../../src/api/types';
 import { paragraphLine } from '../../src/lib/format';
+import { mentionsCappedFee } from '../../src/lib/labels';
 import { Banner, Body, H1, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 
@@ -16,6 +17,9 @@ function LegalBody({ text }: { text: LegalText }) {
       {text.paragraphs.map((p, i) => (
         <Body key={i} reading>{paragraphLine(p)}</Body>
       ))}
+      {mentionsCappedFee(text.paragraphs) && (
+        <Banner tone="warn">À actualiser : ce texte évoque encore une participation aux frais plafonnée, alors que le prix des trajets est désormais libre. Il sera mis à jour après relecture juridique.</Banner>
+      )}
       <Body small muted>Version {text.version}</Body>
     </>
   );

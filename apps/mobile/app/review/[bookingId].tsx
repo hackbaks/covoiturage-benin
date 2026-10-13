@@ -1,10 +1,27 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { apiErrorMessage, createReview, httpStatus } from '../../src/api';
+import { apiErrorMessage, httpStatus, rateBooking, reservationDetail } from '../../src/api';
+import type { TripReviewInput } from '../../src/api/types';
+import { useAuth } from '../../src/auth/store';
 import { Banner, Body, Button, Chips, H1, H2, Screen, TextField } from '../../src/ui/kit';
+import { QueryView } from '../../src/ui/QueryView';
 
 const STARS = [1, 2, 3, 4, 5].map((n) => ({ value: n, label: `${n} ★` }));
+
+type Criterion = 'punctuality' | 'respect' | 'commitment' | 'communication' | 'tripQuality' | 'driving';
+
+/** Critères de FEATURES.md § 4.1 ; la conduite n'est évaluée que par un passager. */
+export function criteriaFor(isDriver: boolean): { key: Criterion; label: string }[] {
+  const base: { key: Criterion; label: string }[] = [
+    { key: 'punctuality', label: 'Ponctualité' },
+    { key: 'respect', label: 'Comportement' },
+    { key: 'commitment', label: 'Respect des engagements' },
+    { key: 'communication', label: 'Communication' },
+    { key: 'tripQuality', label: 'Qualité du trajet' },
+  ];
+  return isDriver ? base : [...base, { key: 'driving', label: 'Conduite' }];
+}
 
 function Rating({ title, value, onChange }: { title: string; value: number; onChange: (n: number) => void }) {
   return (
@@ -18,10 +35,10 @@ function Rating({ title, value, onChange }: { title: string; value: number; onCh
 export default function Review() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const qc = useQueryClient();
+  const me = useAuth((s) => s.user);
+  const booking = useQuery({ queryKey: ['reservation', bookingId], queryFn: () => reservationDetail(bookingId) });
   const [rating, setRating] = useState(0);
-  const [punctuality, setPunctuality] = useState(0);
-  const [respect, setRespect] = useState(0);
-  const [communication, setCommunication] = useState(0);
+  const [scores, setScores] = useState<Partial<Record<Criterion, number>>>({});
   const [comment, setComment] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -32,14 +49,9 @@ export default function Review() {
     setBusy(true);
     setError(null);
     try {
-      await createReview(bookingId, {
-        rating,
-        punctuality: punctuality || undefined,
-        respect: respect || undefined,
-        communication: communication || undefined,
-        comment: comment.trim() || undefined,
-      });
-      await qc.invalidateQueries({ queryKey: ['bookings'] });
+      const input: TripReviewInput = { rating, ...scores, comment: comment.trim() || undefined };
+      await rateBooking(bookingId, input);
+      await Promise.all([qc.invalidateQueries({ queryKey: ['reservation', bookingId] }), qc.invalidateQueries({ queryKey: ['reservations'] })]);
       setDone(true);
     } catch (e) {
       setError(httpStatus(e) === 409 ? apiErrorMessage(e, 'Tu as déjà évalué ce trajet.') : apiErrorMessage(e));
@@ -61,14 +73,21 @@ export default function Review() {
   return (
     <Screen>
       <H1>Comment s’est passé le trajet ?</H1>
-      <Rating title="Note globale" value={rating} onChange={setRating} />
-      <H2>Détails (facultatif)</H2>
-      <Rating title="Ponctualité" value={punctuality} onChange={setPunctuality} />
-      <Rating title="Respect" value={respect} onChange={setRespect} />
-      <Rating title="Communication" value={communication} onChange={setCommunication} />
-      <TextField label="Commentaire (facultatif)" value={comment} onChangeText={setComment} multiline maxLength={500} hint="Reste factuel et poli. Ne mets ni numéro de téléphone ni adresse." />
-      {error && <Banner>{error}</Banner>}
-      <Button title="Envoyer mon avis" onPress={submit} loading={busy} />
+      <QueryView query={booking}>
+        {(b) => (
+          <>
+            <Body muted>{b.trip.originLabel} → {b.trip.destinationLabel}</Body>
+            <Rating title="Note globale" value={rating} onChange={setRating} />
+            <H2>Détails (facultatif)</H2>
+            {criteriaFor(b.driver.id === me?.id).map((c) => (
+              <Rating key={c.key} title={c.label} value={scores[c.key] ?? 0} onChange={(n) => setScores((s) => ({ ...s, [c.key]: n }))} />
+            ))}
+            <TextField label="Commentaire (facultatif)" value={comment} onChangeText={setComment} multiline maxLength={500} hint="Reste factuel et poli. Ne mets ni numéro de téléphone ni adresse." />
+            {error && <Banner>{error}</Banner>}
+            <Button title="Envoyer mon avis" onPress={submit} loading={busy} />
+          </>
+        )}
+      </QueryView>
     </Screen>
   );
 }
