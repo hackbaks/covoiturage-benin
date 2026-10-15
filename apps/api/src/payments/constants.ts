@@ -11,3 +11,8 @@ export const settlementRetryDelayMs = (attempts: number) => Math.min(attempts * 
 
 export const PAYMENT_METHODS = ['MTN_MOMO', 'MOOV_MONEY', 'ORANGE_MONEY'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** Un paiement « en cours » n'est interrogé chez l'opérateur qu'après ce délai (laisse finir l'appel de débit en cours). */
+export const RECONCILE_MIN_AGE_MS = 90_000;
+/** Au-delà, un paiement que l'opérateur dit toujours « en attente » est signalé à la finance (jamais échoué d'office). */
+export const STUCK_PENDING_PAYMENT_MS = 2 * 3_600_000;

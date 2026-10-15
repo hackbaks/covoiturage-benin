@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsArray, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { PAYMENT_METHODS, PaymentMethod } from './constants';
 
 export class ProcessPaymentDto {
@@ -86,4 +86,45 @@ export class FinanceSummaryQuery {
 export class PayoutsQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) take?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) skip?: number;
+}
+
+export class PayoutAccountDto {
+  @ApiProperty({ enum: PAYMENT_METHODS }) @IsIn([...PAYMENT_METHODS]) method: PaymentMethod;
+  @ApiProperty({ example: '+22997000001', description: 'Numéro Mobile Money de reversement (distinct, au besoin, du numéro de connexion)' })
+  @Matches(/^\+?[0-9 .-]{8,20}$/, { message: 'Numéro de téléphone invalide' })
+  phone: string;
+}
+
+export class VerifyPayoutAccountDto {
+  @ApiProperty({ example: '123456' }) @Matches(/^[0-9]{6}$/, { message: 'Code à 6 chiffres' }) code: string;
+}
+
+export class ReconciliationQuery {
+  @IsOptional() @IsIn(['OPEN', 'AUTO_HANDLED', 'RESOLVED', 'IGNORED']) status?: 'OPEN' | 'AUTO_HANDLED' | 'RESOLVED' | 'IGNORED';
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) take?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) skip?: number;
+}
+
+export class ReconciliationRunDto {
+  @ApiProperty({ description: 'Journée à contrôler (n’importe quel instant de la journée, heure du Bénin)' }) @IsDateString() day: string;
+}
+
+export class StatementLineDto {
+  @IsIn(['charge', 'refund', 'payout']) kind: 'charge' | 'refund' | 'payout';
+  @IsString() @MaxLength(100) providerRef: string;
+  @IsOptional() @IsString() @MaxLength(100) reference?: string;
+  @IsInt() @Min(0) amountXof: number;
+  @IsOptional() @IsInt() @Min(0) feeXof?: number;
+  @IsIn(['SUCCESS', 'FAILED', 'PENDING']) status: 'SUCCESS' | 'FAILED' | 'PENDING';
+  @IsDateString() at: string;
+}
+
+export class StatementImportDto {
+  @IsDateString() day: string;
+  @IsArray() @ValidateNested({ each: true }) @Type(() => StatementLineDto) lines: StatementLineDto[];
+}
+
+export class ResolveDiscrepancyDto {
+  @ApiProperty({ enum: ['RESOLVED', 'IGNORED'] }) @IsIn(['RESOLVED', 'IGNORED']) status: 'RESOLVED' | 'IGNORED';
+  @ApiProperty({ description: 'Motif obligatoire : ce qui a été constaté et fait' }) @IsString() @MinLength(10) @MaxLength(1000) note: string;
 }

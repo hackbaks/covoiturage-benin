@@ -122,6 +122,19 @@ export class SettingsService {
     return Number(await this.raw<number>('payouts.delayHours', 24));
   }
 
+  /**
+   * TVA (%) comprise dans la commission, figée au débit. 0 : plateforme non assujettie (à fixer avec l'expert-comptable,
+   * jamais présumé). Par exemple 18 : une commission de 118 FCFA contient 18 FCFA de TVA.
+   */
+  async commissionVatPct(): Promise<number> {
+    return Math.max(0, Number(await this.raw<number>('payments.vatPct', 0)));
+  }
+
+  /** Estimation (%) des frais de l'opérateur sur chaque débit, à la charge de la plateforme et figée au débit. */
+  async operatorFeePct(): Promise<number> {
+    return Math.max(0, Number(await this.raw<number>('payments.operatorFeePct', 0)));
+  }
+
   /** Interrupteur du paiement intégré : désactivé, toute réservation est directement transmise au conducteur. */
   async paymentsEnabled(): Promise<boolean> {
     return (await this.raw<unknown>('payments.enabled', true)) !== false;

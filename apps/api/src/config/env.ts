@@ -41,6 +41,22 @@ const schema = z.object({
   GOOGLE_MAPS_API_KEY: z.string().optional(),
   /** Connecteur de paiement Mobile Money. « stub » (simulation) est interdit en production ; les connecteurs réels restent à écrire (docs/PAIEMENTS.md). */
   PAYMENT_PROVIDER: z.enum(['stub', 'mtn', 'moov', 'orange']).default('stub'),
+  /** Secret des webhooks de paiement (jeton de rappel et signatures) : 32 caractères au moins, jamais dans le dépôt. */
+  PAYMENT_WEBHOOK_SECRET: z.string().min(32).optional(),
+  /** Attente maximale (ms) de la validation du client sur son téléphone avant de répondre « en attente ». */
+  PAYMENT_CHARGE_WAIT_MS: z.coerce.number().min(0).max(120_000).default(45_000),
+  /** MTN MoMo : `https://sandbox.momodeveloper.mtn.com` (bac à sable) ou URL de production fournie par MTN. */
+  MTN_BASE_URL: z.string().url().optional(),
+  /** `sandbox` ou identifiant d'environnement de production (ex. mtnbenin) fourni par MTN. */
+  MTN_TARGET_ENVIRONMENT: z.string().optional(),
+  /** `XOF` en production ; le bac à sable MTN n'accepte que `EUR`. */
+  MTN_CURRENCY: z.string().length(3).default('XOF'),
+  MTN_COLLECTION_SUBSCRIPTION_KEY: z.string().optional(),
+  MTN_COLLECTION_API_USER: z.string().optional(),
+  MTN_COLLECTION_API_KEY: z.string().optional(),
+  MTN_DISBURSEMENT_SUBSCRIPTION_KEY: z.string().optional(),
+  MTN_DISBURSEMENT_API_USER: z.string().optional(),
+  MTN_DISBURSEMENT_API_KEY: z.string().optional(),
   /** Exige l'acceptation des conditions (et de la charte pour les conducteurs). Par défaut : actif en production seulement. */
   LEGAL_ENFORCEMENT: z.preprocess((v) => (v === undefined || v === '' ? undefined : v === true || v === 'true' || v === '1'), z.boolean().optional()),
   /** À passer à « true » uniquement quand l'avocat a validé les textes embarqués (docs/gestion). Requis en production. */
@@ -68,6 +84,14 @@ const schema = z.object({
 }).refine((e) => !(e.NODE_ENV === 'production' && e.MAPS_PROVIDER === 'stub'), {
   path: ['MAPS_PROVIDER'],
   message: 'Le fournisseur cartographique "stub" est interdit en production',
+}).refine(
+  (e) => e.PAYMENT_PROVIDER !== 'mtn' || (!!e.MTN_BASE_URL && !!e.MTN_TARGET_ENVIRONMENT && !!e.PAYMENT_WEBHOOK_SECRET
+    && !!e.MTN_COLLECTION_SUBSCRIPTION_KEY && !!e.MTN_COLLECTION_API_USER && !!e.MTN_COLLECTION_API_KEY
+    && !!e.MTN_DISBURSEMENT_SUBSCRIPTION_KEY && !!e.MTN_DISBURSEMENT_API_USER && !!e.MTN_DISBURSEMENT_API_KEY),
+  { path: ['MTN_BASE_URL'], message: 'PAYMENT_PROVIDER=mtn exige MTN_BASE_URL, MTN_TARGET_ENVIRONMENT, PAYMENT_WEBHOOK_SECRET et les trois identifiants Collection et Disbursement (docs/PAIEMENTS.md)' },
+).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'mtn' && (e.MTN_TARGET_ENVIRONMENT === 'sandbox' || !e.MTN_BASE_URL?.startsWith('https://') || e.MTN_CURRENCY !== 'XOF')), {
+  path: ['MTN_TARGET_ENVIRONMENT'],
+  message: 'En production, MTN doit utiliser un environnement réel (pas « sandbox »), une URL https et la devise XOF',
 }).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'stub'), {
   path: ['PAYMENT_PROVIDER'],
   message: 'Le fournisseur de paiement "stub" (simulation) est interdit en production',

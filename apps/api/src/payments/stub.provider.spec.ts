@@ -50,11 +50,24 @@ describe('StubPaymentProvider', () => {
   });
 });
 
+const baseConfig = { PAYMENT_CHARGE_WAIT_MS: 0, PUBLIC_BASE_URL: 'https://api.example.test', MTN_CURRENCY: 'XOF' } as const;
+
 describe('createPaymentProvider', () => {
   it('fournit le stub', () => {
-    expect(createPaymentProvider('stub').name).toBe('stub');
+    expect(createPaymentProvider({ ...baseConfig, PAYMENT_PROVIDER: 'stub' }).name).toBe('stub');
   });
-  it('refuse un connecteur réel absent plutôt que de simuler', () => {
-    for (const kind of ['mtn', 'moov', 'orange'] as const) expect(() => createPaymentProvider(kind)).toThrow('pas encore implémenté');
+  it('refuse Moov et Orange (contrat et documentation d’API absents) plutôt que de simuler', () => {
+    for (const kind of ['moov', 'orange'] as const) {
+      expect(() => createPaymentProvider({ ...baseConfig, PAYMENT_PROVIDER: kind })).toThrow('pas encore implémenté');
+    }
+  });
+  it('refuse MTN sans configuration complète, et le construit avec', () => {
+    expect(() => createPaymentProvider({ ...baseConfig, PAYMENT_PROVIDER: 'mtn' })).toThrow('MTN');
+    const full = {
+      ...baseConfig, PAYMENT_PROVIDER: 'mtn' as const, PAYMENT_WEBHOOK_SECRET: 'w'.repeat(32), MTN_BASE_URL: 'https://sandbox.momodeveloper.mtn.com',
+      MTN_TARGET_ENVIRONMENT: 'sandbox', MTN_COLLECTION_SUBSCRIPTION_KEY: 'k', MTN_COLLECTION_API_USER: 'u', MTN_COLLECTION_API_KEY: 'a',
+      MTN_DISBURSEMENT_SUBSCRIPTION_KEY: 'k', MTN_DISBURSEMENT_API_USER: 'u', MTN_DISBURSEMENT_API_KEY: 'a',
+    };
+    expect(createPaymentProvider(full).name).toBe('mtn');
   });
 });

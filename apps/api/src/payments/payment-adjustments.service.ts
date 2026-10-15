@@ -7,7 +7,7 @@ import { SettingsService } from '../settings/settings.service';
 import { Adjustment, planSeatChange } from './adjustments';
 import { PaymentMethod } from './constants';
 import { Amounts, computeAmounts } from './money';
-import { PaymentProvider } from './provider';
+import { PaymentProvider, isPending } from './provider';
 
 type Db = Prisma.TransactionClient;
 type PaymentRow = Prisma.PaymentGetPayload<object>;
@@ -108,13 +108,25 @@ export class PaymentAdjustmentsService implements OnModuleInit {
 
   private async charge(payment: PaymentRow, amountXof: number, consent: TopUpConsent) {
     try {
-      return await this.provider.charge({
+      const result = await this.provider.charge({
         idempotencyKey: `topup:${payment.id}:${consent.key}`,
         amountXof,
         method: consent.method as PaymentMethod,
         phone: consent.phone,
         reference: payment.id,
       });
+      if (isPending(result)) {
+        // Le client n'a pas encore validé : le complément n'est PAS appliqué. Si l'opérateur débite plus tard, l'écart est
+        // à traiter par la finance (appliquer ou rembourser) : il est consigné ici, jamais réglé en silence.
+        const fingerprint = `TOPUP_UNCONFIRMED:${payment.id}:${consent.key}`;
+        await this.prisma.reconciliationDiscrepancy.upsert({
+          where: { fingerprint },
+          update: {},
+          create: { fingerprint, kind: 'TOPUP_UNCONFIRMED', paymentId: payment.id, providerRef: result.providerRef, ledgerXof: 0, providerXof: amountXof, details: { note: 'Complément de paiement en attente de validation chez l’opérateur', idempotencyKey: `topup:${payment.id}:${consent.key}` } },
+        });
+        return { ok: false as const, reason: 'Le complément n’est pas encore confirmé par l’opérateur. Ne réessayez pas tout de suite : notre équipe vérifie.' };
+      }
+      return result;
     } catch (e) {
       this.logger.warn(`Complément ${payment.id} : ${(e as Error).message}`);
       return { ok: false as const, reason: 'Le service de paiement ne répond pas.' };

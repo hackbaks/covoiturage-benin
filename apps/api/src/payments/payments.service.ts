@@ -11,7 +11,7 @@ import { ManualRefundDto, ProcessPaymentDto } from './payments.dto';
 import { computeAmounts } from './money';
 import { canViewFinance } from './access';
 import { maskPhone } from './phone';
-import { PaymentProvider, ProviderResult } from './provider';
+import { PaymentProvider, ProviderResult, ProviderStatus, isPending } from './provider';
 import { buildQuote } from './quote';
 import { queueRefund, releaseHeldPayment } from './settlement-ops';
 
@@ -23,7 +23,8 @@ const WAIT_MAX_MS = 20_000;
 export interface PaymentOutcome {
   paymentId: string;
   bookingId: string;
-  status: 'HELD' | 'FAILED' | 'REFUNDED';
+  /** PENDING : l'opérateur attend encore la validation du client ; l'issue arrive par webhook ou rapprochement. */
+  status: 'PENDING' | 'HELD' | 'FAILED' | 'REFUNDED';
   bookingStatus: string;
   amounts: { subtotalXof: number; commissionXof: number; passengerPaysXof: number; driverNetXof: number };
   method: string;
@@ -39,7 +40,7 @@ function toOutcome(p: PaymentRow, bookingStatus: string): PaymentOutcome {
   return {
     paymentId: p.id,
     bookingId: p.bookingId,
-    status: p.status === 'HELD' ? 'HELD' : p.status === 'FAILED' ? 'FAILED' : 'REFUNDED',
+    status: p.status === 'PENDING' ? 'PENDING' : p.status === 'HELD' ? 'HELD' : p.status === 'FAILED' ? 'FAILED' : 'REFUNDED',
     bookingStatus,
     amounts: { subtotalXof: p.subtotalXof, commissionXof: p.commissionXof, passengerPaysXof: p.passengerPaysXof, driverNetXof: p.driverNetXof },
     method: p.method,
@@ -91,7 +92,8 @@ export class PaymentsService {
     if (!claimed) return this.awaitOutcome(key, userId);
 
     const result = await this.charge(claimed, key, dto);
-    return result.ok ? this.hold(claimed, booking.trip.departureAt, result.providerRef, now) : this.fail(claimed, result.reason);
+    if (isPending(result)) return this.markPending(claimed, result.providerRef);
+    return result.ok ? this.hold(claimed, booking.trip.departureAt, result.providerRef, now, result.feeXof) : this.fail(claimed, result.reason);
   }
 
   /** Crée la ligne de paiement (verrou d'idempotence). `null` : un autre appel avec la même clé la traite déjà. */
@@ -103,10 +105,14 @@ export class PaymentsService {
     dto: ProcessPaymentDto,
     amounts: ReturnType<typeof computeAmounts>,
   ): Promise<PaymentRow | null> {
+    // TVA de la commission et frais d'opérateur : figés au débit avec les autres montants.
+    const [vatPct, feePct] = await Promise.all([this.settings.commissionVatPct(), this.settings.operatorFeePct()]);
+    const commissionVatXof = Math.round((amounts.commissionXof * vatPct) / (100 + vatPct));
+    const operatorFeeXof = feePct > 0 ? Math.round((amounts.passengerPaysXof * feePct) / 100) : null;
     try {
       return await this.prisma.payment.create({
         data: {
-          bookingId, payerId: userId, driverId, ...amounts, method: dto.method, payerPhoneMasked: maskPhone(dto.phone),
+          bookingId, payerId: userId, driverId, ...amounts, commissionVatXof, operatorFeeXof, method: dto.method, payerPhoneMasked: maskPhone(dto.phone),
           provider: this.provider.name, idempotencyKey: key,
         },
       });
@@ -133,14 +139,16 @@ export class PaymentsService {
   }
 
   /** Débit réussi : fonds en séquestre, réservation transmise au conducteur — le tout dans une seule transaction. */
-  private async hold(payment: PaymentRow, departureAt: Date, providerRef: string, now: Date): Promise<PaymentOutcome> {
+  private async hold(payment: PaymentRow, departureAt: Date, providerRef: string, now: Date, feeXof?: number): Promise<PaymentOutcome> {
     const delay = await this.settings.bookingResponseHours();
+    let lateDebit = false;
     const outcome = await this.prisma.$transaction(async (tx) => {
-      const held = await tx.payment.updateMany({ where: { id: payment.id, status: 'PENDING' }, data: { status: 'HELD', heldAt: now, providerRef } });
+      const held = await tx.payment.updateMany({ where: { id: payment.id, status: 'PENDING' }, data: { status: 'HELD', heldAt: now, providerRef, ...(feeXof !== undefined ? { operatorFeeXof: feeXof } : {}) } });
       if (held.count !== 1) {
-        // Interrompu entre-temps (paiement déclaré périmé) : situation à rapprocher avec le fournisseur, voir docs/PAIEMENTS.md.
-        this.logger.error(`Paiement ${payment.id} débité mais plus en attente : rapprochement manuel nécessaire`);
+        // Interrompu entre-temps (paiement déclaré périmé) : le débit tardif est remboursé et signalé, voir `settleCharge`.
+        this.logger.error(`Paiement ${payment.id} débité mais plus en attente : rapprochement nécessaire`);
         const current = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } });
+        lateDebit = current.status === 'FAILED';
         return toOutcome(current, 'AWAITING_PAYMENT');
       }
       await tx.ledgerEntry.create({ data: { paymentId: payment.id, userId: payment.payerId, type: 'PAYMENT', amountXof: payment.passengerPaysXof } });
@@ -159,6 +167,8 @@ export class PaymentsService {
       await tx.idempotencyRecord.create({ data: { scope: IDEMPOTENCY_SCOPE, key: payment.idempotencyKey, userId: payment.payerId, response: result as never } });
       return result;
     });
+
+    if (lateDebit) await this.recoverLateDebit(payment.id, providerRef, now);
 
     if (outcome.status === 'HELD' && outcome.bookingStatus === 'PENDING') {
       await this.notifications.enqueue(payment.payerId, 'PAYMENT_CONFIRMED', { amountXof: payment.passengerPaysXof, paymentId: payment.id, bookingId: payment.bookingId }, `payment-confirmed:${payment.id}`);
@@ -187,6 +197,70 @@ export class PaymentsService {
     return outcome;
   }
 
+  /** L'opérateur n'a pas encore tranché : le paiement reste PENDING, l'issue arrive par webhook ou rapprochement. */
+  private async markPending(payment: PaymentRow, providerRef: string | null): Promise<PaymentOutcome> {
+    if (providerRef) await this.prisma.payment.updateMany({ where: { id: payment.id, status: 'PENDING' }, data: { providerRef } });
+    return { ...toOutcome({ ...payment, providerRef }, 'AWAITING_PAYMENT'), failureReason: null };
+  }
+
+  /**
+   * Applique l'issue d'un débit connue de l'opérateur (webhook, interrogation du statut, rapprochement). Idempotent :
+   * un même statut rejoué ne fait rien. Seul le paiement encore PENDING bascule ; un succès tardif sur un paiement déjà
+   * déclaré échoué est remboursé et signalé (`recoverLateDebit`), jamais ignoré.
+   */
+  async settleCharge(paymentId: string, status: ProviderStatus, now = new Date()): Promise<'HELD' | 'FAILED' | 'PENDING' | 'LATE_DEBIT_REFUNDED' | 'IGNORED'> {
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, include: { booking: { include: { trip: true } } } });
+    if (!payment) return 'IGNORED';
+    await this.prisma.payment.update({ where: { id: paymentId }, data: { providerCheckedAt: now } });
+    const { booking, ...row } = payment;
+    if (status.state === 'PENDING') return 'PENDING';
+    if (status.state === 'SUCCESS') {
+      if (row.status === 'PENDING') {
+        const out = await this.hold(row, booking.trip.departureAt, status.providerRef, now, status.feeXof);
+        return out.status === 'HELD' || out.status === 'REFUNDED' ? 'HELD' : 'FAILED';
+      }
+      if (row.status === 'FAILED') {
+        await this.recoverLateDebit(row.id, status.providerRef, now);
+        return 'LATE_DEBIT_REFUNDED';
+      }
+      return 'IGNORED';
+    }
+    // Échec confirmé ou aucune trace chez l'opérateur : rien n'a été débité.
+    if (row.status !== 'PENDING') return 'IGNORED';
+    await this.fail(row, status.state === 'FAILED' ? status.reason : "L'opérateur n'a pas reçu la demande de paiement");
+    return 'FAILED';
+  }
+
+  /**
+   * Débit réussi chez l'opérateur alors que le paiement avait déjà été déclaré échoué (délai dépassé, webhook tardif).
+   * Le passager est remboursé intégralement et automatiquement ; l'écart est consigné (statut AUTO_HANDLED) pour que la
+   * finance le contrôle. FAILED → REFUNDED est la seule transition hors du graphe habituel : les fonds n'ont jamais
+   * été en séquestre, et le paiement n'est pas « actif » (une nouvelle tentative a pu être faite entre-temps).
+   */
+  private async recoverLateDebit(paymentId: string, providerRef: string, now: Date): Promise<void> {
+    const done = await this.prisma.$transaction(async (tx) => {
+      const p = await tx.payment.findUnique({ where: { id: paymentId } });
+      if (!p) return false;
+      const guard = await tx.payment.updateMany({
+        where: { id: paymentId, status: 'FAILED' },
+        data: { status: 'REFUNDED', heldAt: now, providerRef, refundedXof: p.passengerPaysXof, failureReason: 'Débit confirmé tardivement : remboursement automatique' },
+      });
+      if (guard.count !== 1) return false;
+      await tx.ledgerEntry.create({ data: { paymentId, userId: p.payerId, type: 'PAYMENT', amountXof: p.passengerPaysXof, metadata: { lateDebit: true, providerRef } } });
+      await tx.refund.create({ data: { paymentId, amountXof: p.passengerPaysXof, reason: 'LATE_DEBIT_AFTER_FAILURE' } });
+      await tx.reconciliationDiscrepancy.upsert({
+        where: { fingerprint: `LATE_DEBIT:${paymentId}` },
+        update: {},
+        create: {
+          fingerprint: `LATE_DEBIT:${paymentId}`, kind: 'LATE_DEBIT', paymentId, providerRef, ledgerXof: 0, providerXof: p.passengerPaysXof, status: 'AUTO_HANDLED',
+          details: { note: 'Débit confirmé par l’opérateur après que le paiement a été déclaré échoué ; remboursement intégral mis en file.', detectedAt: now.toISOString() },
+        },
+      });
+      return true;
+    });
+    if (done) this.logger.error(`Paiement ${paymentId} : débit tardif confirmé (${providerRef}), remboursement automatique mis en file`);
+  }
+
   private async findRecord(key: string, userId: string): Promise<PaymentOutcome | null> {
     const record = await this.prisma.idempotencyRecord.findUnique({ where: { scope_key: { scope: IDEMPOTENCY_SCOPE, key } } });
     if (!record) return null;
@@ -199,6 +273,9 @@ export class PaymentsService {
     for (let waited = 0; waited < WAIT_MAX_MS; waited += WAIT_STEP_MS) {
       const done = await this.findRecord(key, userId);
       if (done) return done;
+      // Débit confirmé « en attente » chez l'opérateur : on le dit au client au lieu de le faire patienter.
+      const row = await this.prisma.payment.findUnique({ where: { idempotencyKey: key } });
+      if (row && row.status === 'PENDING' && row.providerRef) return { ...toOutcome(row, 'AWAITING_PAYMENT'), failureReason: null };
       await sleep(WAIT_STEP_MS);
     }
     throw new ConflictException('Paiement en cours de traitement : réessayez avec la même clé dans un instant');

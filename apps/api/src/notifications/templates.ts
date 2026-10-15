@@ -16,6 +16,7 @@ export const CRITICAL_TYPES = new Set([
   'PAYMENT_FAILED',
   'REFUND_DONE',
   'PAYOUT_RECEIVED',
+  'PAYOUT_ACCOUNT_REQUIRED',
   'REPLACEMENT_NO_ALTERNATIVE',
 ]);
 
@@ -62,6 +63,7 @@ const TEMPLATES: Record<string, (p: Payload) => Rendered> = {
   PAYMENT_EXPIRED: () => ({ title: 'Paiement non effectué', body: 'Votre demande a expiré faute de paiement. Rien n’a été débité.' }),
   REFUND_DONE: (p) => ({ title: 'Remboursement effectué', body: `${amount(p.amountXof)} vous ont été remboursés sur votre compte Mobile Money.` }),
   PAYOUT_RECEIVED: (p) => ({ title: 'Reversement reçu', body: `${amount(p.amountXof)} ont été versés sur votre compte Mobile Money.` }),
+  PAYOUT_ACCOUNT_REQUIRED: () => ({ title: 'Numéro de reversement à vérifier', body: 'Un reversement vous attend. Enregistrez et vérifiez votre numéro Mobile Money de reversement pour le recevoir.' }),
   PAYMENT_DISPUTED: () => ({ title: 'Paiement en litige', body: 'Le reversement est suspendu le temps de l’examen du dossier par notre équipe.' }),
   ALERT_TRIP_AVAILABLE: () => ({ title: 'Un trajet correspond à votre alerte', body: 'Un nouveau trajet compatible vient d’être publié.' }),
   REPLACEMENT_OFFERED: (p) => ({

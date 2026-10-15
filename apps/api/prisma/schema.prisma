@@ -91,6 +91,7 @@ enum NotificationStatus {
 
 model User {
   id                 String         @id @default(uuid())
+  payoutAccount      PayoutAccount?
   phone              String         @unique
   firstName          String?
   lastName           String?
@@ -669,32 +670,38 @@ model IdentityVerification {
 
 /// Paiement d'une réservation. Les fonds restent en séquestre (HELD) jusqu'à la fin du trajet.
 model Payment {
-  id               String        @id @default(uuid())
+  id                String        @id @default(uuid())
   /// Un paiement par tentative ; un seul paiement actif à la fois par réservation (index unique partiel, migration 0010).
-  bookingId        String
-  booking          Booking       @relation(fields: [bookingId], references: [id])
-  payerId          String
-  payer            User          @relation("Payer", fields: [payerId], references: [id])
-  driverId         String
-  subtotalXof      Int
-  commissionXof    Int
-  passengerPaysXof Int
-  driverNetXof     Int
-  status           PaymentStatus @default(PENDING)
+  bookingId         String
+  booking           Booking       @relation(fields: [bookingId], references: [id])
+  payerId           String
+  payer             User          @relation("Payer", fields: [payerId], references: [id])
+  driverId          String
+  subtotalXof       Int
+  commissionXof     Int
+  passengerPaysXof  Int
+  driverNetXof      Int
+  status            PaymentStatus @default(PENDING)
   /// MTN_MOMO, MOOV_MONEY, ORANGE_MONEY…
-  method           String
+  method            String
   /// Numéro débité : conservé masqué (derniers chiffres seulement).
-  payerPhoneMasked String?
-  provider         String
-  providerRef      String?
+  payerPhoneMasked  String?
+  provider          String
+  providerRef       String?
   /// Clé fournie par le client : une même clé ne peut créer qu'un seul paiement.
-  idempotencyKey   String        @unique
-  failureReason    String?
-  refundedXof      Int           @default(0)
-  heldAt           DateTime?
-  releasedAt       DateTime?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  idempotencyKey    String        @unique
+  failureReason     String?
+  refundedXof       Int           @default(0)
+  /// TVA incluse dans la commission, figée au débit (0 si la plateforme n'est pas assujettie, réglage `payments.vatPct`).
+  commissionVatXof  Int           @default(0)
+  /// Frais de l'opérateur (estimation figée au débit, ou montant réel rapporté par l'opérateur) : à la charge de la plateforme.
+  operatorFeeXof    Int?
+  /// Dernière interrogation du statut chez l'opérateur (rapprochement).
+  providerCheckedAt DateTime?
+  heldAt            DateTime?
+  releasedAt        DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   refunds Refund[]
   payout  Payout?
@@ -808,4 +815,63 @@ model ReplacementCase {
   resolvedAt   DateTime?
 
   @@index([status, createdAt])
+}
+
+/// Évènements reçus de l'opérateur (webhooks) : un même évènement n'est traité qu'une fois (anti-rejeu).
+model ProviderEvent {
+  id          String    @id @default(uuid())
+  provider    String
+  eventId     String
+  kind        String
+  reference   String
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+  outcome     String?
+
+  @@unique([provider, eventId])
+  @@index([reference])
+}
+
+enum DiscrepancyStatus {
+  OPEN
+  /// Traité automatiquement (remboursement du débit non enregistré) : reste visible pour contrôle.
+  AUTO_HANDLED
+  RESOLVED
+  IGNORED
+}
+
+/// Écarts constatés entre le grand livre et l'opérateur. Jamais corrigés en silence : la finance les traite dans le back-office.
+model ReconciliationDiscrepancy {
+  id             String            @id @default(uuid())
+  /// Empreinte (type + paiement + référence) : un écart déjà signalé n'est pas dupliqué à chaque passage.
+  fingerprint    String            @unique
+  kind           String
+  paymentId      String?
+  providerRef    String?
+  ledgerXof      Int?
+  providerXof    Int?
+  details        Json?
+  status         DiscrepancyStatus @default(OPEN)
+  detectedAt     DateTime          @default(now())
+  resolvedBy     String?
+  resolvedAt     DateTime?
+  resolutionNote String?
+
+  @@index([status, detectedAt])
+  @@index([paymentId])
+}
+
+/// Numéro de reversement dédié du conducteur : n'est utilisé qu'une fois vérifié par un code reçu sur ce numéro.
+model PayoutAccount {
+  id            String    @id @default(uuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id])
+  method        String
+  phone         String
+  verifiedAt    DateTime?
+  codeHash      String?
+  codeExpiresAt DateTime?
+  attempts      Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }

@@ -4,7 +4,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MAX_SETTLEMENT_ATTEMPTS, PaymentMethod, STALE_PENDING_PAYMENT_MS, settlementRetryDelayMs } from './constants';
 import { payoutViolation } from './payout-guard';
-import { PaymentProvider, ProviderResult } from './provider';
+import { PaymentProvider, ProviderResult, isPending } from './provider';
 
 const TX_OPTIONS = { timeout: 30_000, maxWait: 10_000 } as const;
 const iso = (d: Date) => d.toISOString();
@@ -78,8 +78,14 @@ export class SettlementService {
           amountXof: refund.amountXof,
           method: refund.payment.method as PaymentMethod,
           reference: refund.paymentId,
+          chargeIdempotencyKey: refund.payment.idempotencyKey,
         }),
       );
+      if (isPending(result)) {
+        // L'opérateur n'a pas encore tranché : ni échec ni nouvelle tentative comptée, on relira l'état dans une minute.
+        await tx.refund.update({ where: { id: refundId }, data: { lockedUntil: new Date(now.getTime() + 60_000) } });
+        return 'SKIPPED' as const;
+      }
       if (!result.ok) {
         await tx.refund.update({
           where: { id: refundId },
@@ -135,6 +141,7 @@ export class SettlementService {
 
   private async payOne(payoutId: string, now: Date): Promise<'PAID' | 'FAILED' | 'SKIPPED'> {
     const notify: { userId: string; amountXof: number; paymentId: string }[] = [];
+    const notifyAccount: string[] = [];
     const outcome = await this.prisma.$transaction(async (tx) => {
       // Verrou de ligne + condition d'état : un gel concurrent ou une autre instance font sauter le traitement.
       const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -158,10 +165,20 @@ export class SettlementService {
         await tx.payout.update({ where: { id: payoutId }, data: { status: 'FAILED', attempts, frozenReason: violation } });
         return 'FAILED' as const;
       }
-      const driver = await tx.user.findUniqueOrThrow({ where: { id: payout.driverId }, select: { phone: true } });
+      const phone = await this.payoutPhone(tx, payout.driverId);
+      if (!phone) {
+        // Pas de numéro de reversement vérifié : les fonds attendent (rien n'est versé à un numéro non vérifié), le conducteur est prévenu.
+        await tx.payout.update({ where: { id: payoutId }, data: { lockedUntil: new Date(now.getTime() + 6 * 3_600_000) } });
+        notifyAccount.push(payout.driverId);
+        return 'SKIPPED' as const;
+      }
       const result = await this.safely(() =>
-        this.provider.payout({ idempotencyKey: payout.id, amountXof: payout.amountXof, phone: driver.phone, reference: payout.paymentId }),
+        this.provider.payout({ idempotencyKey: payout.id, amountXof: payout.amountXof, phone, reference: payout.paymentId }),
       );
+      if (isPending(result)) {
+        await tx.payout.update({ where: { id: payoutId }, data: { lockedUntil: new Date(now.getTime() + 60_000) } });
+        return 'SKIPPED' as const;
+      }
       if (!result.ok) {
         const giveUp = attempts >= MAX_SETTLEMENT_ATTEMPTS;
         await tx.payout.update({
@@ -189,19 +206,34 @@ export class SettlementService {
     for (const n of notify) {
       await this.notifications.enqueue(n.userId, 'PAYOUT_RECEIVED', { amountXof: n.amountXof, paymentId: n.paymentId }, `payout-received:${payoutId}`);
     }
+    for (const userId of notifyAccount) {
+      await this.notifications.enqueue(userId, 'PAYOUT_ACCOUNT_REQUIRED', { payoutId }, `payout-account-required:${payoutId}`);
+    }
     return outcome;
+  }
+
+  /**
+   * Numéro à créditer. Avec un connecteur réel : uniquement le numéro de reversement DÉDIÉ et VÉRIFIÉ du conducteur.
+   * Avec le simulateur (développement) : repli sur le numéro de connexion, pour garder les parcours de démonstration.
+   */
+  private async payoutPhone(tx: Prisma.TransactionClient, driverId: string): Promise<string | null> {
+    const account = await tx.payoutAccount.findUnique({ where: { userId: driverId } });
+    if (account?.verifiedAt) return account.phone;
+    if (this.provider.name !== 'stub') return null;
+    return (await tx.user.findUniqueOrThrow({ where: { id: driverId }, select: { phone: true } })).phone;
   }
 
   // ------------------------------------------------------------------ reprise
 
   /**
    * Un paiement resté « en cours » trop longtemps (serveur interrompu pendant l'appel) passe à FAILED pour que le
-   * passager puisse réessayer. Avec un connecteur réel, un rapprochement (statut chez le fournisseur) doit précéder
-   * ce passage : voir docs/PAIEMENTS.md.
+   * passager puisse réessayer. `keep` : paiements que l'opérateur dit encore en attente ou qu'il n'a pas pu interroger,
+   * qu'il ne faut surtout pas échouer (`ReconciliationService.reconcilePending` les fournit) : un client débité resterait
+   * sans réservation.
    */
-  async failStalePayments(now = new Date()): Promise<number> {
+  async failStalePayments(now = new Date(), keep: ReadonlySet<string> = new Set()): Promise<number> {
     const stale = await this.prisma.payment.findMany({
-      where: { status: 'PENDING', createdAt: { lt: new Date(now.getTime() - STALE_PENDING_PAYMENT_MS) } },
+      where: { status: 'PENDING', id: { notIn: [...keep] }, createdAt: { lt: new Date(now.getTime() - STALE_PENDING_PAYMENT_MS) } },
       select: { id: true, payerId: true, bookingId: true, idempotencyKey: true },
       take: 100,
     });

@@ -27,6 +27,9 @@ import { IdentityService } from '../src/identity/identity.service';
 import { PaymentAdjustmentsService } from '../src/payments/payment-adjustments.service';
 import { PaymentsService } from '../src/payments/payments.service';
 import { SettlementService } from '../src/payments/settlement.service';
+import { PayoutAccountService } from '../src/payments/payout-account.service';
+import { ReconciliationService } from '../src/payments/reconciliation.service';
+import { PaymentProvider } from '../src/payments/provider';
 import { StubPaymentProvider } from '../src/payments/stub.provider';
 import { ReplacementTransferService } from '../src/replacement/replacement-transfer.service';
 import { ReplacementService } from '../src/replacement/replacement.service';
@@ -41,8 +44,10 @@ import { TripsService } from '../src/trips/trips.service';
 export const COTONOU = { lat: 6.3703, lng: 2.3912 };
 export const PORTO_NOVO = { lat: 6.4969, lng: 2.6289 };
 
+export const TEST_WEBHOOK_SECRET = 'w'.repeat(32);
+
 /** Services réels branchés sur la vraie base ; seuls l'envoi push et SMS sont simulés et espionnés. */
-export function buildServices() {
+export function buildServices<P extends PaymentProvider = StubPaymentProvider>(options: { provider?: P } = {}) {
   const prisma = new PrismaService();
   const pushed: { tokens: string[]; title: string; body: string }[] = [];
   const texts: { phone: string; message: string }[] = [];
@@ -57,7 +62,7 @@ export function buildServices() {
   const sms = {
     send: async (phone: string, message: string) => void texts.push({ phone, message }),
   } as SmsProvider;
-  const settingsValues: Record<string, unknown> = { PUBLIC_BASE_URL: 'http://localhost:3000', ADMIN_SESSION_MAX_HOURS: 12, DOCUMENT_EXPIRY_WARNING_DAYS: 30 };
+  const settingsValues: Record<string, unknown> = { PUBLIC_BASE_URL: 'http://localhost:3000', ADMIN_SESSION_MAX_HOURS: 12, DOCUMENT_EXPIRY_WARNING_DAYS: 30, PAYMENT_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET, JWT_REFRESH_SECRET: 'b'.repeat(32) };
   const config: any = { get: (key: string) => settingsValues[key] ?? true };
 
   const settings = new SettingsService(prisma);
@@ -94,9 +99,11 @@ export function buildServices() {
   const vehicles = new VehiclesService(prisma, storage, audit);
   const adminVehicles = new AdminVehiclesService(prisma, storage, audit);
   // Paiements : fournisseur simulé et déterministe (numéro finissant par 0000 refusé).
-  const provider = new StubPaymentProvider();
+  const provider = (options.provider ?? new StubPaymentProvider(0, TEST_WEBHOOK_SECRET)) as P;
   const payments = new PaymentsService(prisma, provider, settings, notifications, bookings, audit);
   const settlement = new SettlementService(prisma, provider, notifications);
+  const reconciliation = new ReconciliationService(prisma, provider, payments, settlement, audit);
+  const payoutAccounts = new PayoutAccountService(prisma, sms, audit, config);
   const transactions = new TransactionsService(prisma, audit);
   // Le changement de places est relié au paiement, comme dans l'application.
   const changes = new BookingChangesService(prisma, notifications, settings);
@@ -111,11 +118,12 @@ export function buildServices() {
   return {
     prisma, control, pushed, texts, settings, maps, notifications, trips, recurring, matching, bookings, jobs, messaging, reviews, alerts,
     audit, reports, blocks, emergency, shares, abuse, adminUsers, adminModeration, adminInsights, adminSettings,
-    files, removed, storage, identity, vehicles, adminVehicles, provider, payments, settlement, transactions, changes, adjustments, incidents, incidentsAdmin, replacement, replacementTransfer,
+    files, removed, storage, identity, vehicles, adminVehicles, provider, payments, settlement, reconciliation, payoutAccounts, transactions, changes, adjustments, incidents, incidentsAdmin, replacement, replacementTransfer,
   };
 }
 
 export type Services = ReturnType<typeof buildServices>;
+export type ServicesWith<P extends PaymentProvider> = ReturnType<typeof buildServices<P>>;
 
 /** Crée des utilisateurs de test et nettoie TOUT ce qui les concerne à la fin. */
 export class Fixture {
@@ -196,6 +204,9 @@ export class Fixture {
       p.ledgerEntry.deleteMany({ where: { OR: [{ paymentId: { in: paymentIds } }, { userId: { in: ids } }] } }),
       p.$executeRawUnsafe('ALTER TABLE "LedgerEntry" ENABLE TRIGGER "LedgerEntry_append_only"'),
     ]);
+    await p.reconciliationDiscrepancy.deleteMany({ where: { paymentId: { in: paymentIds } } });
+    await p.providerEvent.deleteMany({ where: { reference: { in: paymentIds } } });
+    await p.payoutAccount.deleteMany({ where: { userId: { in: ids } } });
     await p.refund.deleteMany({ where: { paymentId: { in: paymentIds } } });
     await p.payout.deleteMany({ where: { paymentId: { in: paymentIds } } });
     await p.payment.deleteMany({ where: { id: { in: paymentIds } } });

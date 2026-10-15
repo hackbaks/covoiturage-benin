@@ -2,7 +2,8 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Use
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AdminRoles, RolesGuard } from '../auth/roles.guard';
-import { DisputeDto, FinanceAuditQuery, FinanceSummaryQuery, ManualRefundDto } from './payments.dto';
+import { DisputeDto, FinanceAuditQuery, FinanceSummaryQuery, ManualRefundDto, ReconciliationQuery, ReconciliationRunDto, ResolveDiscrepancyDto, StatementImportDto } from './payments.dto';
+import { ReconciliationService } from './reconciliation.service';
 import { PaymentsService } from './payments.service';
 import { TransactionsService } from './transactions.service';
 
@@ -16,6 +17,7 @@ export class PaymentsAdminController {
   constructor(
     private readonly payments: PaymentsService,
     private readonly transactions: TransactionsService,
+    private readonly reconciliation: ReconciliationService,
   ) {}
 
   @Post('payments/:id/refund')
@@ -39,6 +41,33 @@ export class PaymentsAdminController {
   @Get('transactions/audit')
   audit(@CurrentUser() a: AuthUser, @Query() q: FinanceAuditQuery) {
     return this.transactions.auditTrail(a.id, q);
+  }
+
+  @Get('admin/finance/reconciliation')
+  discrepancies(@Query() q: ReconciliationQuery) {
+    return this.reconciliation.list(q);
+  }
+
+  @Post('admin/finance/reconciliation/run')
+  @HttpCode(200)
+  run(@Body() dto: ReconciliationRunDto) {
+    return this.reconciliation.runDaily(new Date(dto.day));
+  }
+
+  @Post('admin/finance/reconciliation/import')
+  @HttpCode(200)
+  importStatement(@CurrentUser() a: AuthUser, @Body() dto: StatementImportDto) {
+    return this.reconciliation.importStatement(
+      a.id,
+      new Date(dto.day),
+      dto.lines.map((l) => ({ ...l, reference: l.reference ?? null, feeXof: l.feeXof ?? null, at: new Date(l.at) })),
+    );
+  }
+
+  @Post('admin/finance/reconciliation/:id/resolve')
+  @HttpCode(200)
+  resolve(@CurrentUser() a: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ResolveDiscrepancyDto) {
+    return this.reconciliation.resolve(a.id, id, dto.status, dto.note);
   }
 
   @Get('admin/finance/summary')

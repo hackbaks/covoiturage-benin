@@ -14,7 +14,7 @@ import { AppModule } from '../src/app.module';
 import type { Services } from './helpers';
 
 export async function bootApp(s: Services) {
-  const app: INestApplication = (await Test.createTestingModule({ imports: [AppModule] }).compile()).createNestApplication();
+  const app: INestApplication = (await Test.createTestingModule({ imports: [AppModule] }).compile()).createNestApplication({ rawBody: true });
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   await app.init();

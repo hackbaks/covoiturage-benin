@@ -150,6 +150,9 @@ export class TransactionsService {
     if (p.payerId !== userId && p.driverId !== userId && !(await canViewFinance(this.prisma, userId))) throw new NotFoundException();
     const isDriverView = p.driverId === userId && p.payerId !== userId;
     const trip = p.booking.trip;
+    const identity = (await this.prisma.setting.findUnique({ where: { key: 'company.identity' } }))?.value as { name?: string; ifu?: string; rccm?: string; address?: string } | null | undefined;
+    // Mentions légales de l'exploitant (raison sociale, IFU, RCCM, adresse) : à renseigner par l'équipe une fois la structure immatriculée.
+    const issuer = { name: identity?.name ?? null, ifu: identity?.ifu ?? null, rccm: identity?.rccm ?? null, address: identity?.address ?? null, complete: !!(identity?.name && identity?.ifu && identity?.rccm && identity?.address) };
     return {
       receiptNumber: `REC-${p.heldAt.toISOString().slice(0, 7).replace('-', '')}-${p.id.slice(0, 8).toUpperCase()}`,
       issuedAt: p.heldAt,
@@ -160,7 +163,13 @@ export class TransactionsService {
       driver: trip.driver.user.firstName,
       method: p.method,
       payerPhoneMasked: isDriverView ? null : p.payerPhoneMasked,
-      amounts: { subtotalXof: p.subtotalXof, commissionXof: p.commissionXof, passengerPaysXof: p.passengerPaysXof, driverNetXof: p.driverNetXof, refundedXof: p.refundedXof },
+      amounts: {
+        subtotalXof: p.subtotalXof, commissionXof: p.commissionXof, passengerPaysXof: p.passengerPaysXof, driverNetXof: p.driverNetXof, refundedXof: p.refundedXof,
+        // TVA comprise dans la commission (0 si la plateforme n'est pas assujettie) ; les frais d'opérateur sont internes.
+        commissionVatXof: p.commissionVatXof, commissionExclVatXof: p.commissionXof - p.commissionVatXof,
+      },
+      issuer,
+      operatorReference: p.providerRef,
       refunds: p.refunds,
       payout: p.payout,
     };
@@ -203,12 +212,14 @@ export class TransactionsService {
     if (from > to) throw new BadRequestException('La date de début doit précéder la date de fin');
     const range = { gte: from, lte: to };
 
-    const [ledger, payments, payouts, trips, paidAvg] = await Promise.all([
+    const [ledger, payments, payouts, trips, paidAvg, taxes, openDiscrepancies] = await Promise.all([
       this.prisma.ledgerEntry.groupBy({ by: ['type'], where: { createdAt: range }, _sum: { amountXof: true }, _count: true }),
       this.prisma.payment.groupBy({ by: ['status'], where: { createdAt: range }, _sum: { passengerPaysXof: true, commissionXof: true }, _count: true }),
       this.prisma.payout.groupBy({ by: ['status'], where: { createdAt: range }, _sum: { amountXof: true }, _count: true }),
       this.prisma.trip.aggregate({ where: { createdAt: range }, _avg: { fareXof: true }, _count: true }),
       this.prisma.payment.aggregate({ where: { createdAt: range, status: { in: ['HELD', 'RELEASED', 'PARTIALLY_REFUNDED'] } }, _avg: { subtotalXof: true } }),
+      this.prisma.payment.aggregate({ where: { heldAt: range }, _sum: { commissionVatXof: true, operatorFeeXof: true } }),
+      this.prisma.reconciliationDiscrepancy.count({ where: { status: 'OPEN' } }),
     ]);
     const ledgerTotal = (type: string) => ledger.find((l) => l.type === type)?._sum.amountXof ?? 0;
     return {
@@ -218,6 +229,11 @@ export class TransactionsService {
       penaltiesXof: ledgerTotal('PENALTY'),
       refundedXof: ledgerTotal('REFUND'),
       paidOutXof: ledgerTotal('PAYOUT'),
+      /** TVA comprise dans les commissions et frais d'opérateur (estimations ou montants rapportés), figés au débit. */
+      vatOnCommissionXof: taxes._sum.commissionVatXof ?? 0,
+      operatorFeesXof: taxes._sum.operatorFeeXof ?? 0,
+      /** Écarts de rapprochement avec l'opérateur à traiter (ils ne sont jamais corrigés en silence). */
+      openDiscrepancies,
       payments: payments.map((p) => ({ status: p.status, count: p._count, passengerPaysXof: p._sum.passengerPaysXof ?? 0, commissionXof: p._sum.commissionXof ?? 0 })),
       payouts: payouts.map((p) => ({ status: p.status, count: p._count, amountXof: p._sum.amountXof ?? 0 })),
       prices: {
