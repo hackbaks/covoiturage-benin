@@ -47,7 +47,7 @@ export class ReplacementController {
   /** Le conducteur déclare son trajet indisponible (panne, maladie) : mêmes effets qu'une annulation avec recherche. */
   @Post('trips/:id/unavailable')
   @HttpCode(200)
-  unavailable(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() _dto: UnavailableDto) {
+  unavailable(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() _dto: UnavailableDto) { // eslint-disable-line @typescript-eslint/no-unused-vars -- DTO validé, corps ignoré
     return this.trips.cancel(u.id, id, { search: true, reason: 'DRIVER_UNAVAILABLE' });
   }
 

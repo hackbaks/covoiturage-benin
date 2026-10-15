@@ -86,7 +86,8 @@ export class VehiclesService {
     const verified = vehicle.verification === VehicleVerification.VERIFIED;
 
     if (vehicle.driverId === viewerId || (await this.isAdmin(viewerId))) {
-      const { photos: _raw, ...full } = vehicle;
+      const full: Partial<typeof vehicle> = { ...vehicle };
+      delete full.photos;
       return { ...full, verified, photos };
     }
     const accepted =

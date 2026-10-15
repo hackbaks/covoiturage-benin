@@ -8,6 +8,28 @@ Ce document dit **ce qui existe et a été vérifié**, **ce qui existe mais n'a
 
 ---
 
+## 0. Baseline exécutée (Lot 0) — 2026-10-15
+
+Environnement réel : conteneur sans démon Docker (`docker ps` échoue). PostgreSQL 16 + PostGIS installés nativement (cluster sur le port 5433, mêmes identifiants que le compose), Redis local. **Les images Docker n'ont donc pas pu être lancées ici** (Lot 5).
+
+| Vérification | Résultat réel |
+|---|---|
+| `pnpm install --frozen-lockfile` | OK |
+| `prisma migrate deploy` (0001 à 0012) + `generate` | OK |
+| API `tsc --noEmit` | propre |
+| API `eslint` | 0 erreur, 81 avertissements (2 erreurs corrigées) |
+| API `jest src` | 52 suites, **447/447** |
+| API `RUN_DB_TESTS=1 jest test --runInBand` | **330 verts**, 2 ignorés (90 s) |
+| Admin `test` / `build` | **146/146** ; build réussi |
+| Web `test` / `build` | **31/31** ; build réussi |
+| Design system `test` | **60/60** |
+| Mobile `tsc` / `jest` | propre ; **212/212** (y compris `--no-cache`) |
+| `pnpm audit --prod` | 6 vulnérabilités (3 hautes : postcss via next, deepmerge-ts via prisma ; 3 modérées) — traitées au Lot 3 |
+
+Correctif d'instabilité : 3 tests mobiles échouaient à froid (délais de rendu). `jest.setup.ts` relève `asyncUtilTimeout` (8 s) et le délai de test (30 s) ; aucun test modifié ni désactivé.
+
+---
+
 ## 1. Vue d'ensemble
 
 | Domaine | État | Vérification |
