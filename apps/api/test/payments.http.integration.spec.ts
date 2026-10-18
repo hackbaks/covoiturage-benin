@@ -59,6 +59,19 @@ run('Paiements (HTTP, PostGIS)', () => {
       expect(policy.body.tiers.length).toBeGreaterThan(0);
     });
 
+    it('POST /commissions/config : réservé à la finance, valide, et change la commission servie', async () => {
+      const finance = await fx.admin('FINANCE');
+      const post = (token: string, body: unknown) => api().post('/api/v1/commissions/config').set('Authorization', token).send(body as object);
+      const before = (await api().get('/api/v1/commissions/config').expect(200)).body.commission;
+      await post('', { mode: 'PERCENT', value: 7, chargedTo: 'DRIVER' }).expect(401);
+      await post(await auth((await fx.user()).id), { mode: 'PERCENT', value: 7, chargedTo: 'DRIVER' }).expect(403);
+      const token = await auth(finance.id);
+      await post(token, { mode: 'PERCENT', value: 80, chargedTo: 'DRIVER' }).expect(400);
+      await post(token, { mode: 'PERCENT', value: 7, chargedTo: 'PASSENGER' }).expect(201);
+      expect((await api().get('/api/v1/commissions/config').expect(200)).body.commission).toMatchObject({ mode: 'PERCENT', value: 7, chargedTo: 'PASSENGER' });
+      await post(token, before).expect(201);
+    });
+
     it('réserve la modification à la finance, valide les valeurs et l’audite', async () => {
       const finance = await fx.admin('FINANCE');
       const moderator = await fx.admin('MODERATION');

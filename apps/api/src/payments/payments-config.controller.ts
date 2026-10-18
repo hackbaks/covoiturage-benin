@@ -40,6 +40,15 @@ export class PaymentsConfigController {
     return { key: 'commission', value: policy };
   }
 
+  /** Même effet que PUT admin/settings/commission : route de la spécification 1 (nouveaux paiements seulement). */
+  @Post('commissions/config')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @AdminRoles('FINANCE')
+  configureCommission(@CurrentUser() a: AuthUser, @Body() dto: CommissionDto) {
+    return this.setCommission(a, dto);
+  }
+
   @Put('admin/settings/cancellation')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
