@@ -27,6 +27,12 @@ export class IdentityController {
     return this.identity.submit(u.id, dto);
   }
 
+  @Get('identity/me/document')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  myDocument(@CurrentUser() u: AuthUser) {
+    return this.identity.myDocumentUrl(u.id);
+  }
+
   @Get('users/:id/identity-status')
   status(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.identity.statusFor(u.id, id);

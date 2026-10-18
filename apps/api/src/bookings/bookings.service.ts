@@ -233,16 +233,17 @@ export class BookingsService {
     const trip = await this.prisma.trip.findUnique({ where: { id: tripId }, select: { driverId: true } });
     if (!trip || trip.driverId !== driverId) throw new NotFoundException();
     // Jamais de numéro de téléphone : seuls le prénom et les libellés de prise en charge sont partagés.
-    return this.prisma.booking.findMany({
+    const rows = await this.prisma.booking.findMany({
       where: { tripId, status: { not: 'AWAITING_PAYMENT' } },
       orderBy: { createdAt: 'asc' },
       select: {
         id: true, status: true, seats: true, pickupLabel: true, dropoffLabel: true, expiresAt: true, createdAt: true,
-        passenger: { select: { id: true, firstName: true } },
+        passenger: { select: { id: true, firstName: true, identityStatus: true } },
         // Statut du paiement seulement : le conducteur ne voit ni montant payé par le passager ni moyen de paiement.
         payments: { select: { status: true }, orderBy: { createdAt: 'desc' }, take: 1 },
       },
     });
+    return rows.map(({ passenger: { identityStatus, ...p }, ...b }) => ({ ...b, passenger: { ...p, identityVerified: identityStatus === 'VERIFIED' } }));
   }
 
   // ----------------------------------------------------------- cycle du trajet

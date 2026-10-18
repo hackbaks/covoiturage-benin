@@ -132,6 +132,19 @@ export class IdentityService {
     return { url, expiresInSeconds: IDENTITY_LINK_TTL_SECONDS };
   }
 
+  /** Le propriétaire relit sa propre pièce (dernier dossier conservé) : lien très court, consultation journalisée. */
+  async myDocumentUrl(userId: string) {
+    const doc = await this.prisma.identityVerification.findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, storageKey: true },
+    });
+    if (!doc) throw new NotFoundException('Aucun document déposé');
+    await this.audit.record(userId, 'IDENTITY_DOCUMENT_VIEWED', { type: 'User', id: userId }, { verificationId: doc.id });
+    const url = await this.storage.downloadUrl(doc.storageKey, IDENTITY_LINK_TTL_SECONDS);
+    return { url, expiresInSeconds: IDENTITY_LINK_TTL_SECONDS };
+  }
+
   async approve(adminId: string, id: string) {
     const now = new Date();
     const doc = await this.requireDecidable(id, [IdentityStatus.PENDING]);
