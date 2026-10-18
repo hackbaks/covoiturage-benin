@@ -224,4 +224,28 @@ run('Véhicules (PostgreSQL)', () => {
     await s.recurring.generateAll();
     expect(await s.prisma.trip.count({ where: { recurringId: created.id } })).toBe(0);
   });
+
+  it('les justificatifs (carte grise, assurance, contrôle technique) sont optionnels et visibles du propriétaire et de l’administrateur seulement', async () => {
+    const admin = await fx.admin('VERIFICATION');
+    const d = await fx.user({ driver: true });
+    const pax = await fx.user({});
+    await photo(d.id, d.vehicleId);
+    // Sans justificatif, la vérification reste possible.
+    expect((await s.vehicles.verification(d.id, d.vehicleId)).documents).toEqual([]);
+    for (const type of ['VEHICLE_REGISTRATION', 'INSURANCE', 'TECHNICAL_INSPECTION'] as const) {
+      await s.prisma.driverDocument.create({ data: { driverId: d.id, vehicleId: d.vehicleId, type, storageKey: `docs/${d.id}/${type}` } });
+    }
+    const own = await s.vehicles.verification(d.id, d.vehicleId);
+    expect(own.documents.map((x) => x.type).sort()).toEqual(['INSURANCE', 'TECHNICAL_INSPECTION', 'VEHICLE_REGISTRATION']);
+    expect(JSON.stringify(own)).not.toContain('storageKey');
+
+    const detail = await s.adminVehicles.detail(admin.id, d.vehicleId);
+    expect(detail.documents).toHaveLength(3);
+    expect(detail.documents.every((x) => x.url.includes('signed:'))).toBe(true);
+    expect(await auditActions(d.vehicleId)).toContain('VEHICLE_DOCUMENTS_VIEWED');
+
+    await expect(s.vehicles.verification(pax.id, d.vehicleId)).rejects.toThrow();
+    expect(JSON.stringify(await s.vehicles.get(pax.id, d.vehicleId))).not.toContain('docs/');
+    await expect(s.adminVehicles.verify(admin.id, d.vehicleId, { decision: 'approve' })).resolves.toMatchObject({ verification: 'VERIFIED' });
+  });
 });
