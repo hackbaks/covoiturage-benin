@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { MAX_FARE_XOF } from './fare';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -45,7 +46,7 @@ export class CreateTripDto {
   @ApiProperty({ required: false, default: 10 }) @IsOptional() @IsInt() @Min(0) @Max(60) maxDetourMin?: number;
 
   @ApiProperty({ required: false, description: 'Prix par passager en FCFA, fixé librement (0 = gratuit) ; par défaut le montant recommandé' })
-  @IsOptional() @IsInt() @Min(0) fareXof?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_FARE_XOF) fareXof?: number;
 
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(300) notes?: string;
 
@@ -69,7 +70,7 @@ export class CreateTripDto {
 export class UpdateTripDto {
   @IsOptional() @Type(() => Date) @IsDate() departureAt?: Date;
   @IsOptional() @IsInt() @Min(1) @Max(8) seats?: number;
-  @IsOptional() @IsInt() @Min(0) fareXof?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_FARE_XOF) fareXof?: number;
   @IsOptional() @IsString() @MaxLength(300) notes?: string;
   @IsOptional() @IsInt() @Min(0) @Max(60) maxDetourMin?: number;
   @IsOptional() @ValidateNested() @Type(() => TripPreferencesDto) preferences?: TripPreferencesDto;
@@ -92,7 +93,7 @@ export class CreateRecurringTripDto {
 
   @ApiProperty({ minimum: 1, maximum: 8 }) @IsInt() @Min(1) @Max(8) seats: number;
   @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) @Max(60) maxDetourMin?: number;
-  @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) fareXof?: number;
+  @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) @Max(MAX_FARE_XOF) fareXof?: number;
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(300) notes?: string;
   @ApiProperty() @IsUUID() vehicleId: string;
   @ApiProperty({ required: false }) @IsOptional() @Type(() => Date) @IsDate() validUntil?: Date;
