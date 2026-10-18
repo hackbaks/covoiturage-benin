@@ -1,7 +1,7 @@
 # Covoiturage Bénin — État d'avancement
 
-**Dernière mise à jour :** 2026-10-13
-**Branche :** `main`
+**Dernière mise à jour :** 2026-10-18
+**Branche d'intégration :** `claude/lot1-wip-etat-actuel` (contient tout `main`)
 **Référence fonctionnelle :** [FEATURES.md](FEATURES.md)
 
 Ce document dit **ce qui existe et a été vérifié**, **ce qui existe mais n'a jamais tourné en vrai**, et **ce qui reste à faire**. Il distingue volontairement « testé automatiquement » de « éprouvé en conditions réelles » : rien n'a encore été exécuté sur un téléphone, dans un navigateur contre l'API, ni avec un vrai opérateur de paiement.
@@ -30,18 +30,43 @@ Correctif d'instabilité : 3 tests mobiles échouaient à froid (délais de rend
 
 ---
 
+## 0 bis. Comparaison des objectifs avec la branche `claude/lot1-wip-etat-actuel` — 2026-10-18
+
+La branche contient **tout `main`** (aucun retard) plus deux commits : *Lot 0* (baseline réelle, stabilisation des tests mobiles, lint API) et *WIP Lot 1* (paiement MTN MoMo). Elle devient la branche d'intégration du travail en cours.
+
+| Objectif (§ 4.1) | Ce que la branche apporte | Écart restant |
+|---|---|---|
+| **1. Connecteur Mobile Money réel** | **MTN MoMo écrit** : prélèvement (Collection) et reversement (Disbursement), webhooks signés (`POST /payments/webhooks/:provider`), rapprochement des paiements restés en attente (service `reconciliation`), compte de reversement du conducteur (`payout-account`), bac à sable local (`sandbox:mtn`), tests de contrat du fournisseur. Variables `MTN_*` et `PAYMENT_WEBHOOK_SECRET`, refus de démarrer en production avec le bac à sable, une URL non https ou une devise autre que XOF | **Jamais essayé contre l'API réelle de MTN** (il manque contrat, clés et environnement de production). Moov Money et Orange Money : non écrits. Le rapprochement répond au risque « client débité sans réservation » : à vérifier avec un vrai opérateur |
+| 2. Revue de sécurité indépendante | Rien | **Non faite** : trois relectures lancées le 2026-10-17 ont été interrompues par la limite d'usage ; à relancer |
+| 3. Refonte du cadre juridique et financier | Rien | Inchangé (voir § 5) |
+| 4. Essai sur appareil | Rien | Inchangé |
+| 5. Services externes (SMS, e-mail, stockage chiffré, comptes de boutiques, domaines, supervision) | Rien | Inchangé |
+| Qualité (§ 4.4) | Lint API (0 erreur, 81 avertissements), tests mobiles stabilisés (délais relevés), audit des dépendances : **6 vulnérabilités en production (3 hautes : `postcss` via `next`, `deepmerge-ts` via `prisma` ; 3 modérées)** | Vulnérabilités à traiter (prévu au Lot 3) ; images Docker toujours jamais lancées (Lot 5) |
+
+Vérification réalisée le 2026-10-18 sur la branche, base PostgreSQL/PostGIS sur le port 5433 :
+
+| Contrôle | Résultat |
+|---|---|
+| API `tsc --noEmit` | propre |
+| API `jest src` | 56 suites, 498 tests ; 2 tests du spec MTN ont dépassé leur délai lors d'une exécution sous charge (base alors arrêtée) et passent seuls (26/26) |
+| API `RUN_DB_TESTS=1 jest test --runInBand` | **27 suites, 367 tests verts**, 2 ignorés (contre 330 sur `main` : +37 tests d'intégration de paiement) |
+
+Autres changements de cette mise à jour : le site public tourne désormais sur le port **3002** (il partageait le 3000 avec l'API), `.env.example` documente les variables de paiement et d'e-mail, et le [README](README.md) est devenu une documentation complète avec le démarrage du back-office et du mobile.
+
+---
+
 ## 1. Vue d'ensemble
 
 | Domaine | État | Vérification |
 |---|---|---|
-| API (NestJS, PostgreSQL/PostGIS) | Fonctionnalités des 14 spécifications codées | 447 tests unitaires, 330 tests d'intégration (2 ignorés), `tsc` propre |
+| API (NestJS, PostgreSQL/PostGIS) | Fonctionnalités des 14 spécifications codées ; connecteur MTN MoMo écrit (non éprouvé en réel) | 498 tests unitaires, 367 tests d'intégration (2 ignorés), `tsc` propre |
 | Back-office (Next.js 15) | 10 volets de FEATURES.md codés | 146 tests, build réussi (41 routes), `tsc` propre |
 | Application mobile (Expo / React Native) | Écrans des 11 volets codés | 212 tests, `tsc` propre, export Android réussi |
 | Site public (Next.js 15) | Pages W01 à W11 codées | 31 tests, build réussi |
 | Design system unique | En place sur admin, mobile et web | 60 tests (parité CSS, contraste AA, non-régression, usage) |
 | Maquette Figma | **Partielle** (fondations, composants, 6 écrans mobiles) | Limites du plan gratuit (3 pages, quota d'appels) |
 | Dossier de gestion (juridique, finance, assurance) | Rédigé pour **l'ancien modèle** | **À refaire** (voir § 5) |
-| Paiement Mobile Money réel | **Absent** (fournisseur simulé seulement) | — |
+| Paiement Mobile Money réel | MTN MoMo **écrit** (webhooks, rapprochement, bac à sable) mais jamais éprouvé en réel ; Moov et Orange absents ; fournisseur simulé par défaut | Tests de contrat et bac à sable local |
 
 Chiffres relevés lors de la dernière validation complète sur la base commune (Docker, port 5433).
 
