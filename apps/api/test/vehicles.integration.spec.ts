@@ -1,6 +1,6 @@
 /** Vérification des véhicules sur la vraie base : plaque immuable, désactivation, paramètre de vérification, annonces, audit. */
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { Fixture, buildServices } from './helpers';
+import { COTONOU, Fixture, PORTO_NOVO, buildServices } from './helpers';
 
 const run = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip;
 
@@ -202,5 +202,26 @@ run('Véhicules (PostgreSQL)', () => {
     const mine = list.find((v) => v.id === d.vehicleId);
     expect(mine?.photos[0].url).toContain('signed:');
     expect(mine?.owner).toBeDefined();
+  });
+  const rule = (vehicleId: string) => ({
+    originLabel: 'Cotonou', destinationLabel: 'Porto-Novo', origin: COTONOU, destination: PORTO_NOVO,
+    weekdays: [1, 2, 3, 4, 5, 6, 7], departureTime: '07:30', seats: 2, vehicleId, preexistingDeclared: true,
+  });
+
+  it('un trajet récurrent refuse un véhicule désactivé', async () => {
+    const d = await fx.user({ driver: true });
+    await s.vehicles.update(d.id, d.vehicleId, { active: false });
+    await expect(s.recurring.create(d.id, rule(d.vehicleId))).rejects.toBeInstanceOf(BadRequestException);
+    expect(await s.prisma.recurringTrip.count({ where: { driverId: d.id } })).toBe(0);
+  });
+
+  it('la génération quotidienne ignore une règle dont le véhicule a été désactivé', async () => {
+    const d = await fx.user({ driver: true });
+    const created = await s.recurring.create(d.id, rule(d.vehicleId));
+    expect(created.generated).toBeGreaterThan(0);
+    await s.vehicles.update(d.id, d.vehicleId, { active: false });
+    await s.prisma.trip.deleteMany({ where: { recurringId: created.id } });
+    await s.recurring.generateAll();
+    expect(await s.prisma.trip.count({ where: { recurringId: created.id } })).toBe(0);
   });
 });

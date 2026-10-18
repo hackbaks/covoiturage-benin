@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
-import { evaluateEligibility } from '../drivers/eligibility';
+import { evaluateEligibility, vehicleUsabilityIssue } from '../drivers/eligibility';
 import { simplify, toLineStringEwkt } from '../maps/geo';
 import { MapsService } from '../maps/maps.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -31,6 +31,7 @@ export class RecurringTripsService {
     const vehicle = driver.vehicles.find((v) => v.id === dto.vehicleId);
     if (!vehicle) throw new NotFoundException('Véhicule introuvable');
     if (dto.seats > vehicle.seats) throw new BadRequestException(`Ce véhicule offre ${vehicle.seats} place(s) passager`);
+    await this.trips.assertVehicleActive(dto.vehicleId);
 
     const route = await this.maps.route(dto.origin, dto.destination);
     const fareSettings = await this.settings.fare();
@@ -108,6 +109,12 @@ export class RecurringTripsService {
         driver: { include: { documents: true, vehicles: { select: { id: true } } } },
       },
     });
+    const vehicles = await this.prisma.vehicle.findMany({
+      where: { id: { in: rules.map((r) => r.vehicleId) } },
+      select: { id: true, active: true, verification: true },
+    });
+    const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
+    const requireVerified = await this.settings.vehiclesRequireVerified();
     let total = 0;
     for (const rule of rules) {
       const { driver } = rule;
@@ -121,6 +128,8 @@ export class RecurringTripsService {
         now,
       ).eligible;
       if (!eligible) continue; // conducteur suspendu ou pièce expirée : plus de nouvelles occurrences
+      const vehicle = vehicleById.get(rule.vehicleId);
+      if (!vehicle || vehicleUsabilityIssue(vehicle, requireVerified)) continue; // véhicule désactivé ou non vérifié si exigé
       total += await this.generateForRule(rule.id, now);
     }
     this.logger.log(`Trajets récurrents : ${total} occurrence(s) créée(s)`);
