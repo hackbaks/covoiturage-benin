@@ -6,6 +6,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Env } from '../config/env';
 
 export const ALLOWED_UPLOAD_TYPES = ['image/jpeg', 'image/png', 'application/pdf'] as const;
+export const SERVER_SIDE_ENCRYPTION = 'AES256';
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 export interface PresignedUpload {
@@ -42,8 +43,10 @@ export class StorageService {
       Conditions: [
         ['content-length-range', 1, MAX_UPLOAD_BYTES],
         ['eq', '$Content-Type', contentType],
+        // Chiffrement au repos exigé par l'envoi lui-même ; la clé gérée (KMS) ou le chiffrement par défaut relèvent du bucket.
+        { 'x-amz-server-side-encryption': SERVER_SIDE_ENCRYPTION },
       ],
-      Fields: { 'Content-Type': contentType },
+      Fields: { 'Content-Type': contentType, 'x-amz-server-side-encryption': SERVER_SIDE_ENCRYPTION },
       Expires: expiresInSeconds,
     });
     return { url, fields, expiresInSeconds };
