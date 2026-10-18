@@ -307,7 +307,8 @@ export type PaymentMethod = 'MTN_MOMO' | 'MOOV_MONEY' | 'ORANGE_MONEY';
 export interface PaymentOutcome {
   paymentId: string;
   bookingId: string;
-  status: 'HELD' | 'FAILED' | 'REFUNDED';
+  /** PENDING : l'opérateur attend la validation du client (USSD) ; l'issue se lit par `GET /payments/:id`. */
+  status: 'PENDING' | 'HELD' | 'FAILED' | 'REFUNDED';
   bookingStatus: string;
   amounts: { subtotalXof: number; commissionXof: number; passengerPaysXof: number; driverNetXof: number };
   method: string;

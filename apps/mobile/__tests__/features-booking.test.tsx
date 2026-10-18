@@ -51,6 +51,30 @@ describe('paiement Mobile Money', () => {
     expect(screen.getByLabelText('Numéro Mobile Money à débiter').props.value).toBe('+2290197000000');
   });
 
+  it('paiement en attente de validation : message clair, interrogation du statut, puis confirmation sans second débit', async () => {
+    api.processPayment.mockResolvedValue(outcome({ status: 'PENDING', bookingStatus: 'AWAITING_PAYMENT' }));
+    api.getPayment
+      .mockResolvedValueOnce({ id: 'pay1', status: 'PENDING', failureReason: null })
+      .mockResolvedValue({ id: 'pay1', status: 'HELD', failureReason: null });
+    await renderWithClient(<Payment />);
+    await fireEvent.press(await screen.findByLabelText(/^Payer/));
+    expect(await screen.findByText('Validation en attente')).toBeTruthy();
+    expect(screen.getByText(/Valide le paiement sur ton téléphone/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Payer/)).toBeNull();
+    expect(await screen.findByText('Paiement confirmé', undefined, { timeout: 8000 })).toBeTruthy();
+    expect(api.processPayment).toHaveBeenCalledTimes(1);
+    expect(api.getPayment).toHaveBeenCalledWith('pay1');
+  });
+
+  it('paiement en attente puis refusé par le client : rien n’est débité, nouvelle tentative proposée', async () => {
+    api.processPayment.mockResolvedValue(outcome({ status: 'PENDING', bookingStatus: 'AWAITING_PAYMENT' }));
+    api.getPayment.mockResolvedValue({ id: 'pay1', status: 'FAILED', failureReason: 'Refusé par le client' });
+    await renderWithClient(<Payment />);
+    await fireEvent.press(await screen.findByLabelText(/^Payer/));
+    expect(await screen.findByText(/Refusé par le client/, undefined, { timeout: 8000 })).toBeTruthy();
+    expect(await screen.findByText('Réessayer')).toBeTruthy();
+  });
+
   it('refuse un numéro invalide sans appeler le serveur', async () => {
     await renderWithClient(<Payment />);
     await screen.findByLabelText('Moyen de paiement');

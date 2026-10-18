@@ -23,6 +23,8 @@ export const getQuote = (tripId: string, seats: number) => data<Quote>(h().get('
 /** `Idempotency-Key` : une clé par tentative, conservée pour les relances (voir lib/payment.ts). */
 export const processPayment = (key: string, body: { bookingId: string; method: PaymentMethod; phone: string }) =>
   data<PaymentOutcome>(h().post('/payments/process', body, { headers: { 'Idempotency-Key': key } }));
+/** Statut d'un paiement (interrogé pendant l'attente de validation du client). */
+export const getPayment = (paymentId: string) => data<{ id: string; status: PaymentOutcome['status']; failureReason: string | null }>(h().get(`/payments/${paymentId}`));
 export const getReceipt = (paymentId: string) => data<Receipt>(h().get(`/receipts/${paymentId}`));
 export interface HistoryQuery { type?: TransactionType; status?: string; from?: Date; to?: Date; take?: number; skip?: number }
 export const transactionsHistory = (q: HistoryQuery = {}) =>
