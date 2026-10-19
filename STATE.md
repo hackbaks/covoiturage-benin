@@ -3,6 +3,7 @@
 **Dernière mise à jour :** 2026-10-18
 **Branche d'intégration :** `claude/lot1-wip-etat-actuel` (contient tout `main`)
 **Référence fonctionnelle :** [FEATURES.md](FEATURES.md)
+**Reprise sur une autre machine :** [docs/REPRISE.md](docs/REPRISE.md) (la fusion du 2026-10-19 de tout le travail des agents dans cette branche n'a pas été testée : la valider en premier).
 
 Ce document dit **ce qui existe et a été vérifié**, **ce qui existe mais n'a jamais tourné en vrai**, et **ce qui reste à faire**. Il distingue volontairement « testé automatiquement » de « éprouvé en conditions réelles » : rien n'a encore été exécuté sur un téléphone, dans un navigateur contre l'API, ni avec un vrai opérateur de paiement.
 

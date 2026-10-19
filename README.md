@@ -5,6 +5,8 @@ Plateforme mobile (Android/iOS), site web et back-office de **covoiturage** au B
 Marché de départ : trajets domicile-travail **Porto-Novo ↔ Cotonou**.
 
 > **État du projet :** le code des 14 spécifications de [FEATURES.md](FEATURES.md) existe et est testé automatiquement ; il n'a pas encore été éprouvé sur appareil ni avec un opérateur de paiement réel. Voir [STATE.md](STATE.md) pour ce qui est fait, non éprouvé et à faire, et pour les décisions juridiques et financières en attente.
+>
+> **Reprendre le travail (autre machine, nouveau modèle) : lire [docs/REPRISE.md](docs/REPRISE.md) en premier.** La branche d'intégration est `claude/lot1-wip-etat-actuel` ; la dernière fusion des agents n'a pas été testée.
 
 ## Sommaire
 1. [Architecture](#architecture)
@@ -349,6 +351,7 @@ CI : `.github/workflows/ci.yml` (installation, typecheck, tests, build).
 
 | Fichier | Contenu |
 |---|---|
+| [docs/REPRISE.md](docs/REPRISE.md) | **Guide de reprise** : état de la fusion, première validation à faire, mise en route sur une machine neuve, agents par spécification, sécurité restante |
 | [STATE.md](STATE.md) | **État d'avancement** : fait, non éprouvé, reste à faire, décisions à obtenir |
 | [FEATURES.md](FEATURES.md) | Spécifications fonctionnelles détaillées (14 fonctionnalités, composants, validation) |
 | [docs/PLAN_MISE_EN_PLACE_TECHNIQUE.md](docs/PLAN_MISE_EN_PLACE_TECHNIQUE.md) | Plan d'exécution : phases, modules, base de données, matching, sécurité, tests |
