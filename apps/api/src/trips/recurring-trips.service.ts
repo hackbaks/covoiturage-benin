@@ -7,7 +7,7 @@ import { simplify, toLineStringEwkt } from '../maps/geo';
 import { MapsService } from '../maps/maps.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
-import { suggestFare, validateFare } from './fare';
+import { validateFare } from './fare';
 import { occurrencesBetween } from './recurrence';
 import { CreateRecurringTripDto } from './trips.dto';
 import { TripsService } from './trips.service';
@@ -33,9 +33,8 @@ export class RecurringTripsService {
     if (dto.seats > vehicle.seats) throw new BadRequestException(`Ce véhicule offre ${vehicle.seats} place(s) passager`);
 
     const route = await this.maps.route(dto.origin, dto.destination);
-    const fareSettings = await this.settings.fare();
-    const suggested = suggestFare(route.distanceM, fareSettings);
-    const fare = dto.fareXof ?? suggested;
+    if (dto.fareXof === undefined) throw new BadRequestException('Indiquez le prix par passager (0 pour un trajet gratuit)');
+    const fare = dto.fareXof;
     const fareError = validateFare(fare);
     if (fareError) throw new BadRequestException(fareError);
 
@@ -50,7 +49,7 @@ export class RecurringTripsService {
         ${dto.weekdays}::int[], ${dto.departureTime}, ${dto.seats}, ${dto.maxDetourMin ?? 10}, true,
         (now() AT TIME ZONE 'UTC'),
         ${dto.validUntil ? Prisma.sql`(${dto.validUntil.toISOString()}::timestamptz AT TIME ZONE 'UTC')` : Prisma.sql`NULL`},
-        ${suggested}, ${fare}, ${dto.notes ?? null})`);
+        NULL, ${fare}, ${dto.notes ?? null})`);
 
     const generated = await this.generateForRule(id);
     return { id, generated };

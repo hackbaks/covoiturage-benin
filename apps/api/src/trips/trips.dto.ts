@@ -67,6 +67,11 @@ export class CreateTripDto {
   waypoints?: WaypointDto[];
 }
 
+export class FareSuggestionDto {
+  @ApiProperty() @ValidateNested() @Type(() => LatLngDto) origin: LatLngDto;
+  @ApiProperty() @ValidateNested() @Type(() => LatLngDto) destination: LatLngDto;
+}
+
 export class UpdateTripDto {
   @IsOptional() @Type(() => Date) @IsDate() departureAt?: Date;
   @IsOptional() @IsInt() @Min(1) @Max(8) seats?: number;

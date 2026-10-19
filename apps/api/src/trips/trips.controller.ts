@@ -7,7 +7,7 @@ import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { DRIVER_DOCUMENTS } from '../legal/legal.constants';
 import { LegalGuard, RequireLegal } from '../legal/legal.guard';
 import { RecurringTripsService } from './recurring-trips.service';
-import { CreateRecurringTripDto, CreateTripDto, UpdateTripDto } from './trips.dto';
+import { CreateRecurringTripDto, CreateTripDto, FareSuggestionDto, UpdateTripDto } from './trips.dto';
 import { TripsService } from './trips.service';
 
 @ApiTags('trips')
@@ -25,6 +25,13 @@ export class TripsController {
   @UseGuards(LegalGuard)
   create(@CurrentUser() u: AuthUser, @Body() dto: CreateTripDto) {
     return this.trips.create(u.id, dto);
+  }
+
+  /** Aide facultative : montant indicatif d'après la distance (le prix reste libre). Route statique avant « :id ». */
+  @Post('fare-suggestion')
+  @HttpCode(200)
+  fareSuggestion(@Body() dto: FareSuggestionDto) {
+    return this.trips.fareSuggestion(dto.origin, dto.destination);
   }
 
   @Get('mine')

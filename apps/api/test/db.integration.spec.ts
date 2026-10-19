@@ -54,6 +54,7 @@ run('Base de données (PostGIS)', () => {
   }
 
   const tripInput = (over: Record<string, unknown> = {}) => ({
+    fareXof: 1500, // le prix est obligatoire : jamais calculé à la place du conducteur
     originLabel: 'Cotonou',
     destinationLabel: 'Porto-Novo',
     origin: COTONOU,
@@ -114,12 +115,27 @@ run('Base de données (PostGIS)', () => {
     await trips.cancel(driverId, t.id);
   });
 
-  it('publie un trajet avec coordonnées, itinéraire et tarif recommandé', async () => {
+  it('refuse un trajet sans prix (400 clair), accepte un brouillon sans prix et ne devine jamais le prix', async () => {
+    const { fareXof: _omit, ...noFare } = tripInput();
+    await expect(trips.create(driverId, noFare as never)).rejects.toThrow('Indiquez le prix par passager');
+    const draft = await trips.create(driverId, { ...noFare, draft: true } as never);
+    expect(draft.fareXof).toBeNull();
+    await expect(trips.update(driverId, draft.id, { fareXof: 2_000_000_000 })).rejects.toThrow('trop élevé');
+  });
+
+  it('propose un montant indicatif séparément, sans l’appliquer', async () => {
+    const r = await trips.fareSuggestion(COTONOU, PORTO_NOVO);
+    expect(r.suggestedFareXof).toBeGreaterThan(0);
+    expect(r.distanceM).toBeGreaterThan(0);
+  });
+
+  it('publie un trajet avec coordonnées, itinéraire et le prix choisi par le conducteur', async () => {
     const t = await trips.create(driverId, tripInput());
     expect(t.originLat).toBeCloseTo(COTONOU.lat, 3);
     expect(t.destinationLng).toBeCloseTo(PORTO_NOVO.lng, 3);
     expect(t.seatsAvailable).toBe(3);
-    expect(t.fareXof).toBe(t.suggestedFareXof);
+    expect(t.fareXof).toBe(1500);
+    expect(t).not.toHaveProperty('suggestedFareXof'); // le montant recommandé n'est jamais exposé
     expect(t.vehicle.plate).toBe(`T${tag}1`); // visible pour le conducteur
     const route = await prisma.$queryRaw<{ n: number }[]>`SELECT ST_NPoints(route::geometry)::int AS n FROM "Trip" WHERE id = ${t.id}`;
     expect(route[0].n).toBeGreaterThan(2);

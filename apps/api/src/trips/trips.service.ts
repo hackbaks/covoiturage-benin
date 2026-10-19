@@ -132,10 +132,10 @@ export class TripsService {
     }
 
     const route = await this.maps.route(dto.origin, dto.destination);
-    const fareSettings = await this.settings.fare();
-    const suggested = suggestFare(route.distanceM, fareSettings);
-    const fare = dto.fareXof ?? suggested;
-    const fareError = validateFare(fare);
+    // Le prix est celui du conducteur, jamais calculé à sa place (spécification 1.1). Seul un brouillon peut l'omettre.
+    if (dto.fareXof === undefined && !draft) throw new BadRequestException('Indiquez le prix par passager (0 pour un trajet gratuit)');
+    const fare = dto.fareXof ?? null;
+    const fareError = fare === null ? null : validateFare(fare);
     if (fareError && !draft) throw new BadRequestException(fareError);
 
     const id = randomUUID();
@@ -151,13 +151,19 @@ export class TripsService {
         ST_GeogFromText(${toLineStringEwkt(simplify(route.points))}),
         (${dto.departureAt.toISOString()}::timestamptz AT TIME ZONE 'UTC'),
         ${dto.flexibleUntil ? Prisma.sql`(${dto.flexibleUntil.toISOString()}::timestamptz AT TIME ZONE 'UTC')` : Prisma.sql`NULL`},
-        ${dto.seats}, ${dto.seats}, ${dto.maxDetourMin ?? 10}, ${suggested}, ${fare}, ${dto.notes ?? null},
+        ${dto.seats}, ${dto.seats}, ${dto.maxDetourMin ?? 10}, NULL, ${fare}, ${dto.notes ?? null},
         ${draft ? 'DRAFT' : 'SCHEDULED'}::"TripStatus", true,
         ${preferences ? Prisma.sql`${JSON.stringify(preferences)}::jsonb` : Prisma.sql`NULL`}, now())`);
       if (dto.waypoints?.length) await this.replaceWaypoints(tx, id, dto.waypoints);
     });
 
     return this.detail(id, userId);
+  }
+
+  /** Aide facultative à la saisie : montant indicatif d'après la distance, jamais appliqué automatiquement. */
+  async fareSuggestion(origin: { lat: number; lng: number }, destination: { lat: number; lng: number }) {
+    const route = await this.maps.route(origin, destination);
+    return { suggestedFareXof: suggestFare(route.distanceM, await this.settings.fare()), distanceM: route.distanceM };
   }
 
   /** Coordonnées lisibles d'un trajet (les colonnes géographiques ne passent pas par le client typé). */
@@ -214,7 +220,8 @@ export class TripsService {
       await this.settings.commission(),
       await this.settings.cancellationPolicy(),
     );
-    const { vehicle, driver, ...rest } = trip;
+    // Le montant recommandé n'est jamais exposé : seul le prix fixé par le conducteur est visible.
+    const { vehicle, driver, suggestedFareXof: _suggested, ...rest } = trip;
     return {
       ...withDerived(rest),
       ...coords,
