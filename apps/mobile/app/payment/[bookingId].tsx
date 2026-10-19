@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { apiErrorMessage, getQuote, httpStatus, processPayment, reservationDetail } from '../../src/api';
+import { useEffect, useState } from 'react';
+import { apiErrorMessage, getPayment, getQuote, httpStatus, processPayment, reservationDetail } from '../../src/api';
 import type { PaymentMethod, PaymentOutcome } from '../../src/api/types';
 import { useAuth } from '../../src/auth/store';
 import { formatCountdown } from '../../src/lib/countdown';
 import { formatDateTime } from '../../src/lib/datetime';
 import { formatXof } from '../../src/lib/format';
-import { Attempt, attemptAfter, isValidPayPhone, methodLabel, PAYMENT_METHODS, startAttempt, viewOf } from '../../src/lib/payment';
+import { Attempt, attemptAfter, isValidPayPhone, methodLabel, PAYMENT_METHODS, PENDING_POLL_MS, startAttempt, viewOf } from '../../src/lib/payment';
 import { DemoBanner, KeyValue } from '../../src/ui/extras';
 import { Banner, Body, Button, Card, Chips, H1, H2, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
@@ -28,9 +28,25 @@ function Payment() {
   const [method, setMethod] = useState<PaymentMethod>('MTN_MOMO');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [attempt, setAttempt] = useState<Attempt>(() => startAttempt());
-  const [outcome, setOutcome] = useState<PaymentOutcome | null>(null);
+  const [sent, setSent] = useState<PaymentOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Validation du client en attente : on interroge le statut jusqu'à l'issue (confirmée ou refusée). Jamais de second débit.
+  const waiting = sent?.status === 'PENDING';
+  const polled = useQuery({
+    queryKey: ['payment', sent?.paymentId], queryFn: () => getPayment(sent!.paymentId), enabled: waiting,
+    refetchInterval: (q) => (q.state.data && q.state.data.status !== 'PENDING' ? false : PENDING_POLL_MS),
+  });
+  const outcome: PaymentOutcome | null = sent && polled.data && polled.data.status !== 'PENDING'
+    ? { ...sent, status: polled.data.status, failureReason: polled.data.failureReason, bookingStatus: polled.data.status === 'HELD' ? 'PENDING' : sent.bookingStatus }
+    : sent;
+  useEffect(() => {
+    if (sent && outcome && outcome.status !== sent.status) {
+      setAttempt((cur) => attemptAfter(cur, outcome));
+      void qc.invalidateQueries({ queryKey: ['reservation', bookingId] });
+      void qc.invalidateQueries({ queryKey: ['bookings'] });
+    }
+  }, [sent, outcome?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const remaining = useCountdown(booking.data?.status === 'AWAITING_PAYMENT' ? booking.data.expiresAt : null);
 
   async function pay() {
@@ -39,7 +55,7 @@ function Payment() {
     setError(null);
     try {
       const res = await processPayment(attempt.key, { bookingId, method, phone: phone.trim() });
-      setOutcome(res);
+      setSent(res);
       setAttempt((cur) => attemptAfter(cur, res)); // échec confirmé : nouvelle clé pour « Réessayer »
       void qc.invalidateQueries({ queryKey: ['reservation', bookingId] });
       void qc.invalidateQueries({ queryKey: ['bookings'] });
@@ -60,6 +76,19 @@ function Payment() {
       <DemoBanner />
       <QueryView query={booking}>
         {(b) => {
+          if (view === 'pending' && outcome) {
+            return (
+              <>
+                <H1>Validation en attente</H1>
+                <Banner tone="warn">Valide le paiement sur ton téléphone (code ou message de {methodLabel(outcome.method)}). Cet écran se met à jour tout seul : ne repaie pas.</Banner>
+                <Card>
+                  <KeyValue label="Montant" value={formatXof(outcome.amounts.passengerPaysXof)} strong />
+                  <KeyValue label="Moyen de paiement" value={`${methodLabel(outcome.method)}${outcome.payerPhoneMasked ? ` · ${outcome.payerPhoneMasked}` : ''}`} />
+                </Card>
+                <Body small muted>Si tu ne valides pas à temps, rien n’est débité et tu pourras réessayer.</Body>
+              </>
+            );
+          }
           if (view === 'confirmed' && outcome) {
             return (
               <>

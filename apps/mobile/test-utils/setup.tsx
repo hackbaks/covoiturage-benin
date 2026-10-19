@@ -5,7 +5,7 @@ import React from 'react';
 /** Noms des fonctions de `src/api` utilisées par les écrans : chacune devient un `jest.fn()` dans les tests. */
 const API_FUNCTIONS = [
   'getQuote', 'getTrip', 'getReputation', 'createReservation', 'getAvailableSeats', 'reservationDetail', 'reservationHistory', 'cancelReservation', 'changeSeats',
-  'getCancellationPolicy', 'processPayment', 'getReceipt', 'transactionsHistory', 'exportTransactionsCsv', 'myPayouts', 'getCommissionConfig', 'searchTripsV2',
+  'getCancellationPolicy', 'processPayment', 'getPayment', 'getReceipt', 'transactionsHistory', 'exportTransactionsCsv', 'myPayouts', 'getCommissionConfig', 'searchTripsV2',
   'saveSearch', 'listSavedSearches', 'deleteSavedSearch', 'createAlert', 'autocomplete', 'geocode', 'tripSuggestions', 'listMyTrips', 'tripsHistory', 'publishTrip',
   'archiveTrip', 'deleteTrip', 'updateTrip', 'createTripV2', 'createRecurring', 'getDriver', 'listMyVehicles', 'getVehicle', 'vehicleVerification', 'updateVehicle',
   'vehiclePhotoUploadUrl', 'addVehiclePhotos', 'removeVehiclePhoto', 'identityStatus', 'identityUploadUrl', 'submitIdentity', 'ratingSummary', 'userRatings',

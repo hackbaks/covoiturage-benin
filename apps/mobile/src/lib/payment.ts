@@ -37,15 +37,19 @@ export interface Attempt {
 
 export const startAttempt = (): Attempt => ({ key: newIdempotencyKey() });
 
+/** Délai entre deux interrogations du statut pendant l'attente de validation du client. */
+export const PENDING_POLL_MS = 3000;
+
 /** Après la réponse du serveur : un échec définitif ouvre une nouvelle tentative (nouvelle clé), sinon on garde la clé. */
 export function attemptAfter(current: Attempt, outcome: PaymentOutcome | null): Attempt {
   return outcome?.status === 'FAILED' ? startAttempt() : current;
 }
 
-export type PaymentView = 'idle' | 'confirmed' | 'failed' | 'refunded';
+export type PaymentView = 'idle' | 'pending' | 'confirmed' | 'failed' | 'refunded';
 
 export function viewOf(outcome: PaymentOutcome | null): PaymentView {
   if (!outcome) return 'idle';
+  if (outcome.status === 'PENDING') return 'pending';
   if (outcome.status === 'HELD') return outcome.bookingStatus === 'PENDING' || outcome.bookingStatus === 'ACCEPTED' ? 'confirmed' : 'failed';
   return outcome.status === 'FAILED' ? 'failed' : 'refunded';
 }

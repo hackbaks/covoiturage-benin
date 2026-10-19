@@ -85,6 +85,11 @@ describe('paiement : clé d’idempotence', () => {
     expect(viewOf(outcome('HELD', 'AWAITING_PAYMENT'))).toBe('failed');
     expect(viewOf(outcome('FAILED'))).toBe('failed');
     expect(viewOf(outcome('REFUNDED', 'EXPIRED'))).toBe('refunded');
+    expect(viewOf(outcome('PENDING', 'AWAITING_PAYMENT'))).toBe('pending');
+  });
+  it('une attente de validation garde la même clé : relancer ne débite pas deux fois', () => {
+    const a = startAttempt();
+    expect(attemptAfter(a, outcome('PENDING', 'AWAITING_PAYMENT')).key).toBe(a.key);
   });
   it('valide le numéro Mobile Money', () => {
     expect(isValidPayPhone('+229 01 97 00 00 00')).toBe(true);
