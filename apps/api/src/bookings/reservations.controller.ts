@@ -5,9 +5,11 @@ import { BookingStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsDate, IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { MEMBER_DOCUMENTS } from '../legal/legal.constants';
+import { LegalGuard, RequireLegal } from '../legal/legal.guard';
 import { BookingChangesService } from './booking-changes.service';
 import { BookingHistoryService, MAX_HISTORY_PAGE } from './booking-history.service';
-import { ModifyBookingDto } from './bookings.dto';
+import { CreateBookingDto, ModifyBookingDto } from './bookings.dto';
 import { BookingsService } from './bookings.service';
 
 export class ReservationHistoryQueryDto {
@@ -30,9 +32,19 @@ export class ReservationsController {
     private readonly history: BookingHistoryService,
   ) {}
 
+  /** Création d'une réservation (identique à `POST /bookings`) : paiement d'abord si le trajet est payant. */
+  @Post()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @RequireLegal(...MEMBER_DOCUMENTS)
+  @UseGuards(LegalGuard)
+  create(@CurrentUser() u: AuthUser, @Body() dto: CreateBookingDto) {
+    return this.bookings.create(u.id, dto);
+  }
+
+  /** `?role=driver` : demandes reçues sur mes trajets ; par défaut, mes réservations de passager. */
   @Get()
-  list(@CurrentUser() u: AuthUser) {
-    return this.bookings.mine(u.id);
+  list(@CurrentUser() u: AuthUser, @Query('role') role?: string) {
+    return role === 'driver' ? this.bookings.asDriver(u.id) : this.bookings.mine(u.id);
   }
 
   // Route statique avant « :id ».
@@ -52,6 +64,13 @@ export class ReservationsController {
     // Le complément n'est prélevé que si le passager le consent : moyen de paiement ET clé d'idempotence neuve.
     const consent = dto.topUp && key ? { key, method: dto.topUp.method, phone: dto.topUp.phone } : undefined;
     return this.changes.changeSeats(u.id, id, dto.seats, new Date(), consent);
+  }
+
+  @Post(':id/confirm')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  confirm(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.bookings.confirm(u.id, id);
   }
 
   @Post(':id/cancel')

@@ -123,19 +123,35 @@ export class BookingsService {
     if (!canTransition(booking.status, 'ACCEPTED')) throw new ConflictException(`Réservation ${this.label(booking.status)}`);
     if (booking.expiresAt && booking.expiresAt <= now) throw new ConflictException('La demande a expiré');
 
+    let seatsLeft = 0;
     await this.prisma.$transaction(async (tx) => {
-      const seats = await tx.$executeRaw(Prisma.sql`
+      const rows = await tx.$queryRaw<{ seatsAvailable: number }[]>(Prisma.sql`
         UPDATE "Trip" SET "seatsAvailable" = "seatsAvailable" - ${booking.seats}, "updatedAt" = now()
         WHERE id = ${booking.tripId} AND status = 'SCHEDULED' AND "seatsAvailable" >= ${booking.seats}
-          AND "departureAt" > ${UTC_NOW}`);
-      if (seats !== 1) throw new ConflictException('Plus assez de places sur ce trajet');
+          AND "departureAt" > ${UTC_NOW}
+        RETURNING "seatsAvailable"`);
+      if (rows.length !== 1) throw new ConflictException('Plus assez de places sur ce trajet');
+      seatsLeft = rows[0].seatsAvailable;
 
       const res = await tx.booking.updateMany({ where: { id: bookingId, status: 'PENDING' }, data: { status: 'ACCEPTED', decidedAt: now } });
       if (res.count !== 1) throw new ConflictException('Cette demande a déjà été traitée'); // annule aussi le décrément
       await tx.bookingEvent.create({ data: { bookingId, type: 'ACCEPTED', actorId: driverId } });
     });
     await this.notifications.enqueue(booking.passengerId, 'BOOKING_ACCEPTED', { bookingId, tripId: booking.tripId }, `booking-accepted:${bookingId}`);
+    await this.notifyDriverOfConfirmation(driverId, booking, seatsLeft);
     return this.prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
+  }
+
+  /** 8.2 / 8.3 : le conducteur sait qui arrive et combien de places restent ; il est prévenu quand le trajet devient complet. */
+  private async notifyDriverOfConfirmation(driverId: string, booking: { id: string; tripId: string; passengerId: string; seats: number }, seatsLeft: number) {
+    const passenger = await this.prisma.user.findUnique({ where: { id: booking.passengerId }, select: { firstName: true } });
+    await this.notifications.enqueue(
+      driverId,
+      'BOOKING_CONFIRMED',
+      { bookingId: booking.id, tripId: booking.tripId, seats: booking.seats, seatsLeft, passengerName: passenger?.firstName ?? '' },
+      `booking-confirmed:${booking.id}`,
+    );
+    if (seatsLeft === 0) await this.notifications.enqueue(driverId, 'TRIP_FULL', { tripId: booking.tripId, bookingId: booking.id }, `trip-full:${booking.id}`);
   }
 
   async reject(driverId: string, bookingId: string, reason?: string) {
@@ -227,6 +243,41 @@ export class BookingsService {
         },
       },
     });
+  }
+
+  /** Demandes reçues sur mes trajets (vue conducteur) : jamais de numéro, jamais de demande non payée. */
+  asDriver(driverId: string) {
+    return this.prisma.booking.findMany({
+      where: { trip: { driverId }, status: { not: 'AWAITING_PAYMENT' } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        id: true, tripId: true, status: true, seats: true, pickupLabel: true, dropoffLabel: true, expiresAt: true, createdAt: true,
+        passenger: { select: { id: true, firstName: true } },
+        trip: { select: { originLabel: true, destinationLabel: true, departureAt: true, status: true } },
+      },
+    });
+  }
+
+  /**
+   * Confirmation après paiement (8.1 étape 6) : rejouable. Une réservation payée dont l'annonce au conducteur
+   * a échoué est retransmise ici ; une réservation sans paiement confirmé est refusée.
+   */
+  async confirm(userId: string, bookingId: string, now = new Date()) {
+    const found = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { payments: { select: { status: true }, orderBy: { createdAt: 'desc' }, take: 1 } },
+    });
+    if (!found || found.passengerId !== userId) throw new NotFoundException();
+    if (found.status === 'AWAITING_PAYMENT') throw new ConflictException("Le paiement n'est pas encore confirmé");
+    if (found.status !== 'PENDING' && found.status !== 'ACCEPTED') throw new ConflictException(`Réservation ${this.label(found.status)}`);
+
+    if (found.status === 'PENDING') {
+      const announced = await this.prisma.bookingEvent.count({ where: { bookingId, type: 'REQUESTED' } });
+      if (!announced) await this.announceRequest(bookingId, now);
+    }
+    const booking = await this.prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
+    return { confirmed: true, booking, paymentStatus: found.payments[0]?.status ?? null };
   }
 
   async forTrip(driverId: string, tripId: string) {
