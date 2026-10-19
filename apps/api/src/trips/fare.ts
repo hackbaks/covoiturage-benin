@@ -20,8 +20,12 @@ export function suggestFare(distanceM: number, s: FareSettings = DEFAULT_FARE_SE
   return Math.min(s.maxXof, Math.max(s.minXof, roundTo50(raw)));
 }
 
-/** Seule règle : un montant entier de FCFA, positif ou nul (un trajet gratuit est autorisé). */
+/** Borne purement technique (entier 32 bits de la base, marge pour prix × places) : ce n'est pas un plafond tarifaire. */
+export const MAX_FARE_XOF = 100_000_000;
+
+/** Un montant entier de FCFA, positif ou nul (un trajet gratuit est autorisé), dans la borne technique. */
 export function validateFare(chosen: number): string | null {
   if (!Number.isInteger(chosen) || chosen < 0) return 'Le prix doit être un nombre entier de FCFA, positif ou nul';
+  if (chosen > MAX_FARE_XOF) return 'Prix trop élevé : le montant dépasse la limite technique de 100 000 000 FCFA';
   return null;
 }

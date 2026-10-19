@@ -1,4 +1,4 @@
-import { suggestFare, validateFare } from './fare';
+import { MAX_FARE_XOF, suggestFare, validateFare } from './fare';
 
 describe('suggestFare (aide facultative)', () => {
   it('arrondit à 50 FCFA', () => {
@@ -23,5 +23,12 @@ describe('validateFare (prix libre)', () => {
     expect(validateFare(1500.5)).toContain('entier');
     expect(validateFare(Number.NaN)).toContain('entier');
     expect(validateFare(Number.POSITIVE_INFINITY)).toContain('entier');
+  });
+});
+
+describe('borne technique du prix', () => {
+  it('accepte la borne et refuse au-delà (entier 32 bits de la base)', () => {
+    expect(validateFare(MAX_FARE_XOF)).toBeNull();
+    expect(validateFare(MAX_FARE_XOF + 1)).toContain('trop élevé');
   });
 });
