@@ -1,6 +1,6 @@
 /** Vérification des véhicules sur la vraie base : plaque immuable, désactivation, paramètre de vérification, annonces, audit. */
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { Fixture, buildServices } from './helpers';
+import { COTONOU, Fixture, PORTO_NOVO, buildServices } from './helpers';
 
 const run = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip;
 
@@ -202,5 +202,50 @@ run('Véhicules (PostgreSQL)', () => {
     const mine = list.find((v) => v.id === d.vehicleId);
     expect(mine?.photos[0].url).toContain('signed:');
     expect(mine?.owner).toBeDefined();
+  });
+  const rule = (vehicleId: string) => ({
+    originLabel: 'Cotonou', destinationLabel: 'Porto-Novo', origin: COTONOU, destination: PORTO_NOVO,
+    weekdays: [1, 2, 3, 4, 5, 6, 7], departureTime: '07:30', seats: 2, vehicleId, preexistingDeclared: true,
+  });
+
+  it('un trajet récurrent refuse un véhicule désactivé', async () => {
+    const d = await fx.user({ driver: true });
+    await s.vehicles.update(d.id, d.vehicleId, { active: false });
+    await expect(s.recurring.create(d.id, rule(d.vehicleId))).rejects.toBeInstanceOf(BadRequestException);
+    expect(await s.prisma.recurringTrip.count({ where: { driverId: d.id } })).toBe(0);
+  });
+
+  it('la génération quotidienne ignore une règle dont le véhicule a été désactivé', async () => {
+    const d = await fx.user({ driver: true });
+    const created = await s.recurring.create(d.id, rule(d.vehicleId));
+    expect(created.generated).toBeGreaterThan(0);
+    await s.vehicles.update(d.id, d.vehicleId, { active: false });
+    await s.prisma.trip.deleteMany({ where: { recurringId: created.id } });
+    await s.recurring.generateAll();
+    expect(await s.prisma.trip.count({ where: { recurringId: created.id } })).toBe(0);
+  });
+
+  it('les justificatifs (carte grise, assurance, contrôle technique) sont optionnels et visibles du propriétaire et de l’administrateur seulement', async () => {
+    const admin = await fx.admin('VERIFICATION');
+    const d = await fx.user({ driver: true });
+    const pax = await fx.user({});
+    await photo(d.id, d.vehicleId);
+    // Sans justificatif, la vérification reste possible.
+    expect((await s.vehicles.verification(d.id, d.vehicleId)).documents).toEqual([]);
+    for (const type of ['VEHICLE_REGISTRATION', 'INSURANCE', 'TECHNICAL_INSPECTION'] as const) {
+      await s.prisma.driverDocument.create({ data: { driverId: d.id, vehicleId: d.vehicleId, type, storageKey: `docs/${d.id}/${type}` } });
+    }
+    const own = await s.vehicles.verification(d.id, d.vehicleId);
+    expect(own.documents.map((x) => x.type).sort()).toEqual(['INSURANCE', 'TECHNICAL_INSPECTION', 'VEHICLE_REGISTRATION']);
+    expect(JSON.stringify(own)).not.toContain('storageKey');
+
+    const detail = await s.adminVehicles.detail(admin.id, d.vehicleId);
+    expect(detail.documents).toHaveLength(3);
+    expect(detail.documents.every((x) => x.url.includes('signed:'))).toBe(true);
+    expect(await auditActions(d.vehicleId)).toContain('VEHICLE_DOCUMENTS_VIEWED');
+
+    await expect(s.vehicles.verification(pax.id, d.vehicleId)).rejects.toThrow();
+    expect(JSON.stringify(await s.vehicles.get(pax.id, d.vehicleId))).not.toContain('docs/');
+    await expect(s.adminVehicles.verify(admin.id, d.vehicleId, { decision: 'approve' })).resolves.toMatchObject({ verification: 'VERIFIED' });
   });
 });

@@ -81,7 +81,7 @@ export const FLAG_LABELS: Record<string, string> = {
 };
 
 export const DOCUMENT_LABELS: Record<string, string> = {
-  ID_CARD: "Pièce d'identité", DRIVING_LICENSE: 'Permis de conduire', VEHICLE_REGISTRATION: 'Carte grise', INSURANCE: 'Assurance', OTHER: 'Autre',
+  ID_CARD: "Pièce d'identité", DRIVING_LICENSE: 'Permis de conduire', VEHICLE_REGISTRATION: 'Carte grise', INSURANCE: 'Assurance', TECHNICAL_INSPECTION: 'Contrôle technique', OTHER: 'Autre',
 };
 
 export const label = (map: Record<string, string>, key: string | null | undefined) => (key ? (map[key] ?? key) : '—');
