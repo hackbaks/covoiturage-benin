@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Ip, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
@@ -12,8 +12,8 @@ export class AuthController {
   @Post('otp/request')
   @HttpCode(200)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  requestOtp(@Body() dto: RequestOtpDto) {
-    return this.auth.requestOtp(dto.phone);
+  requestOtp(@Body() dto: RequestOtpDto, @Ip() ip: string) {
+    return this.auth.requestOtp(dto.phone, ip);
   }
 
   @Post('otp/verify')

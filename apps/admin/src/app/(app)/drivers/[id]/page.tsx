@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { Card, Field, KeyValue, PageHeader, StatusBadge, Table } from '@/components/ui';
+import { DriverDocuments } from '@/components/DriverDocuments';
 import { SubmitButton } from '@/components/SubmitButton';
-import { apiOrThrow } from '@/lib/api';
-import { DOCUMENT_LABELS, displayName, formatDate, formatDateTime, label } from '@/lib/format';
+import { api, apiOrThrow } from '@/lib/api';
+import { displayName, formatDateTime } from '@/lib/format';
+import { canAccess, type AdminRole } from '@/lib/roles';
 import { reviewDriver, suspendDriver } from '../actions';
 
 export const metadata: Metadata = { title: 'Dossier conducteur' };
@@ -15,7 +17,7 @@ interface Detail {
   suspended: boolean;
   verifiedAt: string | null;
   user: { firstName: string | null; lastName: string | null; phone: string };
-  documents: { id: string; type: string; status: string; expiresAt: string | null; reviewNote: string | null; createdAt: string; url: string }[];
+  documents: { id: string; type: string; status: string; expiresAt: string | null; reviewNote: string | null; createdAt: string }[];
   vehicles: { id: string; plate: string; brand: string; model: string; color: string; seats: number }[];
 }
 
@@ -23,7 +25,9 @@ export default async function DriverDetail({ params }: { params: Promise<{ id: s
   const { id } = await params;
   // Chaque consultation des pièces est journalisée par l'API (qui a consulté, quand).
   const d = await apiOrThrow<Detail>(`/admin/drivers/${id}`);
-  const expired = (iso: string | null) => !!iso && new Date(iso) < new Date();
+  // Seuls VERIFICATION et SUPER_ADMIN peuvent ouvrir les pièces (l'API fait foi : le relais renvoie 403 sinon).
+  const me = await api<{ role: AdminRole }>('/admin/me');
+  const canOpenDocuments = !!me.data && canAccess(me.data.role, { roles: ['VERIFICATION'] });
 
   return (
     <>
@@ -40,24 +44,11 @@ export default async function DriverDetail({ params }: { params: Promise<{ id: s
             ['Motif en cours', d.rejectionReason ?? '—'],
           ]}
         />
-        <p className="muted small">La consultation des pièces est enregistrée dans le journal d’audit. Les liens expirent au bout de 2 minutes.</p>
+        <p className="muted small">La consultation des pièces est enregistrée dans le journal d’audit. Les pièces sont relayées par le serveur : aucun lien de stockage n’est transmis au navigateur.</p>
       </Card>
 
       <Card title="Pièces justificatives">
-        <Table head={['Pièce', 'Statut', 'Expire le', 'Déposée le', 'Note', '']} empty={d.documents.length === 0}>
-          {d.documents.map((doc) => (
-            <tr key={doc.id}>
-              <td>{label(DOCUMENT_LABELS, doc.type)}</td>
-              <td><StatusBadge status={doc.status} /></td>
-              <td>
-                {formatDate(doc.expiresAt)} {expired(doc.expiresAt) && <span className="badge bad">Expirée</span>}
-              </td>
-              <td>{formatDate(doc.createdAt)}</td>
-              <td>{doc.reviewNote ?? '—'}</td>
-              <td className="right"><a className="btn" href={doc.url} target="_blank" rel="noopener noreferrer">Ouvrir</a></td>
-            </tr>
-          ))}
-        </Table>
+        <DriverDocuments driverId={d.userId} documents={d.documents} canOpen={canOpenDocuments} />
       </Card>
 
       <Card title="Véhicules">

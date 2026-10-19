@@ -1,3 +1,4 @@
+import * as Crypto from 'expo-crypto';
 import type { PaymentMethod, PaymentOutcome } from '../api/types';
 
 export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
@@ -11,12 +12,9 @@ export const methodLabel = (m: string) => PAYMENT_METHODS.find((x) => x.value ==
 /** Motif accepté par l'API pour `Idempotency-Key` : 8 à 128 caractères, lettres, chiffres et _ : . - */
 export const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9_:.-]{8,128}$/;
 
+/** Octets aléatoires du générateur cryptographique natif (expo-crypto) : aucun repli sur `Math.random`. */
 function randomHex(bytes: number): string {
-  const c = (globalThis as { crypto?: { getRandomValues?: (a: Uint8Array) => Uint8Array } }).crypto;
-  const arr = new Uint8Array(bytes);
-  if (c?.getRandomValues) c.getRandomValues(arr);
-  else for (let i = 0; i < bytes; i++) arr[i] = Math.floor(Math.random() * 256);
-  return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+  return Array.from(Crypto.getRandomBytes(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** Nouvelle clé d'idempotence : à générer UNE fois par tentative de paiement. */

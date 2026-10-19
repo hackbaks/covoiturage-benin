@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking } from 'react-native';
 import { triggerEmergency } from '../src/api';
+import { requireUuidParam } from '../src/lib/ids';
 import type { EmergencyResponse } from '../src/api/types';
 import { FALLBACK_EMERGENCY_NUMBERS, SOS_OFFLINE_MESSAGE, telUrl } from '../src/lib/emergency';
 import { Banner, Body, Button, Card, H1, H2, Screen } from '../src/ui/kit';
@@ -23,7 +24,8 @@ async function bestPosition(timeoutMs = 8000): Promise<{ lat: number; lng: numbe
 }
 
 export default function Sos() {
-  const { tripId } = useLocalSearchParams<{ tripId?: string }>();
+  // Une alerte SOS ne doit jamais être bloquée : un identifiant de trajet invalide est simplement ignoré.
+  const tripId = requireUuidParam(useLocalSearchParams<{ tripId?: string }>().tripId) ?? undefined;
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'offline'>('idle');
   const [result, setResult] = useState<EmergencyResponse | null>(null);
 

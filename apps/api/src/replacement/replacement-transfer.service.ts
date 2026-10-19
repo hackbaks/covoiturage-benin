@@ -132,6 +132,11 @@ export class ReplacementTransferService {
       payment = await this.prisma.payment.findUniqueOrThrow({
         where: { id: payment!.id },
       });
+      // Garde-fou : jamais de transfert vers un trajet plus cher tant que le complément n'a pas réellement relevé le paiement.
+      if (!target || payment.passengerPaysXof < target.passengerPaysXof)
+        throw new ConflictException(
+          "Le complément n'a pas été appliqué à votre paiement : le transfert est refusé",
+        );
     }
 
     const result = await this.prisma.$transaction(async (tx) =>

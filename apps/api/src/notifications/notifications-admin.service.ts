@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { AuditService } from '../admin/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import { NotificationsService } from './notifications.service';
 
 export const MAX_ADMIN_RECIPIENTS = 100;
@@ -27,7 +28,19 @@ export class NotificationsAdminService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    @Optional() private readonly settings?: SettingsService,
   ) {}
+
+  /** Destinataires de SMS libres déjà servis aujourd'hui (jour UTC) par cet administrateur, d'après le journal d'audit. */
+  private async smsSentToday(adminId: string): Promise<number> {
+    const start = new Date();
+    start.setUTCHours(0, 0, 0, 0);
+    const rows = await this.prisma.auditLog.findMany({ where: { actorId: adminId, action: 'NOTIFICATION_SENT_ADMIN', createdAt: { gte: start } }, select: { metadata: true } });
+    return rows.reduce((n, r) => {
+      const m = (r.metadata ?? {}) as { channel?: string; recipients?: number };
+      return m.channel === 'SMS' ? n + (m.recipients ?? 0) : n;
+    }, 0);
+  }
 
   /** Message ciblé de l'équipe vers des utilisateurs précis (jamais de diffusion générale). Journalisé. */
   async send(adminId: string, input: { userIds: string[]; title: string; body: string; channel?: string }) {
@@ -38,6 +51,11 @@ export class NotificationsAdminService {
 
     const batch = randomUUID();
     const channel = input.channel === 'SMS' || input.channel === 'EMAIL' ? input.channel : null;
+    if (channel === 'SMS' && this.settings) {
+      // Un SMS libre coûte de l'argent et peut servir à harceler : plafond quotidien par administrateur.
+      const max = await this.settings.maxAdminSmsPerDay();
+      if ((await this.smsSentToday(adminId)) + found.length > max) throw new HttpException(`Plafond de ${max} SMS par jour atteint pour votre compte`, HttpStatus.TOO_MANY_REQUESTS);
+    }
     for (const { id } of found) {
       const payload = { title: input.title, body: input.body };
       const key = `admin-message:${batch}:${id}`;
@@ -54,7 +72,11 @@ export class NotificationsAdminService {
         await this.notifications.enqueue(id, 'ADMIN_MESSAGE', payload, key);
       }
     }
-    await this.audit.record(adminId, 'NOTIFICATION_SENT_ADMIN', { type: 'Notification', id: batch }, { recipients: found.length, title: input.title, channel: channel ?? 'DEFAULT' });
+    await this.audit.record(adminId, 'NOTIFICATION_SENT_ADMIN', { type: 'Notification', id: batch }, {
+      recipients: found.length, title: input.title, channel: channel ?? 'DEFAULT',
+      // Le corps n'est pas conservé en entier : condensé (preuve du contenu envoyé) et début tronqué.
+      bodyHash: createHash('sha256').update(input.body).digest('hex'), bodyPreview: input.body.slice(0, 40),
+    });
     return { batchId: batch, recipients: found.length };
   }
 

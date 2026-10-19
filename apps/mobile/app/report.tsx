@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { useState } from 'react';
 import { apiErrorMessage, blockUser, createReport } from '../src/api';
 import { Banner, Body, Button, Chips, H1, Screen, TextField } from '../src/ui/kit';
+import { withUuidParams } from '../src/ui/InvalidLink';
 
 const REASONS = [
   { value: 'SAFETY', label: 'Sécurité' },
@@ -14,7 +15,7 @@ const REASONS = [
   { value: 'OTHER', label: 'Autre' },
 ];
 
-export default function Report() {
+function Report() {
   const { bookingId, tripId, targetId } = useLocalSearchParams<{ bookingId?: string; tripId?: string; targetId?: string }>();
   const [reason, setReason] = useState('SAFETY');
   const [details, setDetails] = useState('');
@@ -69,3 +70,6 @@ export default function Report() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(Report, [], ['bookingId', 'tripId', 'targetId']);

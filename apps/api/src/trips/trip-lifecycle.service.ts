@@ -64,10 +64,13 @@ export class TripLifecycleService {
     if (trip.fareXof === null) throw new BadRequestException('Indiquez le prix par passager avant de publier');
     const fareError = validateFare(trip.fareXof);
     if (fareError) throw new BadRequestException(fareError);
-    await this.trips.assertUnderPublicationLimit(userId, tripId);
-
-    const res = await this.prisma.trip.updateMany({ where: { id: tripId, driverId: userId, status: 'DRAFT' }, data: { status: 'SCHEDULED' } });
-    if (res.count !== 1) throw new ConflictException('Ce trajet a déjà été publié');
+    // Contrôle du plafond et publication dans la même transaction, sous verrou par conducteur : pas de course entre deux publications.
+    await this.prisma.$transaction(async (tx) => {
+      await this.trips.lockDriver(tx, userId);
+      await this.trips.assertUnderPublicationLimit(userId, tripId, tx);
+      const res = await tx.trip.updateMany({ where: { id: tripId, driverId: userId, status: 'DRAFT' }, data: { status: 'SCHEDULED' } });
+      if (res.count !== 1) throw new ConflictException('Ce trajet a déjà été publié');
+    });
     return this.trips.detail(tripId, userId);
   }
 

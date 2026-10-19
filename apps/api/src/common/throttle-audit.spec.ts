@@ -13,6 +13,9 @@ import { IncidentsController } from '../safety/incidents.controller';
 import { UsersController } from '../users/users.controller';
 import { VehiclesController } from '../vehicles/vehicles.controller';
 import { NotificationsAdminController } from '../notifications/notifications.controller';
+import { SearchController } from '../matching/search.controller';
+import { TripLifecycleController } from '../trips/trip-lifecycle.controller';
+import { TripsController } from '../trips/trips.controller';
 
 const LIMIT = 'THROTTLER:LIMITdefault';
 const limitOf = (controller: { prototype: object }, method: string): number | undefined =>
@@ -41,6 +44,10 @@ const CRITICAL: [Ctor, string, number][] = [
   [ReplacementController, 'transfer', 10],
   [ReviewsController, 'create', 20],
   [NotificationsAdminController, 'send', 10],
+  [TripsController, 'create', 10],
+  [TripsController, 'createRecurring', 5],
+  [TripLifecycleController, 'publish', 10],
+  [SearchController, 'createAlert', 10],
 ];
 
 describe('limitation de débit des routes critiques', () => {

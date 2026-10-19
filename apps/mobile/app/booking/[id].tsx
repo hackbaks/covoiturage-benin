@@ -10,6 +10,7 @@ import { BOOKING_LABELS, bookingTone, formatXof, TRIP_LABELS, tripTone } from '.
 import { Badge, Banner, Body, Button, Card, Chips, H1, H2, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { useCountdown } from '../../src/ui/useCountdown';
+import { withUuidParams } from '../../src/ui/InvalidLink';
 
 /** Message clair pour l'ajustement du paiement après un changement de places. */
 export function adjustmentMessage(adj: { deltaXof: number; handled: boolean } | null): string {
@@ -43,7 +44,7 @@ function SeatsEditor({ b }: { b: ReservationItem }) {
   );
 }
 
-export default function BookingDetail() {
+function BookingDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const booking = useQuery({ queryKey: ['reservation', id], queryFn: () => reservationDetail(id) });
   const trip = useQuery({ queryKey: ['trip', booking.data?.tripId], queryFn: () => getTrip(booking.data!.tripId), enabled: !!booking.data });
@@ -132,3 +133,6 @@ export default function BookingDetail() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(BookingDetail, ['id'], []);

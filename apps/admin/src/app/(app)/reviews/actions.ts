@@ -7,6 +7,7 @@ import { REASON_RULES, readReason } from '@/lib/reason';
 
 export async function moderateReview(formData: FormData) {
   const id = String(formData.get('id'));
+  if (!isUuid(id)) return finish({ ok: false, status: 400, data: null, error: 'Évaluation invalide.' }, '', '/reviews');
   const approve = formData.get('approve') === 'true';
   const r = await api(`/admin/reviews/${id}/moderate`, { method: 'POST', body: { approve } });
   return finish(r, approve ? 'Commentaire approuvé.' : 'Commentaire supprimé.', '/reviews');

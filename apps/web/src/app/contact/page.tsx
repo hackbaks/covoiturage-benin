@@ -18,7 +18,7 @@ export default function ContactPage() {
       </PageHero>
       <Section titleId="formulaire" tone="subtle" width="editorial">
         <h2 id="formulaire">Votre message</h2>
-        <form className="form-stack" aria-describedby="contact-delai">
+        <form className="form-stack" method="post" aria-describedby="contact-delai">
           <div className="field">
             <label htmlFor="contact-nom">Nom</label>
             <input id="contact-nom" name="name" type="text" autoComplete="name" required />

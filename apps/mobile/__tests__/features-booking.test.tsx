@@ -6,7 +6,7 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(),
 jest.mock('expo-location', () => ({ requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn(), Accuracy: { Balanced: 3 } }));
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null, DateTimePickerAndroid: { open: jest.fn() } }));
 jest.mock('../src/api', () => require('../test-utils/setup').createApiMock());
-jest.mock('../src/auth/store', () => ({ useAuth: (select?: (s: unknown) => unknown) => { const s = { user: { id: 'me', phone: '+2290197000000' } }; return select ? select(s) : s; } }));
+jest.mock('../src/auth/store', () => ({ useAuth: (select?: (s: unknown) => unknown) => { const s = { user: { id: '66666666-6666-4666-8666-666666666666', phone: '+2290197000000' } }; return select ? select(s) : s; } }));
 
 import * as routerModule from 'expo-router';
 import * as apiModule from '../src/api';
@@ -25,7 +25,7 @@ const { router, useLocalSearchParams } = routerModule as unknown as { router: { 
 const NBSP = ' ';
 
 const outcome = (over: Record<string, unknown> = {}) => ({
-  paymentId: 'pay1', bookingId: 'b1', status: 'HELD', bookingStatus: 'PENDING', amounts: { subtotalXof: 2000, commissionXof: 200, passengerPaysXof: 2000, driverNetXof: 1800 },
+  paymentId: '55555555-5555-4555-8555-555555555555', bookingId: '22222222-2222-4222-8222-222222222222', status: 'HELD', bookingStatus: 'PENDING', amounts: { subtotalXof: 2000, commissionXof: 200, passengerPaysXof: 2000, driverNetXof: 1800 },
   method: 'MTN_MOMO', payerPhoneMasked: '+229 •• •• 00 00', failureReason: null, ...over,
 });
 
@@ -38,7 +38,7 @@ beforeEach(() => {
 
 describe('paiement Mobile Money', () => {
   beforeEach(() => {
-    useLocalSearchParams.mockReturnValue({ bookingId: 'b1' });
+    useLocalSearchParams.mockReturnValue({ bookingId: '22222222-2222-4222-8222-222222222222' });
     api.reservationDetail.mockResolvedValue(reservation({ status: 'AWAITING_PAYMENT', expiresAt: future(14) }));
     api.getQuote.mockResolvedValue(quote());
   });
@@ -81,7 +81,7 @@ describe('paiement Mobile Money', () => {
     expect(keys[0]).toBe(keys[1]); // relance après coupure : même clé
     expect(keys[2]).not.toBe(keys[1]); // après un échec confirmé : nouvelle clé
     for (const k of keys) expect(k).toMatch(IDEMPOTENCY_PATTERN);
-    expect(api.processPayment.mock.calls[0][1]).toEqual({ bookingId: 'b1', method: 'ORANGE_MONEY', phone: '+2290197000000' });
+    expect(api.processPayment.mock.calls[0][1]).toEqual({ bookingId: '22222222-2222-4222-8222-222222222222', method: 'ORANGE_MONEY', phone: '+2290197000000' });
   });
 
   it('confirme le paiement et mène au reçu', async () => {
@@ -91,7 +91,7 @@ describe('paiement Mobile Money', () => {
     await fireEvent.press(screen.getByLabelText(/^Payer/));
     expect(await screen.findByText('Paiement confirmé')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Voir le reçu'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/receipt/[paymentId]', params: { paymentId: 'pay1' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/receipt/[paymentId]', params: { paymentId: '55555555-5555-4555-8555-555555555555' } });
   });
 
   it('un délai dépassé bloque le paiement', async () => {
@@ -118,9 +118,9 @@ describe('paiement Mobile Money', () => {
 
 describe('reçu', () => {
   it('affiche le détail et prépare un texte partageable', async () => {
-    useLocalSearchParams.mockReturnValue({ paymentId: 'pay1' });
+    useLocalSearchParams.mockReturnValue({ paymentId: '55555555-5555-4555-8555-555555555555' });
     const receipt = {
-      receiptNumber: 'REC-202601-ABCD1234', issuedAt: '2026-01-01T10:00:00Z', paymentId: 'pay1', status: 'HELD', trip: { id: 't1', from: 'Cotonou', to: 'Porto-Novo', departureAt: '2026-01-02T10:00:00Z', seats: 2, pricePerSeatXof: 1000 },
+      receiptNumber: 'REC-202601-ABCD1234', issuedAt: '2026-01-01T10:00:00Z', paymentId: '55555555-5555-4555-8555-555555555555', status: 'HELD', trip: { id: '11111111-1111-4111-8111-111111111111', from: 'Cotonou', to: 'Porto-Novo', departureAt: '2026-01-02T10:00:00Z', seats: 2, pricePerSeatXof: 1000 },
       passenger: 'Koffi', driver: 'Awa', method: 'MTN_MOMO', payerPhoneMasked: '•• 00', amounts: { subtotalXof: 2000, commissionXof: 200, passengerPaysXof: 2000, driverNetXof: 1800, refundedXof: 500 },
       refunds: [{ id: 'r1', amountXof: 500, processedAt: '2026-01-03T10:00:00Z', reason: 'x' }], payout: null,
     };
@@ -136,7 +136,7 @@ describe('reçu', () => {
 
 describe('annulation par le passager', () => {
   beforeEach(() => {
-    useLocalSearchParams.mockReturnValue({ bookingId: 'b1' });
+    useLocalSearchParams.mockReturnValue({ bookingId: '22222222-2222-4222-8222-222222222222' });
     api.getCancellationPolicy.mockResolvedValue(quote().cancellationPolicy);
     api.getQuote.mockResolvedValue(quote());
   });
@@ -158,7 +158,7 @@ describe('annulation par le passager', () => {
     await fireEvent.press(screen.getByLabelText('Confirmer l’annulation'));
     expect(await screen.findByText('Réservation annulée')).toBeTruthy();
     expect(screen.getByText(/pénalité retenue/)).toBeTruthy();
-    expect(api.cancelReservation).toHaveBeenCalledWith('b1');
+    expect(api.cancelReservation).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222');
   });
 
   it('une réservation en attente de paiement s’annule gratuitement', async () => {
@@ -185,8 +185,8 @@ describe('annulation par le passager', () => {
 
 describe('détail d’une réservation', () => {
   beforeEach(() => {
-    useLocalSearchParams.mockReturnValue({ id: 'b1' });
-    api.getTrip.mockResolvedValue({ id: 't1', driverId: 'd1', status: 'SCHEDULED', vehicle: { brand: 'Toyota', model: 'Yaris', color: 'Gris', plate: 'AB 123' } });
+    useLocalSearchParams.mockReturnValue({ id: '22222222-2222-4222-8222-222222222222' });
+    api.getTrip.mockResolvedValue({ id: '11111111-1111-4111-8111-111111111111', driverId: 'd1', status: 'SCHEDULED', vehicle: { brand: 'Toyota', model: 'Yaris', color: 'Gris', plate: 'AB 123' } });
   });
 
   it('une réservation à payer propose le paiement avec compte à rebours', async () => {
@@ -194,7 +194,7 @@ describe('détail d’une réservation', () => {
     await renderWithClient(<BookingDetail />);
     expect(await screen.findByText(/En attente de ton paiement : il reste/)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Payer maintenant'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/payment/[bookingId]', params: { bookingId: 'b1' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/payment/[bookingId]', params: { bookingId: '22222222-2222-4222-8222-222222222222' } });
   });
 
   it('modifie le nombre de places et explique l’ajustement du paiement', async () => {
@@ -205,23 +205,23 @@ describe('détail d’une réservation', () => {
     await fireEvent.press(screen.getAllByText('3')[0]);
     await fireEvent.press(screen.getByLabelText('Enregistrer'));
     expect(await screen.findByText(/complément de 1.000/)).toBeTruthy();
-    expect(api.changeSeats).toHaveBeenCalledWith('b1', 3);
+    expect(api.changeSeats).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222', 3);
   });
 
   it('un trajet annulé par le conducteur mène aux alternatives', async () => {
     api.reservationDetail.mockResolvedValue(reservation({ status: 'CANCELLED', trip: { ...reservation().trip, status: 'CANCELLED' } }));
     await renderWithClient(<BookingDetail />);
     await fireEvent.press(await screen.findByLabelText('Voir les trajets de remplacement'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/replacement/[bookingId]', params: { bookingId: 'b1' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/replacement/[bookingId]', params: { bookingId: '22222222-2222-4222-8222-222222222222' } });
   });
 
   it('propose l’annulation, l’incident et l’évaluation selon l’état', async () => {
     api.reservationDetail.mockResolvedValue(reservation({ completedAt: '2026-01-02T00:00:00Z' }));
     await renderWithClient(<BookingDetail />);
     await fireEvent.press(await screen.findByLabelText('Annuler la réservation'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/cancel/[bookingId]', params: { bookingId: 'b1' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/cancel/[bookingId]', params: { bookingId: '22222222-2222-4222-8222-222222222222' } });
     await fireEvent.press(screen.getByLabelText('Signaler un incident'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/incident/new', params: { bookingId: 'b1', tripId: 't1' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/incident/new', params: { bookingId: '22222222-2222-4222-8222-222222222222', tripId: '11111111-1111-4111-8111-111111111111' } });
     expect(screen.getByLabelText('Évaluer ce trajet')).toBeTruthy();
   });
 
@@ -240,7 +240,7 @@ describe('mes réservations', () => {
   ];
   beforeEach(() => {
     api.reservationHistory.mockResolvedValue({ total: 3, take: 50, skip: 0, items: list });
-    api.transactionsHistory.mockResolvedValue({ total: 1, take: 100, skip: 0, items: [{ type: 'PAYMENT', status: 'HELD', tripId: 't1', amountXof: 2000 }] });
+    api.transactionsHistory.mockResolvedValue({ total: 1, take: 100, skip: 0, items: [{ type: 'PAYMENT', status: 'HELD', tripId: '11111111-1111-4111-8111-111111111111', amountXof: 2000 }] });
   });
 
   it('classe par onglet, montre le compte à rebours et les montants payés', async () => {
@@ -274,7 +274,7 @@ describe('mes réservations', () => {
 
 describe('résultats de recherche', () => {
   const result = (over: Record<string, unknown> = {}) => ({
-    tripId: 't1', score: 90, factors: [{ code: 'time', value: 1, label: 'Heure proche' }], detourMin: 3, departureAt: future(120), originLabel: 'Cotonou', destinationLabel: 'Porto-Novo',
+    tripId: '11111111-1111-4111-8111-111111111111', score: 90, factors: [{ code: 'time', value: 1, label: 'Heure proche' }], detourMin: 3, departureAt: future(120), originLabel: 'Cotonou', destinationLabel: 'Porto-Novo',
     origin: { lat: 1, lng: 1 }, destination: { lat: 2, lng: 2 }, seatsAvailable: 3, fareXof: 1000, farePerPassengerXof: 1000, totalFareXof: 2000, seatsRequested: 2,
     driver: { id: 'd1', firstName: 'Awa', verified: true, identityVerified: true, rating: 4.6, ratingCount: 12 },
     vehicle: { brand: 'Toyota', model: 'Yaris', color: 'Gris', verified: true, photos: ['https://photos.test/1.jpg'] }, ...over,
@@ -282,7 +282,7 @@ describe('résultats de recherche', () => {
   beforeEach(() => {
     useLocalSearchParams.mockReturnValue({ oLabel: 'Cotonou', oLat: '6.37', oLng: '2.39', dLabel: 'Porto-Novo', dLat: '6.49', dLng: '2.63', at: new Date(Date.now() + 3_600_000).toISOString(), seats: '2' });
     api.searchTripsV2.mockResolvedValue({ results: [result()], canCreateAlert: false });
-    api.getAvailableSeats.mockResolvedValue({ tripId: 't1', status: 'SCHEDULED', seatsTotal: 4, seatsAvailable: 1, full: false, bookable: true, asOf: '' });
+    api.getAvailableSeats.mockResolvedValue({ tripId: '11111111-1111-4111-8111-111111111111', status: 'SCHEDULED', seatsTotal: 4, seatsAvailable: 1, full: false, bookable: true, asOf: '' });
   });
 
   it('affiche prix total, note, badges, véhicule et places restantes en direct', async () => {
@@ -345,23 +345,23 @@ describe('résultats de recherche', () => {
     await fireEvent.press(await screen.findByText('Pourquoi ce trajet ?'));
     expect(screen.getByText('• Heure proche')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(/^Trajet à/));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/trip/[id]', params: { id: 't1', seats: '2' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/trip/[id]', params: { id: '11111111-1111-4111-8111-111111111111', seats: '2' } });
   });
 });
 
 describe('détail du trajet', () => {
   const trip = {
-    id: 't1', driverId: 'd1', originLabel: 'Cotonou', destinationLabel: 'Porto-Novo', departureAt: future(180), seatsTotal: 4, seatsAvailable: 3, status: 'SCHEDULED', fareXof: 1000, notes: null,
+    id: '11111111-1111-4111-8111-111111111111', driverId: 'd1', originLabel: 'Cotonou', destinationLabel: 'Porto-Novo', departureAt: future(180), seatsTotal: 4, seatsAvailable: 3, status: 'SCHEDULED', fareXof: 1000, notes: null,
     preferences: { smoking: false, music: 'LOW' }, waypoints: [{ seq: 0, label: 'Calavi', isMeetingPoint: false }],
     vehicle: { brand: 'Toyota', model: 'Yaris', color: 'Gris', verified: true, photos: ['https://photos.test/1.jpg', 'https://photos.test/2.jpg'] },
     driver: { id: 'd1', firstName: 'Awa', verified: true, identityVerified: true, rating: 4.5, ratingCount: 8 },
   };
   beforeEach(() => {
-    useLocalSearchParams.mockReturnValue({ id: 't1', seats: '2' });
+    useLocalSearchParams.mockReturnValue({ id: '11111111-1111-4111-8111-111111111111', seats: '2' });
     api.getTrip.mockResolvedValue(trip);
     api.getQuote.mockResolvedValue(quote());
     api.getReputation.mockResolvedValue({ rating: 4.5, ratingCount: 8, completedTripsAsDriver: 20, comments: [{ rating: 5, comment: 'Très ponctuelle', createdAt: '' }] });
-    api.getAvailableSeats.mockResolvedValue({ tripId: 't1', status: 'SCHEDULED', seatsTotal: 4, seatsAvailable: 3, full: false, bookable: true, asOf: '' });
+    api.getAvailableSeats.mockResolvedValue({ tripId: '11111111-1111-4111-8111-111111111111', status: 'SCHEDULED', seatsTotal: 4, seatsAvailable: 3, full: false, bookable: true, asOf: '' });
   });
 
   it('montre prix, commission, total, véhicule, conducteur, avis, préférences et politique d’annulation', async () => {
@@ -386,7 +386,7 @@ describe('détail du trajet', () => {
     await renderWithClient(<TripDetail />);
     await fireEvent.press(await screen.findByLabelText('Continuer vers le paiement'));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith({ pathname: '/payment/[bookingId]', params: { bookingId: 'b9' } }));
-    expect(api.createReservation).toHaveBeenCalledWith({ tripId: 't1', seats: 2, pickupLabel: undefined });
+    expect(api.createReservation).toHaveBeenCalledWith({ tripId: '11111111-1111-4111-8111-111111111111', seats: 2, pickupLabel: undefined });
   });
 
   it('un trajet gratuit ne demande aucun paiement', async () => {
@@ -399,7 +399,7 @@ describe('détail du trajet', () => {
   });
 
   it('un trajet complet n’est pas réservable (places en direct)', async () => {
-    api.getAvailableSeats.mockResolvedValue({ tripId: 't1', status: 'SCHEDULED', seatsTotal: 4, seatsAvailable: 0, full: true, bookable: false, asOf: '' });
+    api.getAvailableSeats.mockResolvedValue({ tripId: '11111111-1111-4111-8111-111111111111', status: 'SCHEDULED', seatsTotal: 4, seatsAvailable: 0, full: true, bookable: false, asOf: '' });
     await renderWithClient(<TripDetail />);
     expect(await screen.findByText(/n’est plus disponible à la réservation/)).toBeTruthy();
   });

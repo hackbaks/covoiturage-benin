@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Flash } from '@/components/Flash';
-import { SubmitButton } from '@/components/SubmitButton';
 import { api } from '@/lib/api';
 import { displayName } from '@/lib/format';
 import { AdminRole, canAccess, itemForPath, navFor, ROLE_LABELS } from '@/lib/roles';
@@ -12,11 +11,6 @@ interface Me {
   firstName: string | null;
   lastName: string | null;
   role: AdminRole;
-}
-
-async function logout() {
-  'use server';
-  redirect('/logout');
 }
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -54,8 +48,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="who">
           <div>{displayName(admin)}</div>
           <div className="muted small">{ROLE_LABELS[admin.role]}</div>
-          <form action={logout} style={{ marginTop: '.5rem' }}>
-            <SubmitButton pendingText="…">Se déconnecter</SubmitButton>
+          <form action="/logout" method="post" style={{ marginTop: '.5rem' }}>
+            <button type="submit" className="btn">Se déconnecter</button>
           </form>
         </div>
       </aside>

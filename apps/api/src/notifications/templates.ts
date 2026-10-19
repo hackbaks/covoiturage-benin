@@ -17,6 +17,7 @@ export const CRITICAL_TYPES = new Set([
   'REFUND_DONE',
   'PAYOUT_RECEIVED',
   'PAYOUT_ACCOUNT_REQUIRED',
+  'PAYOUT_ACCOUNT_CHANGED',
   'REPLACEMENT_NO_ALTERNATIVE',
 ]);
 
@@ -63,6 +64,7 @@ const TEMPLATES: Record<string, (p: Payload) => Rendered> = {
   PAYMENT_EXPIRED: () => ({ title: 'Paiement non effectué', body: 'Votre demande a expiré faute de paiement. Rien n’a été débité.' }),
   REFUND_DONE: (p) => ({ title: 'Remboursement effectué', body: `${amount(p.amountXof)} vous ont été remboursés sur votre compte Mobile Money.` }),
   PAYOUT_RECEIVED: (p) => ({ title: 'Reversement reçu', body: `${amount(p.amountXof)} ont été versés sur votre compte Mobile Money.` }),
+  PAYOUT_ACCOUNT_CHANGED: () => ({ title: 'Numéro de reversement modifié', body: 'Votre numéro de reversement a été modifié. Si ce n’est pas vous, contactez le support tout de suite : vos reversements sont retenus pendant le délai de sécurité.' }),
   PAYOUT_ACCOUNT_REQUIRED: () => ({ title: 'Numéro de reversement à vérifier', body: 'Un reversement vous attend. Enregistrez et vérifiez votre numéro Mobile Money de reversement pour le recevoir.' }),
   PAYMENT_DISPUTED: () => ({ title: 'Paiement en litige', body: 'Le reversement est suspendu le temps de l’examen du dossier par notre équipe.' }),
   ALERT_TRIP_AVAILABLE: () => ({ title: 'Un trajet correspond à votre alerte', body: 'Un nouveau trajet compatible vient d’être publié.' }),
@@ -80,6 +82,7 @@ const TEMPLATES: Record<string, (p: Payload) => Rendered> = {
   INCIDENT_UPDATED: (p) => ({ title: 'Suivi de votre incident', body: `Statut : ${INCIDENT_STATUS_LABELS[str(p.status)] ?? 'mis à jour'}.` }),
   INCIDENT_MESSAGE: () => ({ title: 'Nouveau message sur votre incident', body: 'Un message a été ajouté à votre dossier.' }),
   INCIDENT_STAFF_ALERT: () => ({ title: 'Incident à traiter', body: 'Un nouvel incident est à examiner dans le back-office.' }),
+  FREEZE_PATTERN_ALERT: () => ({ title: 'Gels de fonds répétés', body: 'Un conducteur cumule plusieurs gels de fonds sur 30 jours : vérifiez s’il s’agit d’un abus.' }),
   INCIDENT_ESCALATED: () => ({ title: 'Incident escaladé', body: 'Un incident a été escaladé et demande votre attention.' }),
   ADMIN_MESSAGE: (p) => ({ title: str(p.title, 'Message de l’équipe').slice(0, 80), body: str(p.body, '').slice(0, 300) }),
 };

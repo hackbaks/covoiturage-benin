@@ -1,6 +1,7 @@
 import {
   Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { TripStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
@@ -52,6 +53,7 @@ export class TripLifecycleController {
 
   @Post(':id/publish')
   @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @RequireLegal(...DRIVER_DOCUMENTS)
   @UseGuards(LegalGuard)
   publish(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {

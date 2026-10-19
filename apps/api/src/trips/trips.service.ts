@@ -95,9 +95,9 @@ export class TripsService {
   }
 
   /** Anti-détournement : plafond de publications sur 24 h (les brouillons ne comptent pas). */
-  async assertUnderPublicationLimit(userId: string, excludeTripId?: string) {
+  async assertUnderPublicationLimit(userId: string, excludeTripId?: string, db: Prisma.TransactionClient | PrismaService = this.prisma) {
     const limit = await this.settings.maxTripsPer24h();
-    const recent = await this.prisma.trip.count({
+    const recent = await db.trip.count({
       where: {
         driverId: userId,
         recurringId: null,
@@ -107,6 +107,18 @@ export class TripsService {
       },
     });
     if (recent >= limit) throw new UnprocessableEntityException(`Limite de ${limit} trajets publiés par 24 h atteinte`);
+  }
+
+  /** Plafond de brouillons par conducteur : un brouillon déclenche un calcul d'itinéraire facturé. */
+  async assertUnderDraftLimit(userId: string) {
+    const limit = await this.settings.maxTripDrafts();
+    const drafts = await this.prisma.trip.count({ where: { driverId: userId, status: 'DRAFT' } });
+    if (drafts >= limit) throw new UnprocessableEntityException(`Limite de ${limit} brouillons atteinte : publiez ou supprimez-en`);
+  }
+
+  /** Verrou consultatif par conducteur, relâché à la fin de la transaction : sérialise les contrôles de plafond. */
+  async lockDriver(tx: Prisma.TransactionClient, userId: string) {
+    await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`trips-publish:${userId}`}))`);
   }
 
   /** Un trajet ne peut être publié qu'avec un véhicule actif (et vérifié si `vehicles.requireVerified` est vrai). */
@@ -129,9 +141,11 @@ export class TripsService {
       this.assertPublishable(dto.departureAt, dto.flexibleUntil);
       await this.assertUnderPublicationLimit(userId);
       await this.assertVehicleActive(dto.vehicleId);
+    } else {
+      await this.assertUnderDraftLimit(userId);
     }
 
-    const route = await this.maps.route(dto.origin, dto.destination);
+    const route = await this.maps.route(dto.origin, dto.destination, { userId });
     const fareSettings = await this.settings.fare();
     const suggested = suggestFare(route.distanceM, fareSettings);
     const fare = dto.fareXof ?? suggested;
@@ -141,6 +155,11 @@ export class TripsService {
     const id = randomUUID();
     const preferences = cleanPreferences(dto.preferences);
     await this.prisma.$transaction(async (tx) => {
+      // Le contrôle fait plus haut est un filtre rapide ; celui-ci, sous verrou, est le seul fiable face à des créations simultanées.
+      if (!draft) {
+        await this.lockDriver(tx, userId);
+        await this.assertUnderPublicationLimit(userId, undefined, tx);
+      }
       await tx.$executeRaw(Prisma.sql`
       INSERT INTO "Trip" ("id","driverId","vehicleId","originLabel","destinationLabel","origin","destination","route",
         "departureAt","flexibleUntil","seatsTotal","seatsAvailable","maxDetourMin","suggestedFareXof","fareXof","notes",

@@ -13,7 +13,7 @@ jest.mock('expo-image-picker', () => ({
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null, DateTimePickerAndroid: { open: jest.fn() } }));
 jest.mock('../src/api', () => require('../test-utils/setup').createApiMock());
-jest.mock('../src/auth/store', () => ({ useAuth: (select?: (s: unknown) => unknown) => { const s = { user: { id: 'me', phone: '+2290197000000', identityStatus: 'NONE' } }; return select ? select(s) : s; } }));
+jest.mock('../src/auth/store', () => ({ useAuth: (select?: (s: unknown) => unknown) => { const s = { user: { id: '66666666-6666-4666-8666-666666666666', phone: '+2290197000000', identityStatus: 'NONE' } }; return select ? select(s) : s; } }));
 
 import * as routerModule from 'expo-router';
 import * as apiModule from '../src/api';
@@ -55,7 +55,7 @@ describe('publication : formulaire de trajet', () => {
   it('le prix est libre : aucun plafond ni montant recommandé, aperçu de la commission lue côté serveur', async () => {
     api.getCommissionConfig.mockResolvedValue({ commission: { mode: 'PERCENT', value: 12, chargedTo: 'DRIVER' }, paymentsEnabled: true });
     const onSubmit = jest.fn();
-    await renderWithClient(<TripForm mode="create" vehicles={[{ id: 'v1', brand: 'Toyota', model: 'Yaris', seats: 3 }]} error={null} busy={false} onSubmit={onSubmit} />);
+    await renderWithClient(<TripForm mode="create" vehicles={[{ id: '44444444-4444-4444-8444-444444444444', brand: 'Toyota', model: 'Yaris', seats: 3 }]} error={null} busy={false} onSubmit={onSubmit} />);
     expect(screen.getByText(/sans minimum ni maximum/)).toBeTruthy();
     expect(screen.queryByText(/plafond/i)).toBeNull();
     expect(screen.queryByText(/recommandé/i)).toBeNull();
@@ -68,13 +68,13 @@ describe('publication : formulaire de trajet', () => {
   it('transmet l’état et le mode (brouillon ou publication)', async () => {
     api.getCommissionConfig.mockResolvedValue({ commission: { mode: 'PERCENT', value: 10, chargedTo: 'DRIVER' }, paymentsEnabled: true });
     const onSubmit = jest.fn();
-    await renderWithClient(<TripForm mode="create" vehicles={[{ id: 'v1', brand: 'Toyota', model: 'Yaris', seats: 3 }]} error="Oups" busy={false} onSubmit={onSubmit} />);
+    await renderWithClient(<TripForm mode="create" vehicles={[{ id: '44444444-4444-4444-8444-444444444444', brand: 'Toyota', model: 'Yaris', seats: 3 }]} error="Oups" busy={false} onSubmit={onSubmit} />);
     expect(screen.getByText('Oups')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Prix par passager (FCFA)'), '500');
     await fireEvent.press(screen.getByText('Fumeurs acceptés'));
     await fireEvent.press(screen.getByText('Musique douce'));
     await fireEvent.press(screen.getByLabelText('Enregistrer en brouillon'));
-    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ fare: '500', preferences: { smoking: true, music: 'LOW' }, vehicle: { id: 'v1', seats: 3 } }), true);
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ fare: '500', preferences: { smoking: true, music: 'LOW' }, vehicle: { id: '44444444-4444-4444-8444-444444444444', seats: 3 } }), true);
     await fireEvent.press(screen.getByText('Musique douce')); // second appui : préférence retirée
     await fireEvent.press(screen.getByLabelText('Publier le trajet'));
     expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ preferences: { smoking: true } }), false);
@@ -109,7 +109,7 @@ describe('publication : formulaire de trajet', () => {
 });
 
 describe('Mes trajets', () => {
-  const item = (over: Record<string, unknown> = {}) => ({ id: 't1', originLabel: 'Cotonou', destinationLabel: 'Porto-Novo', departureAt: future(300), status: 'SCHEDULED', seatsTotal: 3, seatsAvailable: 1, fareXof: 1000, ...over });
+  const item = (over: Record<string, unknown> = {}) => ({ id: '11111111-1111-4111-8111-111111111111', originLabel: 'Cotonou', destinationLabel: 'Porto-Novo', departureAt: future(300), status: 'SCHEDULED', seatsTotal: 3, seatsAvailable: 1, fareXof: 1000, ...over });
   beforeEach(() => {
     api.listMyTrips.mockImplementation(async (q: { status?: string }) => ({ total: 1, take: 20, skip: 0, items: q.status === 'DRAFT' ? [item({ id: 'd1', status: 'DRAFT', fareXof: null })] : [item()] }));
     api.tripsHistory.mockResolvedValue({ total: 1, take: 20, skip: 0, items: [item({ id: 'p1', status: 'COMPLETED', passengerCount: 2, seatsBooked: 2 })] });
@@ -120,7 +120,7 @@ describe('Mes trajets', () => {
     await renderWithClient(<DriverTrips />);
     await screen.findByText(/Cotonou → Porto-Novo/);
     await fireEvent.press(screen.getByLabelText('Modifier'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/driver/trip-edit/[id]', params: { id: 't1' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/driver/trip-edit/[id]', params: { id: '11111111-1111-4111-8111-111111111111' } });
   });
 
   it('brouillons : publier ; passés : revenus et archivage', async () => {
@@ -144,7 +144,7 @@ describe('Mes trajets', () => {
     await renderWithClient(<DriverTrips />);
     await screen.findByText(/Cotonou → Porto-Novo/);
     await fireEvent.press(screen.getByLabelText('Supprimer'));
-    await waitFor(() => expect(api.deleteTrip).toHaveBeenCalledWith('t1'));
+    await waitFor(() => expect(api.deleteTrip).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111'));
     alert.mockRestore();
   });
 
@@ -159,8 +159,8 @@ describe('Mes trajets', () => {
 
 describe('annulation par le conducteur', () => {
   it('avertit, compte les passagers concernés puis annule', async () => {
-    useLocalSearchParams.mockReturnValue({ id: 't1' });
-    api.getTrip.mockResolvedValue({ id: 't1', originLabel: 'A', destinationLabel: 'B', departureAt: future(60), status: 'SCHEDULED' });
+    useLocalSearchParams.mockReturnValue({ id: '11111111-1111-4111-8111-111111111111' });
+    api.getTrip.mockResolvedValue({ id: '11111111-1111-4111-8111-111111111111', originLabel: 'A', destinationLabel: 'B', departureAt: future(60), status: 'SCHEDULED' });
     api.tripBookings.mockResolvedValue([{ id: 'b', status: 'ACCEPTED', seats: 2 }, { id: 'c', status: 'PENDING', seats: 1 }, { id: 'd', status: 'REJECTED', seats: 4 }]);
     api.cancelTrip.mockResolvedValue({ cancelled: true, notified: 2 });
     await renderWithClient(<DriverCancel />);
@@ -174,7 +174,7 @@ describe('annulation par le conducteur', () => {
 
 describe('remplacement', () => {
   const offer = { id: 'o1', tripId: 't2', status: 'OFFERED', originLabel: 'Cotonou', destinationLabel: 'Porto-Novo', departureAt: future(100), seatsAvailable: 2, fareXof: 800, driverFirstName: 'Kossi', driverRating: 4.2 };
-  beforeEach(() => useLocalSearchParams.mockReturnValue({ bookingId: 'b1' }));
+  beforeEach(() => useLocalSearchParams.mockReturnValue({ bookingId: '22222222-2222-4222-8222-222222222222' }));
 
   it('accepter une alternative', async () => {
     api.searchAlternatives.mockResolvedValue([offer]);
@@ -183,7 +183,7 @@ describe('remplacement', () => {
     expect(await screen.findByText('1 proposition')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Accepter ce trajet'));
     expect(await screen.findByText(/basculé\(e\)/)).toBeTruthy();
-    expect(api.transferReservation).toHaveBeenCalledWith('b1', 'o1');
+    expect(api.transferReservation).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222', 'o1');
   });
 
   it('demander le remboursement (avec confirmation) et contacter le support', async () => {
@@ -193,7 +193,7 @@ describe('remplacement', () => {
     await renderWithClient(<Replacement />);
     expect(await screen.findByText('Aucune alternative trouvée')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Contacter le support'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/incident/new', params: { bookingId: 'b1', category: 'BOOKING_DISPUTE' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/incident/new', params: { bookingId: '22222222-2222-4222-8222-222222222222', category: 'BOOKING_DISPUTE' } });
     await fireEvent.press(screen.getByLabelText('Demander le remboursement'));
     expect(await screen.findByText(/Remboursement intégral demandé/)).toBeTruthy();
     alert.mockRestore();
@@ -209,7 +209,7 @@ describe('remplacement', () => {
 });
 
 describe('notifications', () => {
-  const n = (over: Record<string, unknown> = {}) => ({ id: 'n1', type: 'PAYMENT_CONFIRMED', title: 'Paiement confirmé', body: 'Merci', payload: { bookingId: 'b1' }, readAt: null, archivedAt: null, createdAt: '2026-01-01T10:00:00Z', ...over });
+  const n = (over: Record<string, unknown> = {}) => ({ id: 'n1', type: 'PAYMENT_CONFIRMED', title: 'Paiement confirmé', body: 'Merci', payload: { bookingId: '22222222-2222-4222-8222-222222222222' }, readAt: null, archivedAt: null, createdAt: '2026-01-01T10:00:00Z', ...over });
 
   it('liste, filtre les non lues, marque et archive', async () => {
     api.listNotifications.mockResolvedValue([n(), n({ id: 'n2', title: 'Déjà vue', readAt: '2026-01-01T11:00:00Z' }), n({ id: 'n3', title: 'Archivée', archivedAt: 'x' })]);
@@ -236,7 +236,7 @@ describe('notifications', () => {
     api.markNotificationRead.mockResolvedValue({});
     await renderWithClient(<Notifications />);
     await fireEvent.press(await screen.findByLabelText(/Non lue : Paiement confirmé/));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/booking/[id]', params: { id: 'b1' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/booking/[id]', params: { id: '22222222-2222-4222-8222-222222222222' } });
     await waitFor(() => expect(api.markNotificationRead).toHaveBeenCalledWith('n1'));
   });
 
@@ -265,8 +265,8 @@ describe('notifications', () => {
 
 describe('incidents', () => {
   it('refuse une description trop courte, envoie avec catégorie et gravité', async () => {
-    useLocalSearchParams.mockReturnValue({ bookingId: 'b1', tripId: 't1', category: 'PAYMENT' });
-    api.createIncident.mockResolvedValue({ id: 'i1' });
+    useLocalSearchParams.mockReturnValue({ bookingId: '22222222-2222-4222-8222-222222222222', tripId: '11111111-1111-4111-8111-111111111111', category: 'PAYMENT' });
+    api.createIncident.mockResolvedValue({ id: '33333333-3333-4333-8333-333333333333' });
     await renderWithClient(<NewIncident />);
     await fireEvent.press(screen.getByLabelText('Envoyer le signalement'));
     expect(await screen.findByText(/au moins 10 caractères/)).toBeTruthy();
@@ -274,8 +274,8 @@ describe('incidents', () => {
     await fireEvent.press(screen.getByText('Critique'));
     await fireEvent.changeText(screen.getByLabelText('Description'), 'Double débit constaté ce matin');
     await fireEvent.press(screen.getByLabelText('Envoyer le signalement'));
-    await waitFor(() => expect(api.createIncident).toHaveBeenCalledWith({ category: 'PAYMENT', severity: 'CRITICAL', description: 'Double débit constaté ce matin', bookingId: 'b1', tripId: 't1', attachments: undefined }));
-    expect(router.replace).toHaveBeenCalledWith({ pathname: '/incident/[id]', params: { id: 'i1' } });
+    await waitFor(() => expect(api.createIncident).toHaveBeenCalledWith({ category: 'PAYMENT', severity: 'CRITICAL', description: 'Double débit constaté ce matin', bookingId: '22222222-2222-4222-8222-222222222222', tripId: '11111111-1111-4111-8111-111111111111', attachments: undefined }));
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/incident/[id]', params: { id: '33333333-3333-4333-8333-333333333333' } });
   });
 
   it('ajoute une pièce jointe (envoi présigné)', async () => {
@@ -294,20 +294,20 @@ describe('incidents', () => {
   });
 
   it('suivi : statut, échanges avec l’équipe, envoi d’un message', async () => {
-    useLocalSearchParams.mockReturnValue({ id: 'i1' });
-    api.getIncident.mockResolvedValue({ id: 'i1', category: 'PAYMENT', severity: 'MEDIUM', status: 'IN_REVIEW', description: 'Double débit', createdAt: '2026-01-01T10:00:00Z', messages: [{ id: 'm1', authorRole: 'TEAM', body: 'Nous vérifions', createdAt: '2026-01-01T11:00:00Z' }] });
+    useLocalSearchParams.mockReturnValue({ id: '33333333-3333-4333-8333-333333333333' });
+    api.getIncident.mockResolvedValue({ id: '33333333-3333-4333-8333-333333333333', category: 'PAYMENT', severity: 'MEDIUM', status: 'IN_REVIEW', description: 'Double débit', createdAt: '2026-01-01T10:00:00Z', messages: [{ id: 'm1', authorRole: 'TEAM', body: 'Nous vérifions', createdAt: '2026-01-01T11:00:00Z' }] });
     api.sendIncidentMessage.mockResolvedValue({});
     await renderWithClient(<IncidentDetail />);
     expect(await screen.findByText('En cours d’examen')).toBeTruthy();
     expect(screen.getByText('Nous vérifions')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Ton message'), 'Merci');
     await fireEvent.press(screen.getByLabelText('Envoyer'));
-    await waitFor(() => expect(api.sendIncidentMessage).toHaveBeenCalledWith('i1', 'Merci'));
+    await waitFor(() => expect(api.sendIncidentMessage).toHaveBeenCalledWith('33333333-3333-4333-8333-333333333333', 'Merci'));
   });
 
   it('un signalement résolu n’accepte plus de message', async () => {
-    useLocalSearchParams.mockReturnValue({ id: 'i1' });
-    api.getIncident.mockResolvedValue({ id: 'i1', category: 'OTHER', severity: 'LOW', status: 'RESOLVED', description: 'x', createdAt: '2026-01-01T10:00:00Z', resolution: 'Remboursé' });
+    useLocalSearchParams.mockReturnValue({ id: '33333333-3333-4333-8333-333333333333' });
+    api.getIncident.mockResolvedValue({ id: '33333333-3333-4333-8333-333333333333', category: 'OTHER', severity: 'LOW', status: 'RESOLVED', description: 'x', createdAt: '2026-01-01T10:00:00Z', resolution: 'Remboursé' });
     await renderWithClient(<IncidentDetail />);
     expect(await screen.findByText('Remboursé')).toBeTruthy();
     expect(screen.queryByLabelText('Ton message')).toBeNull();
@@ -388,14 +388,14 @@ describe('identité', () => {
 });
 
 describe('véhicules', () => {
-  const detail = (over: Record<string, unknown> = {}) => ({ id: 'v1', plate: 'AB 1234', brand: 'Toyota', model: 'Yaris', color: 'Gris', seats: 3, verification: 'PENDING', verified: false, photos: [{ id: 'p1', position: 0, url: 'https://x/1.jpg' }], ...over });
+  const detail = (over: Record<string, unknown> = {}) => ({ id: '44444444-4444-4444-8444-444444444444', plate: 'AB 1234', brand: 'Toyota', model: 'Yaris', color: 'Gris', seats: 3, verification: 'PENDING', verified: false, photos: [{ id: 'p1', position: 0, url: 'https://x/1.jpg' }], ...over });
 
   it('liste avec statut de vérification', async () => {
-    api.listMyVehicles.mockResolvedValue([{ id: 'v1', plate: 'AB 1234', brand: 'Toyota', model: 'Yaris', color: 'Gris', seats: 3, verification: 'VERIFIED' }]);
+    api.listMyVehicles.mockResolvedValue([{ id: '44444444-4444-4444-8444-444444444444', plate: 'AB 1234', brand: 'Toyota', model: 'Yaris', color: 'Gris', seats: 3, verification: 'VERIFIED' }]);
     await renderWithClient(<Vehicles />);
     expect(await screen.findByText('Véhicule vérifié')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Véhicule Toyota Yaris'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/driver/vehicle/[id]', params: { id: 'v1' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/driver/vehicle/[id]', params: { id: '44444444-4444-4444-8444-444444444444' } });
   });
 
   it('liste vide', async () => {
@@ -405,7 +405,7 @@ describe('véhicules', () => {
   });
 
   it('plaque modifiable avant vérification ; ajout et retrait de photos', async () => {
-    useLocalSearchParams.mockReturnValue({ id: 'v1' });
+    useLocalSearchParams.mockReturnValue({ id: '44444444-4444-4444-8444-444444444444' });
     const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.[1]?.onPress?.());
     api.getVehicle.mockResolvedValue(detail());
     api.vehicleVerification.mockResolvedValue({ photoCount: 1 });
@@ -419,16 +419,16 @@ describe('véhicules', () => {
     expect(screen.getByLabelText('Plaque d’immatriculation').props.editable).toBe(true);
     await fireEvent.changeText(screen.getByLabelText('Couleur'), 'Noir');
     await fireEvent.press(screen.getByLabelText('Enregistrer'));
-    await waitFor(() => expect(api.updateVehicle).toHaveBeenCalledWith('v1', expect.objectContaining({ color: 'Noir', plate: 'AB 1234' })));
+    await waitFor(() => expect(api.updateVehicle).toHaveBeenCalledWith('44444444-4444-4444-8444-444444444444', expect.objectContaining({ color: 'Noir', plate: 'AB 1234' })));
     await fireEvent.press(screen.getByLabelText('Ajouter une photo'));
-    await waitFor(() => expect(api.addVehiclePhotos).toHaveBeenCalledWith('v1', ['vehicles/u/v1/1.jpg']));
+    await waitFor(() => expect(api.addVehiclePhotos).toHaveBeenCalledWith('44444444-4444-4444-8444-444444444444', ['vehicles/u/v1/1.jpg']));
     await fireEvent.press(screen.getByLabelText('Retirer la photo 1'));
-    await waitFor(() => expect(api.removeVehiclePhoto).toHaveBeenCalledWith('v1', 'p1'));
+    await waitFor(() => expect(api.removeVehiclePhoto).toHaveBeenCalledWith('44444444-4444-4444-8444-444444444444', 'p1'));
     alert.mockRestore();
   });
 
   it('plaque figée une fois le véhicule vérifié, avertissement si l’identité change', async () => {
-    useLocalSearchParams.mockReturnValue({ id: 'v1' });
+    useLocalSearchParams.mockReturnValue({ id: '44444444-4444-4444-8444-444444444444' });
     api.getVehicle.mockResolvedValue(detail({ verification: 'VERIFIED', verified: true }));
     api.vehicleVerification.mockResolvedValue({ photoCount: 1 });
     api.updateVehicle.mockResolvedValue({});
@@ -443,7 +443,7 @@ describe('véhicules', () => {
   });
 
   it('refuse une saisie invalide', async () => {
-    useLocalSearchParams.mockReturnValue({ id: 'v1' });
+    useLocalSearchParams.mockReturnValue({ id: '44444444-4444-4444-8444-444444444444' });
     api.getVehicle.mockResolvedValue(detail());
     api.vehicleVerification.mockResolvedValue({ photoCount: 0 });
     await renderWithClient(<VehicleScreen />);
@@ -457,7 +457,7 @@ describe('véhicules', () => {
 
 describe('évaluations', () => {
   it('liste, critères et contestation d’une évaluation reçue', async () => {
-    useLocalSearchParams.mockReturnValue({ userId: 'me' });
+    useLocalSearchParams.mockReturnValue({ userId: '66666666-6666-4666-8666-666666666666' });
     api.ratingSummary.mockResolvedValue({ average: 4.5, count: 2, distribution: {}, criteria: { punctuality: 4.5, respect: null }, recentComments: [] });
     api.userRatings.mockResolvedValue({ total: 1, take: 20, skip: 0, items: [{ id: 'r1', rating: 2, comment: 'Retard', createdAt: '2026-01-01T00:00:00Z', authorFirstName: 'Koffi', fromRole: 'PASSENGER' }] });
     api.disputeRating.mockResolvedValue({ disputed: true });
@@ -473,7 +473,7 @@ describe('évaluations', () => {
   });
 
   it('on ne conteste pas l’évaluation d’un autre membre', async () => {
-    useLocalSearchParams.mockReturnValue({ userId: 'other' });
+    useLocalSearchParams.mockReturnValue({ userId: '77777777-7777-4777-8777-777777777777' });
     api.ratingSummary.mockResolvedValue({ average: null, count: 0, distribution: {}, criteria: {}, recentComments: [] });
     api.userRatings.mockResolvedValue({ total: 1, take: 20, skip: 0, items: [{ id: 'r1', rating: 5, comment: null, createdAt: '2026-01-01T00:00:00Z', authorFirstName: null, fromRole: 'DRIVER' }] });
     await renderWithClient(<Ratings />);
@@ -482,7 +482,7 @@ describe('évaluations', () => {
   });
 
   it('évaluation d’un trajet : les 5 critères + conduite pour un passager', async () => {
-    useLocalSearchParams.mockReturnValue({ bookingId: 'b1' });
+    useLocalSearchParams.mockReturnValue({ bookingId: '22222222-2222-4222-8222-222222222222' });
     api.reservationDetail.mockResolvedValue(reservation({ driver: { id: 'd1', firstName: 'Awa' } }));
     api.rateBooking.mockResolvedValue({});
     await renderWithClient(<Review />);
@@ -493,7 +493,7 @@ describe('évaluations', () => {
     await fireEvent.press(screen.getAllByText('4 ★')[1]);
     await fireEvent.press(screen.getByLabelText('Envoyer mon avis'));
     expect(await screen.findByText('Merci !')).toBeTruthy();
-    expect(api.rateBooking.mock.calls[0]).toEqual(['b1', { rating: 5, punctuality: 4, comment: undefined }]);
+    expect(api.rateBooking.mock.calls[0]).toEqual(['22222222-2222-4222-8222-222222222222', { rating: 5, punctuality: 4, comment: undefined }]);
   });
 
   it('un conducteur n’évalue pas la conduite', () => {

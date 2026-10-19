@@ -1,7 +1,11 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { isOwnedStorageKey } from '../storage/storage-keys';
 import { StorageService } from '../storage/storage.service';
+
+/** Une suppression de compte exige une connexion par code datant de moins de 10 minutes. */
+const DELETE_MAX_AUTH_AGE_MS = 10 * 60_000;
 
 const PROFILE_SELECT = {
   id: true,
@@ -25,6 +29,8 @@ function withIdentityBadge<T extends { identityStatus: string }>(profile: T): T 
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
@@ -55,7 +61,7 @@ export class UsersService {
   }
 
   async setPhoto(id: string, storageKey: string) {
-    if (!storageKey.startsWith(`users/${id}/`)) throw new ForbiddenException();
+    if (!isOwnedStorageKey(storageKey, 'users', id)) throw new ForbiddenException();
     if (!(await this.storage.headValidated(storageKey, ['image/jpeg', 'image/png']))) {
       throw new BadRequestException('Photo introuvable ou invalide (JPEG ou PNG, 5 Mo max)');
     }
@@ -74,40 +80,53 @@ export class UsersService {
   /**
    * Suppression du compte : les données personnelles sont effacées, l'historique des trajets
    * est conservé sous une identité anonyme (les autres participants gardent leurs réservations).
+   * Tout se fait dans une seule transaction (y compris le contrôle des trajets à venir) ; les fichiers du stockage
+   * ne sont supprimés qu'ensuite : un échec de stockage ne peut pas laisser une base à moitié effacée.
+   * Les messages échangés sont conservés 365 jours puis purgés (docs/SECURITE.md).
    */
-  async deleteAccount(id: string) {
-    const [trips, bookings] = await Promise.all([
-      this.prisma.trip.count({ where: { driverId: id, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } } }),
-      this.prisma.booking.count({
-        where: { passengerId: id, status: { in: ['PENDING', 'ACCEPTED'] }, trip: { status: { in: ['SCHEDULED', 'IN_PROGRESS'] } } },
-      }),
-    ]);
-    if (trips + bookings > 0) {
-      throw new ConflictException('Annulez vos trajets et réservations à venir avant de supprimer le compte');
+  async deleteAccount(id: string, sessionId: string): Promise<void> {
+    const session = await this.prisma.authSession.findUnique({ where: { id: sessionId }, select: { authenticatedAt: true } });
+    if (!session) throw new ForbiddenException();
+    if (Date.now() - session.authenticatedAt.getTime() > DELETE_MAX_AUTH_AGE_MS) {
+      throw new ForbiddenException({ message: 'Reconnexion requise', code: 'REAUTH_REQUIRED' });
     }
 
-    // Pièces d'identité et documents : supprimés du stockage puis de la base.
-    const [docs, user, identity, vehiclePhotos] = await Promise.all([
-      this.prisma.driverDocument.findMany({ where: { driverId: id }, select: { storageKey: true } }),
-      this.prisma.user.findUnique({ where: { id }, select: { photoKey: true } }),
-      this.prisma.identityVerification.findMany({ where: { userId: id }, select: { storageKey: true } }),
-      this.prisma.vehiclePhoto.findMany({ where: { vehicle: { driverId: id } }, select: { storageKey: true } }),
-    ]);
-    const keys = [
-      ...docs.map((d) => d.storageKey),
-      ...identity.map((d) => d.storageKey),
-      ...vehiclePhotos.map((p) => p.storageKey),
-      ...(user?.photoKey ? [user.photoKey] : []),
-    ];
-    await Promise.all(keys.map((k) => this.storage.delete(k)));
+    const keys = await this.prisma.$transaction(async (tx) => {
+      const [trips, bookings] = await Promise.all([
+        tx.trip.count({ where: { driverId: id, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } } }),
+        tx.booking.count({
+          where: { passengerId: id, status: { in: ['PENDING', 'ACCEPTED'] }, trip: { status: { in: ['SCHEDULED', 'IN_PROGRESS'] } } },
+        }),
+      ]);
+      if (trips + bookings > 0) throw new ConflictException('Annulez vos trajets et réservations à venir avant de supprimer le compte');
 
-    await this.prisma.$transaction([
-      this.prisma.authSession.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } }),
-      this.prisma.deviceToken.deleteMany({ where: { userId: id } }),
-      this.prisma.driverDocument.deleteMany({ where: { driverId: id } }),
-      this.prisma.identityVerification.deleteMany({ where: { userId: id } }),
-      this.prisma.vehiclePhoto.deleteMany({ where: { vehicle: { driverId: id } } }),
-      this.prisma.user.update({
+      const [docs, user, identity, vehiclePhotos, vehicles] = await Promise.all([
+        tx.driverDocument.findMany({ where: { driverId: id }, select: { storageKey: true } }),
+        tx.user.findUnique({ where: { id }, select: { photoKey: true } }),
+        tx.identityVerification.findMany({ where: { userId: id }, select: { storageKey: true } }),
+        tx.vehiclePhoto.findMany({ where: { vehicle: { driverId: id } }, select: { storageKey: true } }),
+        tx.vehicle.findMany({ where: { driverId: id }, select: { id: true } }),
+      ]);
+
+      await tx.authSession.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await tx.deviceToken.deleteMany({ where: { userId: id } });
+      await tx.notification.deleteMany({ where: { userId: id } });
+      await tx.savedSearch.deleteMany({ where: { userId: id } });
+      await tx.payoutAccount.deleteMany({ where: { userId: id } });
+      await tx.driverDocument.deleteMany({ where: { driverId: id } });
+      await tx.identityVerification.deleteMany({ where: { userId: id } });
+      await tx.vehiclePhoto.deleteMany({ where: { vehicle: { driverId: id } } });
+      // La plaque est unique et personnelle : jeton aléatoire ; l'historique des trajets garde un véhicule anonyme.
+      for (const v of vehicles) {
+        await tx.vehicle.update({
+          where: { id: v.id },
+          data: { plate: `deleted-${randomUUID()}`, brand: '', model: '', color: '', active: false, rejectionReason: null },
+        });
+      }
+      await tx.review.updateMany({ where: { authorId: id }, data: { comment: null } });
+      await tx.review.updateMany({ where: { targetId: id }, data: { disputeReason: null } });
+      await tx.driver.updateMany({ where: { userId: id }, data: { rejectionReason: null } });
+      await tx.user.update({
         where: { id },
         data: {
           status: 'DELETED',
@@ -119,8 +138,18 @@ export class UsersService {
           identityStatus: 'NONE',
           identityVerifiedAt: null,
         },
-      }),
-      this.prisma.auditLog.create({ data: { actorId: id, action: 'ACCOUNT_DELETED', targetType: 'User', targetId: id } }),
-    ]);
+      });
+      await tx.auditLog.create({ data: { actorId: id, action: 'ACCOUNT_DELETED', targetType: 'User', targetId: id } });
+
+      return [
+        ...docs.map((d) => d.storageKey),
+        ...identity.map((d) => d.storageKey),
+        ...vehiclePhotos.map((p) => p.storageKey),
+        ...(user?.photoKey ? [user.photoKey] : []),
+      ];
+    });
+
+    // Fichiers après la base : un objet orphelin éventuel est expiré par la règle de cycle de vie du bucket.
+    await Promise.all(keys.map((k) => this.storage.delete(k).catch((e: Error) => this.logger.warn(`Fichier non supprimé : ${e.message}`))));
   }
 }

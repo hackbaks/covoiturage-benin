@@ -1,4 +1,5 @@
 import type { AxiosInstance } from 'axios';
+import { uuidSegment } from '../lib/ids';
 import { apiClient } from './instance';
 import type { AppNotification, Incident, IncidentCategory, IncidentMessage, IncidentSeverity, NotificationPreferences, PresignedUpload, ReplacementOffer } from './types';
 
@@ -37,9 +38,9 @@ export function normalizeNotification(raw: unknown): AppNotification | null {
 // ---- Notifications
 export const listNotifications = async (): Promise<AppNotification[]> =>
   toList(await data<unknown>(h().get('/notifications'))).map(normalizeNotification).filter((n): n is AppNotification => n !== null);
-export const markNotificationRead = (id: string) => h().post(`/notifications/${id}/read`);
-export const markNotificationUnread = (id: string) => h().post(`/notifications/${id}/unread`);
-export const archiveNotification = (id: string) => h().post(`/notifications/${id}/archive`);
+export const markNotificationRead = (id: string) => h().post(`/notifications/${uuidSegment(id)}/read`);
+export const markNotificationUnread = (id: string) => h().post(`/notifications/${uuidSegment(id)}/unread`);
+export const archiveNotification = (id: string) => h().post(`/notifications/${uuidSegment(id)}/archive`);
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   disabledTypes: [],
@@ -98,8 +99,8 @@ export function normalizeIncident(raw: unknown): Incident {
   return { ...(r as unknown as Incident), description: str(r.description), messages };
 }
 export const listIncidents = async () => toList(await data<unknown>(h().get('/incidents'))).map(normalizeIncident);
-export const getIncident = async (id: string) => normalizeIncident(await data<unknown>(h().get(`/incidents/${id}`)));
-export const sendIncidentMessage = (id: string, body: string) => data<unknown>(h().post(`/incidents/${id}/message`, { body }));
+export const getIncident = async (id: string) => normalizeIncident(await data<unknown>(h().get(`/incidents/${uuidSegment(id)}`)));
+export const sendIncidentMessage = (id: string, body: string) => data<unknown>(h().post(`/incidents/${uuidSegment(id)}/message`, { body }));
 
 export const incidentUploadUrl = (contentType: 'image/jpeg' | 'image/png' | 'application/pdf') => data<PresignedUpload>(h().post('/incidents/upload-url', { contentType }));
 
@@ -125,8 +126,8 @@ export function normalizeOffer(raw: unknown): ReplacementOffer | null {
 }
 
 export const searchAlternatives = async (bookingId: string): Promise<ReplacementOffer[]> =>
-  toList(await data<unknown>(h().get(`/trips/search-alternatives/${bookingId}`))).map(normalizeOffer).filter((o): o is ReplacementOffer => o !== null).slice(0, 3);
+  toList(await data<unknown>(h().get(`/trips/search-alternatives/${uuidSegment(bookingId)}`))).map(normalizeOffer).filter((o): o is ReplacementOffer => o !== null).slice(0, 3);
 /** POST /reservations/:id/transfer { offerId } : bascule la réservation (un complément éventuel exige un consentement explicite). */
-export const transferReservation = (bookingId: string, offerId: string) => data<unknown>(h().post(`/reservations/${bookingId}/transfer`, { offerId }));
+export const transferReservation = (bookingId: string, offerId: string) => data<unknown>(h().post(`/reservations/${uuidSegment(bookingId)}/transfer`, { offerId }));
 /** POST /reservations/:id/replacement-refund : remboursement intégral à la place d'un trajet de remplacement. */
-export const requestReplacementRefund = (bookingId: string) => data<unknown>(h().post(`/reservations/${bookingId}/replacement-refund`));
+export const requestReplacementRefund = (bookingId: string) => data<unknown>(h().post(`/reservations/${uuidSegment(bookingId)}/replacement-refund`));

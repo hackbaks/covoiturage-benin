@@ -7,7 +7,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, d
 jest.mock('../src/api', () => require('../test-utils/setup').createApiMock());
 jest.mock('../src/auth/store', () => ({
   useAuth: (select?: (s: unknown) => unknown) => {
-    const s = { user: { id: 'me', firstName: 'Koffi', lastName: null, phone: '+2290197000000', identityStatus: 'VERIFIED', identityVerified: true }, signOut: jest.fn() };
+    const s = { user: { id: '66666666-6666-4666-8666-666666666666', firstName: 'Koffi', lastName: null, phone: '+2290197000000', identityStatus: 'VERIFIED', identityVerified: true }, signOut: jest.fn() };
     return select ? select(s) : s;
   },
 }));
@@ -56,7 +56,7 @@ describe('profil et conduire', () => {
     await fireEvent.press(screen.getByLabelText('Voir ma vérification'));
     expect(router.push).toHaveBeenCalledWith('/identity');
     await fireEvent.press(screen.getByLabelText('Mes évaluations'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/ratings/[userId]', params: { userId: 'me' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/ratings/[userId]', params: { userId: '66666666-6666-4666-8666-666666666666' } });
     await fireEvent.press(screen.getByLabelText('Transactions'));
     expect(router.push).toHaveBeenCalledWith('/transactions');
     await fireEvent.press(screen.getByLabelText('Mes signalements'));
@@ -64,7 +64,7 @@ describe('profil et conduire', () => {
   });
 
   it('conduire : accès aux trajets, véhicules et reversements', async () => {
-    api.getDriver.mockResolvedValue({ userId: 'me', verificationStatus: 'VERIFIED', rejectionReason: null, suspended: false, documents: [], vehicles: [], eligibility: { eligible: true, reasons: [] } });
+    api.getDriver.mockResolvedValue({ userId: '66666666-6666-4666-8666-666666666666', verificationStatus: 'VERIFIED', rejectionReason: null, suspended: false, documents: [], vehicles: [], eligibility: { eligible: true, reasons: [] } });
     api.listMyTrips.mockResolvedValue({ total: 0, items: [] });
     api.myRecurring = jest.fn();
     await renderWithClient(<Drive />);
@@ -79,12 +79,12 @@ describe('profil et conduire', () => {
 
 describe('signalements', () => {
   it('liste et création', async () => {
-    api.listIncidents.mockResolvedValue([{ id: 'i1', category: 'FRAUD', severity: 'LOW', status: 'OPEN', description: 'x'.repeat(200), createdAt: '2026-01-01T10:00:00Z' }]);
+    api.listIncidents.mockResolvedValue([{ id: '33333333-3333-4333-8333-333333333333', category: 'FRAUD', severity: 'LOW', status: 'OPEN', description: 'x'.repeat(200), createdAt: '2026-01-01T10:00:00Z' }]);
     await renderWithClient(<Incidents />);
     expect(await screen.findByText('Reçu')).toBeTruthy();
     expect(screen.getByText(`${'x'.repeat(117)}…`)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Signalement Fraude présumée'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/incident/[id]', params: { id: 'i1' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/incident/[id]', params: { id: '33333333-3333-4333-8333-333333333333' } });
     await fireEvent.press(screen.getByLabelText('Nouveau signalement'));
     expect(router.push).toHaveBeenCalledWith('/incident/new');
   });
@@ -113,9 +113,9 @@ describe('recherche : recherches sauvegardées', () => {
 
 describe('modification et création de trajet', () => {
   it('modifie un trajet publié avec un prix libre', async () => {
-    useLocalSearchParams.mockReturnValue({ id: 't1' });
+    useLocalSearchParams.mockReturnValue({ id: '11111111-1111-4111-8111-111111111111' });
     api.getCommissionConfig.mockResolvedValue({ commission: { mode: 'PERCENT', value: 10, chargedTo: 'DRIVER' }, paymentsEnabled: true });
-    api.getTrip.mockResolvedValue({ id: 't1', originLabel: 'A', destinationLabel: 'B', departureAt: future(600), seatsTotal: 3, seatsAvailable: 3, maxDetourMin: 10, fareXof: 500, notes: null, status: 'SCHEDULED', preferences: { pets: true } });
+    api.getTrip.mockResolvedValue({ id: '11111111-1111-4111-8111-111111111111', originLabel: 'A', destinationLabel: 'B', departureAt: future(600), seatsTotal: 3, seatsAvailable: 3, maxDetourMin: 10, fareXof: 500, notes: null, status: 'SCHEDULED', preferences: { pets: true } });
     api.listMyVehicles.mockResolvedValue([]);
     api.updateTrip.mockResolvedValue({});
     await renderWithClient(<TripEdit />);
@@ -127,8 +127,8 @@ describe('modification et création de trajet', () => {
   });
 
   it('un trajet terminé ne se modifie plus', async () => {
-    useLocalSearchParams.mockReturnValue({ id: 't1' });
-    api.getTrip.mockResolvedValue({ id: 't1', status: 'COMPLETED', originLabel: 'A', destinationLabel: 'B', departureAt: future(1), seatsTotal: 1, seatsAvailable: 1, maxDetourMin: 5, fareXof: 0 });
+    useLocalSearchParams.mockReturnValue({ id: '11111111-1111-4111-8111-111111111111' });
+    api.getTrip.mockResolvedValue({ id: '11111111-1111-4111-8111-111111111111', status: 'COMPLETED', originLabel: 'A', destinationLabel: 'B', departureAt: future(1), seatsTotal: 1, seatsAvailable: 1, maxDetourMin: 5, fareXof: 0 });
     api.listMyVehicles.mockResolvedValue([]);
     await renderWithClient(<TripEdit />);
     expect(await screen.findByText(/ne peut plus être modifié/)).toBeTruthy();
@@ -142,7 +142,7 @@ describe('modification et création de trajet', () => {
   });
 
   it('création : valide avant d’appeler le serveur', async () => {
-    api.getDriver.mockResolvedValue({ vehicles: [{ id: 'v1', brand: 'Toyota', model: 'Yaris', seats: 3 }] });
+    api.getDriver.mockResolvedValue({ vehicles: [{ id: '44444444-4444-4444-8444-444444444444', brand: 'Toyota', model: 'Yaris', seats: 3 }] });
     api.getCommissionConfig.mockResolvedValue({ commission: { mode: 'PERCENT', value: 10, chargedTo: 'DRIVER' }, paymentsEnabled: true });
     await renderWithClient(<TripNew />);
     await fireEvent.press(await screen.findByLabelText('Publier le trajet'));

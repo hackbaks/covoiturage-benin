@@ -6,10 +6,11 @@ import type { AuthUser } from '../auth/jwt-auth.guard';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentsService } from '../payments/payments.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
 import { IncidentAccessService } from './incident-access.service';
 import {
-  FINANCIAL_CATEGORIES, INCIDENT_CATEGORIES, INCIDENT_EXTENSIONS, MAX_ATTACHMENTS, canHandle, incidentKeyPrefix, isClosed, isOwnAttachment, normalizeStatus,
+  FINANCIAL_CATEGORIES, INCIDENT_CATEGORIES, INCIDENT_EXTENSIONS, MAX_ATTACHMENTS, canHandle, freezeAllowedByState, incidentKeyPrefix, isClosed, isHandler, isOwnAttachment, normalizeStatus,
 } from './incident-rules';
 import { INCIDENT_INCLUDE, IncidentRow, PaymentSummary, authorView, listItem, staffView, targetView } from './incident-views';
 import { CreateIncidentDto, IncidentListQueryDto } from './incidents.dto';
@@ -19,6 +20,10 @@ export const MAX_INCIDENTS_PER_DAY = 10;
 const ATTACHMENT_LINK_SECONDS = 120;
 /** Un incident ouvert avec des fonds gelés doit être traité : la file d'astreinte est prévenue dès la création. */
 const STAFF_TO_ALERT = ['SUPER_ADMIN', 'SUPPORT', 'MODERATION'] as const;
+const DAY_MS = 86_400_000;
+const OPEN_STATUSES: ReportStatus[] = ['OPEN', 'WAITING_DETAILS', 'IN_REVIEW'];
+/** Les messages de l'auteur à l'équipe sont regroupés : au plus une notification par dossier et par tranche de ce nombre de minutes. */
+const STAFF_MESSAGE_WINDOW_MS = 10 * 60_000;
 
 /** Les motifs enregistrés qui correspondent à une catégorie (la catégorie elle-même et les anciens motifs rattachés). */
 function reasonsFor(category: string): string[] {
@@ -26,6 +31,15 @@ function reasonsFor(category: string): string[] {
     BEHAVIOR: ['HARASSMENT'], SAFETY: ['DANGEROUS_DRIVING'], BOOKING_DISPUTE: ['NO_SHOW'], PAYMENT: ['OVERCHARGING'],
   };
   return [category, ...(legacy[category] ?? [])];
+}
+
+interface FreezeDecision {
+  allowed: boolean;
+  driverId: string | null;
+  /** Gels automatiques de ce conducteur sur 30 jours, avant ce signalement. */
+  driverFreezes: number;
+  reason: 'STATE' | 'AUTHOR_CAP' | 'DRIVER_CAP' | null;
+  alertAt?: number;
 }
 
 @Injectable()
@@ -39,6 +53,7 @@ export class IncidentsService {
     private readonly payments: PaymentsService,
     private readonly audit: AuditService,
     private readonly access: IncidentAccessService,
+    private readonly settings: SettingsService,
   ) {}
 
   /** Lien de dépôt d'une preuve (capture, note, enregistrement) : stockage privé, clé propre à l'auteur. */
@@ -67,23 +82,29 @@ export class IncidentsService {
 
     const financial = FINANCIAL_CATEGORIES.includes(dto.category);
     const paymentId = payment?.id ?? (financial && ctx.bookingId ? await this.activePaymentOf(ctx.bookingId, userId) : null);
+    // Le gel automatique est borné : sinon un simple signalement suffirait à bloquer l'argent d'un conducteur.
+    const decision = financial && paymentId ? await this.freezeDecision(userId, paymentId, now) : null;
 
     const report = await this.prisma.report.create({
       data: {
         authorId: userId, targetId: ctx.targetId, tripId: ctx.tripId, bookingId: ctx.bookingId, paymentId,
         reason: dto.category, details: dto.description, severity: dto.severity, attachments: attachments as Prisma.InputJsonValue,
+        paymentFreezeRequested: !!decision && !decision.allowed,
       },
       select: { id: true, status: true, createdAt: true },
     });
 
-    // Litige financier : les fonds restent en séquestre (ou le reversement est suspendu) jusqu'à la décision.
-    const frozen = financial && paymentId ? await this.freeze(paymentId, report.id) : false;
-    if (frozen) await this.prisma.report.update({ where: { id: report.id }, data: { paymentFrozen: true } });
+    // Litige financier autorisé : les fonds restent en séquestre (ou le reversement est suspendu) jusqu'à la décision.
+    const frozen = decision?.allowed && paymentId ? await this.freeze(paymentId, report.id) : false;
+    if (frozen) await this.prisma.report.update({ where: { id: report.id }, data: { paymentFrozen: true, autoFrozenAt: now } });
+    if (decision) await this.alertDriverPattern(decision, report.id, frozen);
 
-    await this.audit.record(userId, 'INCIDENT_CREATED', { type: 'Report', id: report.id }, { category: dto.category, severity: dto.severity, paymentFrozen: frozen });
+    await this.audit.record(userId, 'INCIDENT_CREATED', { type: 'Report', id: report.id }, {
+      category: dto.category, severity: dto.severity, paymentFrozen: frozen, paymentFreezeRequested: !!decision && !decision.allowed,
+    });
     await this.notifications.enqueue(userId, 'INCIDENT_RECEIVED', { incidentId: report.id }, `incident-received:${report.id}`);
     await this.alertStaff(report.id, financial || !!paymentId);
-    return { id: report.id, status: report.status, category: dto.category, severity: dto.severity, paymentFrozen: frozen, createdAt: report.createdAt };
+    return { id: report.id, status: report.status, category: dto.category, severity: dto.severity, paymentFrozen: frozen, paymentFreezeRequested: !!decision && !decision.allowed, createdAt: report.createdAt };
   }
 
   private async checkAttachments(userId: string, keys: string[] | undefined): Promise<string[]> {
@@ -112,6 +133,44 @@ export class IncidentsService {
     return payment?.id ?? null;
   }
 
+  /**
+   * Le gel automatique est-il permis ? Trajet commencé ou terminé et réservation acceptée, moins de gels ouverts que le plafond
+   * pour cet auteur, et moins de gels sur 30 jours que le plafond pour ce conducteur (paramétrables). Sinon : demande de gel.
+   */
+  private async freezeDecision(userId: string, paymentId: string, now: Date): Promise<FreezeDecision> {
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+      select: { driverId: true, booking: { select: { status: true, trip: { select: { status: true } } } } },
+    });
+    if (!payment) return { allowed: false, driverId: null, driverFreezes: 0, reason: 'STATE' };
+    const limits = await this.settings.incidentFreezeLimits();
+    const since = new Date(now.getTime() - 30 * DAY_MS);
+    const [openByAuthor, driverFreezes] = await Promise.all([
+      this.prisma.report.count({ where: { authorId: userId, paymentFrozen: true, status: { in: OPEN_STATUSES } } }),
+      this.driverFreezeCount(payment.driverId, since),
+    ]);
+    const stateOk = freezeAllowedByState(payment.booking.trip.status, payment.booking.status);
+    const reason = !stateOk ? 'STATE' : openByAuthor >= limits.maxOpenPerAuthor ? 'AUTHOR_CAP' : driverFreezes >= limits.maxPerDriver30d ? 'DRIVER_CAP' : null;
+    return { allowed: reason === null, driverId: payment.driverId, driverFreezes, reason, alertAt: limits.driverAlertAt };
+  }
+
+  /** Gels automatiques déjà appliqués aux paiements de ce conducteur depuis `since` (même si les dossiers sont résolus depuis). */
+  private async driverFreezeCount(driverId: string, since: Date): Promise<number> {
+    const rows = await this.prisma.$queryRaw<{ n: number }[]>(Prisma.sql`
+      SELECT COUNT(*)::int AS n FROM "Report" r JOIN "Payment" p ON p.id = r."paymentId"
+      WHERE p."driverId" = ${driverId} AND r."autoFrozenAt" >= (${since.toISOString()}::timestamptz AT TIME ZONE 'UTC')`);
+    return rows[0]?.n ?? 0;
+  }
+
+  /** Un même conducteur qui cumule les gels sur 30 jours (appliqués ou demandés) : l'équipe est prévenue, c'est peut-être un abus. */
+  private async alertDriverPattern(decision: FreezeDecision, incidentId: string, frozen: boolean) {
+    if (!decision.driverId || decision.alertAt === undefined) return;
+    const count = decision.driverFreezes + (frozen ? 1 : 0);
+    if (count < decision.alertAt) return;
+    const staff = await this.prisma.adminRole.findMany({ where: { role: { in: [...STAFF_TO_ALERT, 'FINANCE'] } }, select: { userId: true } });
+    await Promise.all(staff.map((s) => this.notifications.enqueue(s.userId, 'FREEZE_PATTERN_ALERT', { incidentId, freezes: count }, `freeze-pattern:${incidentId}:${s.userId}`)));
+  }
+
   /** Gèle les fonds ; si c'est impossible (reversement déjà effectué, remboursé…), le dossier est créé quand même, sans gel. */
   private async freeze(paymentId: string, incidentId: string): Promise<boolean> {
     try {
@@ -135,7 +194,9 @@ export class IncidentsService {
   // -------------------------------------------------------------- lecture
 
   async list(viewer: AuthUser, q: IncidentListQueryDto) {
-    const role = await this.access.staffRole(viewer);
+    // Un rôle qui ne traite pas les incidents (VERIFICATION…) est traité comme un simple utilisateur.
+    const staffRole = await this.access.staffRole(viewer);
+    const role = isHandler(staffRole) ? staffRole : null;
     const take = Math.min(q.take ?? 20, 100);
     const skip = q.skip ?? 0;
     const where: Prisma.ReportWhereInput = {
@@ -190,13 +251,18 @@ export class IncidentsService {
     if (internal && !staff) throw new ForbiddenException('Les notes internes sont réservées à l’équipe');
     if (!staff && isClosed(incident.status)) throw new ConflictException('Ce dossier est clos : ouvrez un nouvel incident si besoin');
 
+    if (!staff) {
+      const max = await this.settings.maxIncidentMessagesPerAuthor();
+      const written = await this.prisma.reportMessage.count({ where: { reportId: id, authorId: viewer.id } });
+      if (written >= max) throw new HttpException('Trop de messages sur ce dossier : attendez la réponse de l’équipe', HttpStatus.TOO_MANY_REQUESTS);
+    }
     const message = await this.prisma.reportMessage.create({ data: { reportId: id, authorId: viewer.id, isStaff: staff, internal, body }, select: { id: true, createdAt: true } });
     if (staff) {
       await this.audit.record(viewer.id, internal ? 'INCIDENT_NOTE_ADDED' : 'INCIDENT_MESSAGE_SENT', { type: 'Report', id });
       if (!internal) await this.notifications.enqueue(incident.authorId, 'INCIDENT_MESSAGE', { incidentId: id }, `incident-message:${message.id}`);
     } else {
       const recipients = incident.handledBy ? [incident.handledBy] : (await this.prisma.adminRole.findMany({ where: { role: { in: [...STAFF_TO_ALERT] } }, select: { userId: true } })).map((s) => s.userId);
-      await Promise.all(recipients.map((uid) => this.notifications.enqueue(uid, 'INCIDENT_MESSAGE', { incidentId: id }, `incident-message:${message.id}:${uid}`)));
+      await Promise.all(recipients.map((uid) => this.notifications.enqueue(uid, 'INCIDENT_MESSAGE', { incidentId: id }, `incident-message:${id}:${uid}:${Math.floor(Date.now() / STAFF_MESSAGE_WINDOW_MS)}`)));
     }
     return { id: message.id, fromStaff: staff, internal, createdAt: message.createdAt };
   }

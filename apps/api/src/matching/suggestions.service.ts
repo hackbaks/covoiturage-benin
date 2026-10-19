@@ -16,7 +16,9 @@ export const MIN_QUERY = 2;
 export const MAX_QUERY = 60;
 const PER_SOURCE = 5;
 const RECENT_DAYS = 180;
-const SCAN_LIMIT = 5000;
+const SCAN_LIMIT = 1500;
+/** Un lieu libre n'est proposé que s'il apparaît dans au moins ce nombre de trajets : le libellé d'un seul conducteur reste privé. */
+export const MIN_FREQUENT_TRIPS = 3;
 
 /** Échappe les jokers LIKE pour que la saisie soit toujours lue comme du texte. */
 export function toLikePattern(q: string): string {
@@ -76,6 +78,7 @@ export class SuggestionsService {
       ) places
       WHERE label ILIKE ${pattern} ESCAPE '\\'
       GROUP BY label
+      HAVING COUNT(*) >= ${MIN_FREQUENT_TRIPS}
       ORDER BY (label ILIKE ${prefix} ESCAPE '\\') DESC, n DESC, label
       LIMIT ${PER_SOURCE}`);
     return rows.map((r) => ({ label: r.label, kind: 'FREQUENT' as const, trips: r.n }));

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { VerificationStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { isOwnedStorageKey } from '../storage/storage-keys';
 import { StorageService } from '../storage/storage.service';
 import { VEHICLE_DOCUMENT_TYPES, normalizePlate } from '../vehicles/vehicles.rules';
 import { RegisterDocumentDto } from './drivers.dto';
@@ -55,7 +56,7 @@ export class DriversService {
   async registerDocument(userId: string, dto: RegisterDocumentDto) {
     await this.requireDriver(userId);
     // La clé doit appartenir au conducteur : empêche de rattacher le fichier d'un autre utilisateur.
-    if (!dto.storageKey.startsWith(`drivers/${userId}/`)) throw new ForbiddenException();
+    if (!isOwnedStorageKey(dto.storageKey, 'drivers', userId)) throw new ForbiddenException();
     if (!(await this.storage.headValidated(dto.storageKey))) {
       throw new BadRequestException('Fichier introuvable ou invalide (JPEG, PNG ou PDF, 5 Mo max)');
     }

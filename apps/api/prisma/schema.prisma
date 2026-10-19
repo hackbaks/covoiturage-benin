@@ -125,6 +125,7 @@ model User {
   identityChecks   IdentityVerification[]
   paymentsMade     Payment[]              @relation("Payer")
   reportMessages   ReportMessage[]
+  notificationEmail NotificationEmail?
 }
 
 model UserPreference {
@@ -158,8 +159,12 @@ model AuthSession {
   createdAt        DateTime  @default(now())
   /// Date de la connexion par OTP d'origine, conservée à travers les rotations du jeton de rafraîchissement.
   authenticatedAt  DateTime  @default(now())
+  /// Famille de rotation : identifiant de la première session, conservé à chaque rotation. Un jeton déjà tourné qui
+  /// est rejoué révoque toute la famille. Null = session isolée (famille = son propre id).
+  familyId         String?
 
   @@index([userId])
+  @@index([familyId])
 }
 
 model OtpRequest {
@@ -169,9 +174,13 @@ model OtpRequest {
   attempts   Int       @default(0)
   expiresAt  DateTime
   consumedAt DateTime?
+  /// Adresse IP de la demande (plafond horaire par adresse). Purgée avec le code.
+  requestIp  String?
   createdAt  DateTime  @default(now())
 
   @@index([phone, createdAt])
+  @@index([requestIp, createdAt])
+  @@index([createdAt])
 }
 
 model DeviceToken {
@@ -336,6 +345,8 @@ model Booking {
   passengerId  String
   passenger    User          @relation(fields: [passengerId], references: [id])
   seats        Int           @default(1)
+  /// Prix par place figé à la création de la réservation (null : réservations anciennes, prix du trajet).
+  fareXofAtBooking Int?
   status       BookingStatus @default(PENDING)
   pickupLabel  String?
   dropoffLabel String?
@@ -423,6 +434,10 @@ model Report {
   paymentId     String?
   /// Vrai quand ce dossier a gelé les fonds du paiement lié (dégel ou remboursement à la résolution).
   paymentFrozen Boolean          @default(false)
+  /// Demande de gel : le gel automatique n'était pas permis (plafond atteint, trajet non commencé) ; l'équipe décide.
+  paymentFreezeRequested Boolean @default(false)
+  /// Date du gel automatique à la création (sert aux plafonds par auteur et par conducteur, même après résolution).
+  autoFrozenAt  DateTime?
   status        ReportStatus     @default(OPEN)
   resolution    String?
   handledBy     String?
@@ -691,6 +706,8 @@ model Payment {
   /// Clé fournie par le client : une même clé ne peut créer qu'un seul paiement.
   idempotencyKey    String        @unique
   failureReason     String?
+  /// Empreinte de la demande (réservation, moyen, numéro masqué) : une même clé ne sert qu'à la même demande.
+  requestFingerprint String?
   refundedXof       Int           @default(0)
   /// TVA incluse dans la commission, figée au débit (0 si la plateforme n'est pas assujettie, réglage `payments.vatPct`).
   commissionVatXof  Int           @default(0)
@@ -872,6 +889,29 @@ model PayoutAccount {
   codeHash      String?
   codeExpiresAt DateTime?
   attempts      Int       @default(0)
+  /// Délai de carence après le remplacement d'un numéro vérifié : les reversements en attente sont retenus jusque-là.
+  holdUntil     DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+}
+
+/// Confirmation de l'adresse e-mail de notification : seul un condensé de l'adresse est conservé (aucune donnée en clair).
+model NotificationEmail {
+  userId     String    @id
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailHash  String
+  codeHash   String?
+  expiresAt  DateTime?
+  attempts   Int       @default(0)
+  sentAt     DateTime?
+  verifiedAt DateTime?
+}
+
+/// Appels d'itinéraire facturés par utilisateur et par jour (quota quotidien).
+model MapRouteUsage {
+  userId String
+  day    DateTime @db.Date
+  count  Int      @default(0)
+
+  @@id([userId, day])
 }

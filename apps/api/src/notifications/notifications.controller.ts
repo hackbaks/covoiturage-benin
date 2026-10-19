@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDate, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateIf,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDate, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf,
 } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AdminRoles, RolesGuard } from '../auth/roles.guard';
@@ -24,6 +24,10 @@ export class PreferencesDto {
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsInt() @Min(0) @Max(23) quietStartHour?: number | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsInt() @Min(0) @Max(23) quietEndHour?: number | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsEmail() @MaxLength(120) email?: string | null;
+}
+
+export class ConfirmEmailDto {
+  @IsString() @Matches(/^\d{6}$/, { message: 'Code à 6 chiffres' }) code: string;
 }
 
 export class SendNotificationDto {
@@ -63,6 +67,21 @@ export class NotificationsController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   updatePreferences(@CurrentUser() u: AuthUser, @Body() dto: PreferencesDto) {
     return this.center.updatePreferences(u.id, dto);
+  }
+
+  /** Envoie un code de confirmation à l'adresse e-mail enregistrée (requis avant d'activer le canal e-mail). */
+  @Post('preferences/email/code')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  requestEmailCode(@CurrentUser() u: AuthUser) {
+    return this.center.requestEmailCode(u.id);
+  }
+
+  @Post('preferences/email/confirm')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  confirmEmail(@CurrentUser() u: AuthUser, @Body() dto: ConfirmEmailDto) {
+    return this.center.confirmEmail(u.id, dto.code);
   }
 
   @Post('read-all')

@@ -1,6 +1,7 @@
 'use server';
 
 import { api, finish } from '@/lib/api';
+import { isUuid } from '@/lib/file-proxy';
 
 const ROLES = ['SUPER_ADMIN', 'SUPPORT', 'VERIFICATION', 'MODERATION', 'FINANCE'];
 
@@ -19,6 +20,8 @@ export async function grantRole(formData: FormData) {
 }
 
 export async function revokeRole(formData: FormData) {
-  const r = await api(`/admin/roles/${String(formData.get('userId'))}`, { method: 'DELETE' });
+  const userId = String(formData.get('userId'));
+  if (!isUuid(userId)) return finish({ ok: false, status: 400, data: null, error: 'Compte invalide.' }, '', '/roles');
+  const r = await api(`/admin/roles/${userId}`, { method: 'DELETE' });
   return finish(r, 'Rôle retiré.', '/roles');
 }

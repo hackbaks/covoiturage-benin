@@ -1,4 +1,4 @@
-import { INCIDENT_STATUS_INPUTS, normalizeStatus, outcomeOfAction, canHandle, canMoveIncident, canMoveMoney, canSuspend, categoryOf, isClosed, isOwnAttachment } from './incident-rules';
+import { INCIDENT_STATUS_INPUTS, normalizeStatus, outcomeOfAction, canHandle, canMoveIncident, canMoveMoney, canSuspend, categoryOf, isClosed, isOwnAttachment, freezeAllowedByState, isHandler } from './incident-rules';
 
 describe('états d’un incident', () => {
   it('suit Reçu -> En attente de détails -> En investigation -> Résolu', () => {
@@ -67,5 +67,21 @@ describe('vocabulaire du back-office', () => {
     expect(outcomeOfAction('SUSPENSION')).toMatchObject({ outcome: 'NO_FINANCIAL_ACTION', suspendTarget: true });
     expect(outcomeOfAction('ESCALATION').escalate).toBe(true);
     expect(outcomeOfAction('NONE')).toEqual({ outcome: 'NO_FINANCIAL_ACTION', suspendTarget: false, escalate: false });
+  });
+});
+
+describe('gel automatique des fonds (revue de sécurité H1)', () => {
+  it('n’est permis que pour un trajet commencé ou terminé et une réservation acceptée', () => {
+    expect(freezeAllowedByState('IN_PROGRESS', 'ACCEPTED')).toBe(true);
+    expect(freezeAllowedByState('COMPLETED', 'ACCEPTED')).toBe(true);
+    for (const trip of ['DRAFT', 'SCHEDULED', 'CANCELLED', 'ARCHIVED']) expect(freezeAllowedByState(trip, 'ACCEPTED')).toBe(false);
+    for (const booking of ['PENDING', 'AWAITING_PAYMENT', 'CANCELLED', 'REJECTED']) expect(freezeAllowedByState('IN_PROGRESS', booking)).toBe(false);
+  });
+
+  it('seuls les rôles de traitement sont des gestionnaires d’incidents', () => {
+    expect(isHandler('SUPPORT')).toBe(true);
+    expect(isHandler('FINANCE')).toBe(true);
+    expect(isHandler('VERIFICATION')).toBe(false);
+    expect(isHandler(null)).toBe(false);
   });
 });

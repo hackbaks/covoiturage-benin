@@ -62,6 +62,7 @@ export function staffView(r: IncidentRow, payment: PaymentSummary | null, attach
     bookingId: r.bookingId,
     paymentId: r.paymentId,
     paymentFrozen: r.paymentFrozen,
+    paymentFreezeRequested: r.paymentFreezeRequested,
     payment,
     resolution: r.resolution,
     handledBy: r.handledBy,
@@ -76,13 +77,14 @@ export function staffView(r: IncidentRow, payment: PaymentSummary | null, attach
   };
 }
 
-export function listItem(r: { id: string; reason: string; severity: string; status: string; paymentFrozen: boolean; createdAt: Date; author?: { firstName: string | null; lastName?: string | null } }, staff: boolean) {
+export function listItem(r: { id: string; reason: string; severity: string; status: string; paymentFrozen: boolean; paymentFreezeRequested?: boolean; createdAt: Date; author?: { firstName: string | null; lastName?: string | null } }, staff: boolean) {
   return {
     id: r.id,
     category: categoryOf(r.reason),
     severity: r.severity,
     status: r.status,
     paymentFrozen: r.paymentFrozen,
+    ...(staff ? { paymentFreezeRequested: r.paymentFreezeRequested ?? false } : {}),
     createdAt: r.createdAt,
     ...(staff && r.author ? { authorFirstName: r.author.firstName, reporter: { firstName: r.author.firstName, lastName: r.author.lastName?.slice(0, 1) ?? null } } : {}),
   };

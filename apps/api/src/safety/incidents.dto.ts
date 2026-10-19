@@ -5,6 +5,9 @@ import {
 } from 'class-validator';
 import { INCIDENT_CATEGORIES, INCIDENT_SEVERITIES, INCIDENT_STATUS_INPUTS, INCIDENT_UPLOAD_TYPES, MAX_ATTACHMENTS } from './incident-rules';
 
+/** Plafond d'un remboursement saisi par l'équipe (FCFA) : garde-fou contre une faute de frappe, le solde du paiement reste la limite réelle. */
+export const MAX_REFUND_XOF = 10_000_000;
+
 export class CreateIncidentDto {
   @ApiProperty({ enum: INCIDENT_CATEGORIES }) @IsIn([...INCIDENT_CATEGORIES]) category: string;
   @ApiProperty({ enum: INCIDENT_SEVERITIES }) @IsIn([...INCIDENT_SEVERITIES]) severity: 'LOW' | 'MEDIUM' | 'CRITICAL';
@@ -45,8 +48,8 @@ export class UpdateIncidentDto {
   @ApiProperty({ required: false }) @IsOptional() @IsBoolean() escalated?: boolean;
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(500) escalationReason?: string;
   @ApiProperty({ required: false }) @IsOptional() @IsIn([...INCIDENT_SEVERITIES]) severity?: 'LOW' | 'MEDIUM' | 'CRITICAL';
-  @ApiProperty({ required: false, enum: ['REFUND', 'SUSPEND_DRIVER', 'ESCALATE', 'NOTE'] }) @IsOptional() @IsIn(['REFUND', 'SUSPEND_DRIVER', 'ESCALATE', 'NOTE']) action?: 'REFUND' | 'SUSPEND_DRIVER' | 'ESCALATE' | 'NOTE';
-  @ApiProperty({ required: false, description: 'Montant du remboursement (FCFA) ; par défaut le solde' }) @IsOptional() @IsInt() @Min(1) refundAmountXof?: number;
+  @ApiProperty({ required: false, enum: ['REFUND', 'SUSPEND_DRIVER', 'ESCALATE', 'NOTE', 'FREEZE'] }) @IsOptional() @IsIn(['REFUND', 'SUSPEND_DRIVER', 'ESCALATE', 'NOTE', 'FREEZE']) action?: 'REFUND' | 'SUSPEND_DRIVER' | 'ESCALATE' | 'NOTE' | 'FREEZE';
+  @ApiProperty({ required: false, description: 'Montant du remboursement (FCFA) ; par défaut le solde' }) @IsOptional() @IsInt() @Min(1) @Max(MAX_REFUND_XOF) refundAmountXof?: number;
   @ApiProperty({ required: false, description: 'Motif de l’action (obligatoire pour une suspension, un remboursement ou une escalade)' })
   @IsOptional() @IsString() @MaxLength(500) note?: string;
 }
@@ -64,6 +67,6 @@ export class ResolveIncidentDto {
   @ApiProperty({ required: false, enum: ['NONE', 'REFUND', 'SUSPENSION', 'MODERATION', 'ESCALATION'] })
   @IsOptional() @IsIn(['NONE', 'REFUND', 'SUSPENSION', 'MODERATION', 'ESCALATION']) action?: string;
   @ApiProperty({ required: false, enum: ['RESOLVED', 'DISMISSED'] }) @IsOptional() @IsIn(['RESOLVED', 'DISMISSED']) status?: 'RESOLVED' | 'DISMISSED';
-  @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(1) refundAmountXof?: number;
-  @ApiProperty({ required: false }) @IsOptional() suspendTarget?: boolean;
+  @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(1) @Max(MAX_REFUND_XOF) refundAmountXof?: number;
+  @ApiProperty({ required: false }) @IsOptional() @IsBoolean() suspendTarget?: boolean;
 }

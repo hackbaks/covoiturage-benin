@@ -19,15 +19,17 @@ const vehicle = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function build(over: { vehicle?: any; admin?: number; bookings?: number; existing?: any[]; head?: boolean; upcoming?: number; updated?: number } = {}) {
+function build(over: { vehicle?: any; admin?: number; bookings?: number; existing?: any[]; head?: boolean; upcoming?: number; updated?: number; remaining?: number } = {}) {
   const tx: any = {
     $queryRaw: jest.fn(),
     vehiclePhoto: {
       findMany: jest.fn().mockResolvedValue(over.existing ?? []),
       createMany: jest.fn(),
     },
-    vehicle: { update: jest.fn() },
+    vehicle: { update: jest.fn(), updateMany: jest.fn() },
   };
+  tx.vehiclePhoto.delete = jest.fn();
+  tx.vehiclePhoto.count = jest.fn().mockResolvedValue(over.remaining ?? 1);
   const prisma: any = {
     driver: { findUnique: jest.fn().mockResolvedValue({ userId: 'u1' }) },
     vehicle: {
@@ -214,7 +216,7 @@ describe('VehiclesService.remove', () => {
 });
 
 describe('VehiclesService photos', () => {
-  const key = (n: number) => `vehicles/u1/v1/${n}.jpg`;
+  const key = (n: number) => `vehicles/u1/v1/0000000${n}-0000-4000-8000-000000000000.jpg`;
 
   it('crée une URL d’envoi sous le préfixe du véhicule, images seulement', async () => {
     const { service } = build();
@@ -258,19 +260,54 @@ describe('VehiclesService photos', () => {
     await expect(service.addPhotos('u1', 'v1', [key(1)])).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('remet un véhicule refusé en file de vérification quand il reçoit des photos', async () => {
-    const { service, tx } = build({ vehicle: vehicle({ verification: 'REJECTED' }) });
-    await service.addPhotos('u1', 'v1', [key(1)]);
-    expect(tx.vehicle.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ verification: 'PENDING' }) }));
+  it('remet un véhicule refusé ou vérifié en file de vérification quand il reçoit des photos', async () => {
+    for (const verification of ['REJECTED', 'VERIFIED']) {
+      const { service, tx } = build({ vehicle: vehicle({ verification }) });
+      await service.addPhotos('u1', 'v1', [key(1)]);
+      expect(tx.vehicle.updateMany).toHaveBeenCalledWith({
+        where: { id: 'v1', verification: { in: ['REJECTED', 'VERIFIED'] } },
+        data: { verification: 'PENDING', rejectionReason: null, verifiedAt: null, verifiedBy: null },
+      });
+    }
   });
 
-  it('supprime une photo : stockage puis ligne, avec audit', async () => {
-    const { service, prisma, storage, audit } = build();
+  it('refuse une clé qui n’a pas la forme exacte des clés d’envoi', async () => {
+    const { service, storage } = build();
+    for (const k of ['vehicles/u1/v1/../v2/a.jpg', 'vehicles/u1/v1/sous/x.jpg', 'vehicles/u1/v1/a.jpg']) {
+      await expect(service.addPhotos('u1', 'v1', [k])).rejects.toBeInstanceOf(ForbiddenException);
+    }
+    expect(storage.headValidated).not.toHaveBeenCalled();
+  });
+
+  it('supprime une photo : ligne d’abord (transaction), fichier ensuite, avec audit', async () => {
+    const { service, prisma, tx, storage, audit } = build();
+    const order: string[] = [];
+    tx.vehiclePhoto.delete.mockImplementation(async () => void order.push('db'));
+    storage.delete.mockImplementation(async () => void order.push('file'));
     prisma.vehiclePhoto.findFirst.mockResolvedValue({ id: 'p1', storageKey: key(1) });
     await service.removePhoto('u1', 'v1', 'p1');
+    expect(order).toEqual(['db', 'file']);
     expect(storage.delete).toHaveBeenCalledWith(key(1));
-    expect(prisma.vehiclePhoto.delete).toHaveBeenCalledWith({ where: { id: 'p1' } });
+    expect(tx.vehiclePhoto.delete).toHaveBeenCalledWith({ where: { id: 'p1' } });
+    expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
     expect(audit.record).toHaveBeenCalledWith('u1', 'VEHICLE_PHOTO_REMOVED', { type: 'Vehicle', id: 'v1' }, { photoId: 'p1' });
+  });
+
+  it('supprimer la dernière photo d’un véhicule vérifié le remet en file de vérification', async () => {
+    const { service, prisma, tx } = build({ remaining: 0 });
+    prisma.vehiclePhoto.findFirst.mockResolvedValue({ id: 'p1', storageKey: key(1) });
+    await service.removePhoto('u1', 'v1', 'p1');
+    expect(tx.vehicle.updateMany).toHaveBeenCalledWith({
+      where: { id: 'v1', verification: 'VERIFIED' },
+      data: { verification: 'PENDING', verifiedAt: null, verifiedBy: null },
+    });
+  });
+
+  it('un échec de stockage à la suppression d’une photo n’annule pas la suppression', async () => {
+    const { service, prisma, storage } = build();
+    prisma.vehiclePhoto.findFirst.mockResolvedValue({ id: 'p1', storageKey: key(1) });
+    storage.delete.mockRejectedValue(new Error('panne'));
+    await expect(service.removePhoto('u1', 'v1', 'p1')).resolves.toBeUndefined();
   });
 
   it('signale une photo inconnue', async () => {
@@ -285,5 +322,14 @@ describe('VehiclesService.list', () => {
     const { service, prisma } = build();
     await service.list('u1');
     expect(prisma.vehicle.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { driverId: 'u1' } }));
+  });
+});
+
+describe('VehiclesService : détail réservé aux rôles de vérification', () => {
+  it('un administrateur sans rôle de vérification (support, finance) ne voit que la vue publique', async () => {
+    const { service, prisma } = build({ admin: 0 });
+    const res: any = await service.get('support', 'v1');
+    expect(res.plate).toBeUndefined();
+    expect(prisma.adminRole.count).toHaveBeenCalledWith({ where: { userId: 'support', role: { in: ['VERIFICATION', 'SUPER_ADMIN'] } } });
   });
 });

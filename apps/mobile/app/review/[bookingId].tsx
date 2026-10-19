@@ -6,6 +6,7 @@ import type { TripReviewInput } from '../../src/api/types';
 import { useAuth } from '../../src/auth/store';
 import { Banner, Body, Button, Chips, H1, H2, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
+import { withUuidParams } from '../../src/ui/InvalidLink';
 
 const STARS = [1, 2, 3, 4, 5].map((n) => ({ value: n, label: `${n} ★` }));
 
@@ -32,7 +33,7 @@ function Rating({ title, value, onChange }: { title: string; value: number; onCh
   );
 }
 
-export default function Review() {
+function Review() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const qc = useQueryClient();
   const me = useAuth((s) => s.user);
@@ -91,3 +92,6 @@ export default function Review() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(Review, ['bookingId'], []);

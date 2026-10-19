@@ -12,13 +12,14 @@ import { DemoBanner, KeyValue } from '../../src/ui/extras';
 import { Banner, Body, Button, Card, Chips, H1, H2, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { useCountdown } from '../../src/ui/useCountdown';
+import { withUuidParams } from '../../src/ui/InvalidLink';
 
 /**
  * Paiement Mobile Money d'une réservation. Écran transactionnel : aucune animation d'entrée.
  * Une clé `Idempotency-Key` est générée pour chaque tentative et conservée pour les relances (coupure réseau) ; seul un échec
  * confirmé par le serveur ouvre une NOUVELLE tentative avec une nouvelle clé.
  */
-export default function Payment() {
+function Payment() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const qc = useQueryClient();
   const user = useAuth((s) => s.user);
@@ -136,3 +137,6 @@ export default function Payment() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(Payment, ['bookingId'], []);

@@ -369,13 +369,17 @@ run('Publication et recherche des trajets (PostGIS)', () => {
       const tag = `Zzq${Date.now() % 100000}`;
       await makeTrip(s, driver, { originLabel: `${tag} Carrefour` });
       await makeTrip(s, driver, { originLabel: `${tag} Carrefour` });
+      await makeTrip(s, driver, { originLabel: `${tag} Carrefour` });
+      await makeTrip(s, driver, { originLabel: `${tag} Chez Moi` });
       await s.prisma.$executeRawUnsafe(
         `INSERT INTO "MeetingPoint" ("id","name","zone","point","approved") VALUES ('${randomUUID()}', '${tag} Gare', 'Cotonou', ST_SetSRID(ST_MakePoint(2.39, 6.37), 4326)::geography, true)`,
       );
       try {
         const out = await s.suggestions.suggest(tag);
         expect(out[0]).toMatchObject({ kind: 'MEETING_POINT', label: `${tag} Gare` });
-        expect(out.find((x) => x.kind === 'FREQUENT')).toMatchObject({ label: `${tag} Carrefour`, trips: 2 });
+        expect(out.find((x) => x.kind === 'FREQUENT')).toMatchObject({ label: `${tag} Carrefour`, trips: 3 });
+        // Un libellé qui n'apparaît que dans peu de trajets (d'un seul conducteur) n'est jamais exposé.
+        expect(out.some((x) => x.label === `${tag} Chez Moi`)).toBe(false);
         expect(out.length).toBeLessThanOrEqual(10);
 
         expect(await s.suggestions.suggest('%')).toEqual([]); // trop court

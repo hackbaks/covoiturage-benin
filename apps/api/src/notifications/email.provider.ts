@@ -19,10 +19,11 @@ export function maskEmail(address: string): string {
 export class ConsoleEmailProvider extends EmailProvider {
   readonly name = 'console';
   private readonly logger = new Logger('Email');
-  readonly sent: { to: string; subject: string }[] = [];
+  /** Mémoire de développement et de test (le texte contient le code de confirmation) : jamais journalisée. */
+  readonly sent: { to: string; subject: string; text: string }[] = [];
 
-  async send(to: string, subject: string): Promise<void> {
-    this.sent.push({ to, subject });
+  async send(to: string, subject: string, text = ''): Promise<void> {
+    this.sent.push({ to, subject, text });
     this.logger.log(`E-mail simulé à ${maskEmail(to)} : ${subject}`);
   }
 }

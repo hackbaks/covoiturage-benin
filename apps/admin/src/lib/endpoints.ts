@@ -24,6 +24,9 @@ export const EP = {
   identityDocument: (id: string) => `/identity/${id}/document-url`,
   identityStatus: (userId: string) => `/users/${userId}/identity-status`,
 
+  // Pièces des conducteurs : lien signé court remis par l'API (rôle VERIFICATION), réponse { url, expiresInSeconds }
+  driverDocumentUrl: (driverId: string, docId: string) => `/admin/drivers/${driverId}/documents/${docId}/url`,
+
   // Véhicules (apps/api/src/vehicles)
   vehiclesPending: '/admin/vehicles/pending',
   vehicle: (id: string) => `/admin/vehicles/${id}`,

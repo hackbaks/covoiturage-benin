@@ -3,6 +3,8 @@ import { z } from 'zod';
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(3000),
+  /** Nombre de proxys de confiance devant l'API (lecture de la vraie IP cliente). Obligatoire en production. */
+  TRUST_PROXY: z.preprocess((v) => (v === '' || v === undefined ? undefined : v), z.coerce.number().int().min(0).optional()),
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32),
@@ -12,6 +14,12 @@ const schema = z.object({
   OTP_TTL_SECONDS: z.coerce.number().default(300),
   OTP_MAX_ATTEMPTS: z.coerce.number().default(5),
   OTP_MAX_REQUESTS_PER_HOUR: z.coerce.number().default(5),
+  /** Délai minimal (secondes) entre deux demandes de code pour un même numéro. */
+  OTP_MIN_INTERVAL_SECONDS: z.coerce.number().min(0).default(60),
+  /** Plafond de demandes de code par adresse IP et par heure. */
+  OTP_MAX_REQUESTS_PER_IP_PER_HOUR: z.coerce.number().min(1).default(20),
+  /** Plafond global de demandes de code par 24 h (maîtrise du coût SMS et de l'abus). */
+  OTP_MAX_REQUESTS_PER_DAY: z.coerce.number().min(1).default(5000),
   S3_ENDPOINT: z.string().optional(),
   S3_REGION: z.string().default('us-east-1'),
   S3_BUCKET: z.string().default('covoiturage-documents'),
@@ -43,6 +51,10 @@ const schema = z.object({
   PAYMENT_PROVIDER: z.enum(['stub', 'mtn', 'moov', 'orange']).default('stub'),
   /** Secret des webhooks de paiement (jeton de rappel et signatures) : 32 caractères au moins, jamais dans le dépôt. */
   PAYMENT_WEBHOOK_SECRET: z.string().min(32).optional(),
+  /** Authentification récente (minutes) exigée pour enregistrer ou vérifier le numéro de reversement. */
+  PAYOUT_ACCOUNT_REAUTH_MINUTES: z.coerce.number().min(1).max(1440).default(15),
+  /** Délai de carence (heures) pendant lequel les reversements restent retenus après le remplacement d'un numéro vérifié. */
+  PAYOUT_ACCOUNT_HOLD_HOURS: z.coerce.number().min(0).max(720).default(48),
   /** Attente maximale (ms) de la validation du client sur son téléphone avant de répondre « en attente ». */
   PAYMENT_CHARGE_WAIT_MS: z.coerce.number().min(0).max(120_000).default(45_000),
   /** MTN MoMo : `https://sandbox.momodeveloper.mtn.com` (bac à sable) ou URL de production fournie par MTN. */
@@ -104,6 +116,9 @@ const schema = z.object({
 }).refine((e) => !(e.NODE_ENV === 'production' && e.SMS_PROVIDER === 'console'), {
   path: ['SMS_PROVIDER'],
   message: 'Le fournisseur SMS "console" est interdit en production',
+}).refine((e) => !(e.NODE_ENV === 'production' && e.TRUST_PROXY === undefined), {
+  path: ['TRUST_PROXY'],
+  message: "TRUST_PROXY (nombre de proxys de confiance, entier ≥ 0) est requis en production : sans lui, la limitation de débit voit l'adresse du proxy",
 });
 
 export type Env = z.infer<typeof schema>;

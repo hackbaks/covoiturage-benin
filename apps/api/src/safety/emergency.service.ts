@@ -33,6 +33,13 @@ export class EmergencyService {
     });
     let eventId = recent?.id;
 
+    // Plafond horaire par utilisateur : au-delà, rien de nouveau n'est enregistré ni notifié (les alertes déjà ouvertes suffisent).
+    if (!eventId) {
+      const perHour = await this.settings.maxEmergenciesPerHour();
+      const lastHour = await this.prisma.emergencyEvent.count({ where: { userId, createdAt: { gte: new Date(now.getTime() - 3_600_000) } } });
+      if (lastHour >= perHour) return this.response(undefined);
+    }
+
     if (!eventId) {
       eventId = randomUUID();
       const hasPosition = typeof dto.lat === 'number' && typeof dto.lng === 'number';
@@ -52,6 +59,10 @@ export class EmergencyService {
       );
     }
 
+    return this.response(eventId);
+  }
+
+  private async response(eventId: string | undefined) {
     return {
       eventId,
       numbers: await this.settings.emergencyNumbers(),

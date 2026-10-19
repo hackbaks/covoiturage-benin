@@ -32,7 +32,7 @@ export class RecurringTripsService {
     if (!vehicle) throw new NotFoundException('Véhicule introuvable');
     if (dto.seats > vehicle.seats) throw new BadRequestException(`Ce véhicule offre ${vehicle.seats} place(s) passager`);
 
-    const route = await this.maps.route(dto.origin, dto.destination);
+    const route = await this.maps.route(dto.origin, dto.destination, { userId });
     const fareSettings = await this.settings.fare();
     const suggested = suggestFare(route.distanceM, fareSettings);
     const fare = dto.fareXof ?? suggested;

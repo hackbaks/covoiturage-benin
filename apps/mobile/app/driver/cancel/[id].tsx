@@ -6,6 +6,7 @@ import type { TripBooking } from '../../../src/api/types';
 import { formatDateTime } from '../../../src/lib/datetime';
 import { Banner, Body, Button, Card, H1, H2, Screen } from '../../../src/ui/kit';
 import { QueryView } from '../../../src/ui/QueryView';
+import { withUuidParams } from '../../../src/ui/InvalidLink';
 
 /** Passagers concernés par l'annulation (demandes en attente et réservations acceptées). */
 export function affectedPassengers(list: Pick<TripBooking, 'status' | 'seats'>[]): { bookings: number; seats: number } {
@@ -14,7 +15,7 @@ export function affectedPassengers(list: Pick<TripBooking, 'status' | 'seats'>[]
 }
 
 /** Annulation d'un trajet par le conducteur : avertissement clair avant la confirmation. */
-export default function DriverCancel() {
+function DriverCancel() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
   const trip = useQuery({ queryKey: ['trip', id], queryFn: () => getTrip(id) });
@@ -67,3 +68,6 @@ export default function DriverCancel() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(DriverCancel, ['id'], []);

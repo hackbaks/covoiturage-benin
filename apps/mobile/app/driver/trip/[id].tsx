@@ -7,8 +7,9 @@ import { formatDateTime } from '../../../src/lib/datetime';
 import { BOOKING_LABELS, bookingTone, displayName, formatXof, TRIP_LABELS, tripTone } from '../../../src/lib/format';
 import { Badge, Banner, Body, Button, Card, H1, H2, Row, Screen } from '../../../src/ui/kit';
 import { QueryView } from '../../../src/ui/QueryView';
+import { withUuidParams } from '../../../src/ui/InvalidLink';
 
-export default function DriverTrip() {
+function DriverTrip() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
   const trip = useQuery({ queryKey: ['trip', id], queryFn: () => getTrip(id) });
@@ -114,3 +115,6 @@ export default function DriverTrip() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(DriverTrip, ['id'], []);

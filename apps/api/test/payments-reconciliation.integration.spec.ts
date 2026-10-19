@@ -7,6 +7,8 @@ import { StubPaymentProvider } from '../src/payments/stub.provider';
 import { Fixture, TEST_WEBHOOK_SECRET, buildServices } from './helpers';
 import { BAD_PHONE, GOOD_PHONE, paymentKit } from './payments.helpers';
 
+/** Numéros de reversement propres à chaque exécution (les plafonds d'envoi de SMS sont comptés sur 24 h dans le journal, qui est en ajout seul). */
+const PH = '+2296' + String(Date.now() % 1e5).padStart(5, '0');
 const run = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip;
 
 run('Rapprochement des paiements avec l’opérateur (PostGIS)', () => {
@@ -290,36 +292,36 @@ run('Rapprochement des paiements avec l’opérateur (PostGIS)', () => {
       expect(await k.queued(ctx.driver.id, 'PAYOUT_ACCOUNT_REQUIRED')).toBe(1);
 
       // Numéro enregistré mais non vérifié : toujours rien.
-      await s.payoutAccounts.set(ctx.driver.id, { method: 'MTN_MOMO', phone: '+22961000009' });
+      await s.payoutAccounts.set(ctx.driver.id, { method: 'MTN_MOMO', phone: PH + '09' });
       await s.prisma.payout.update({ where: { paymentId: payment.id }, data: { lockedUntil: null } });
       expect(await settlement.processPayouts(due, 25, { paymentIds: [payment.id] })).toEqual({ paid: 0, failed: 0 });
       expect(real.executed.payout).toBe(0);
 
       // Vérifié par le code reçu par SMS : le reversement part vers CE numéro (et non le numéro de connexion).
-      const code = s.texts.filter((t) => t.phone === '22961000009' || t.phone === '+22961000009').pop()!.message.match(/\d{6}/)![0];
-      expect(await s.payoutAccounts.verify(ctx.driver.id, code)).toMatchObject({ verified: true, phoneMasked: '*******0009' });
+      const code = s.texts.filter((t) => t.phone === PH.slice(1) + '09' || t.phone === PH + '09').pop()!.message.match(/\d{6}/)![0];
+      expect(await s.payoutAccounts.verify(ctx.driver.id, code)).toMatchObject({ verified: true, phoneMasked: '*******' + (PH + '09').slice(-4) });
       await s.prisma.payout.update({ where: { paymentId: payment.id }, data: { lockedUntil: null } });
       expect(await settlement.processPayouts(due, 25, { paymentIds: [payment.id] })).toEqual({ paid: 1, failed: 0 });
-      expect(real.lastPayoutPhone).toBe('+22961000009');
+      expect(real.lastPayoutPhone).toBe(PH + '09');
     });
   });
 
   describe('compte de reversement', () => {
     it('code faux : refusé et limité à 5 essais ; changement de numéro : redevient non vérifié', async () => {
       const driver = await fx.user({ driver: true });
-      await s.payoutAccounts.set(driver.id, { method: 'MTN_MOMO', phone: '+22961000001' });
+      await s.payoutAccounts.set(driver.id, { method: 'MTN_MOMO', phone: PH + '01' });
       for (let i = 0; i < 5; i++) await expect(s.payoutAccounts.verify(driver.id, '000000')).rejects.toBeInstanceOf(BadRequestException);
       await expect(s.payoutAccounts.verify(driver.id, '000000')).rejects.toThrow(/Trop d’essais/);
       // Nouveau numéro après une minute : nouveau code, compteur remis à zéro.
-      await expect(s.payoutAccounts.set(driver.id, { method: 'MTN_MOMO', phone: '+22961000002' })).rejects.toBeInstanceOf(ConflictException);
+      await expect(s.payoutAccounts.set(driver.id, { method: 'MTN_MOMO', phone: PH + '02' })).rejects.toBeInstanceOf(ConflictException);
       await s.prisma.payoutAccount.update({ where: { userId: driver.id }, data: { updatedAt: new Date(Date.now() - 120_000) } });
-      await s.payoutAccounts.set(driver.id, { method: 'MTN_MOMO', phone: '+22961000002' });
-      const code = s.texts.filter((t) => t.phone.endsWith('61000002')).pop()!.message.match(/\d{6}/)![0];
+      await s.payoutAccounts.set(driver.id, { method: 'MTN_MOMO', phone: PH + '02' });
+      const code = s.texts.filter((t) => t.phone.endsWith((PH + '02').slice(-8))).pop()!.message.match(/\d{6}/)![0];
       expect(await s.payoutAccounts.verify(driver.id, code)).toMatchObject({ verified: true });
       // Le journal garde la trace de chaque changement, sans numéro complet.
       const audits = await s.prisma.auditLog.findMany({ where: { targetId: driver.id, action: 'PAYOUT_ACCOUNT_CHANGED' } });
       expect(audits).toHaveLength(2);
-      expect(JSON.stringify(audits)).not.toContain('61000002');
+      expect(JSON.stringify(audits)).not.toContain((PH + '02').slice(-8));
       await expect(s.payoutAccounts.set(driver.id, { method: 'MTN_MOMO', phone: '12' })).rejects.toBeInstanceOf(BadRequestException);
     });
   });

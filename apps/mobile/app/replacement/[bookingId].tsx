@@ -8,6 +8,7 @@ import { formatDateTime } from '../../src/lib/datetime';
 import { formatRating, formatXof } from '../../src/lib/format';
 import { Badge, Banner, Body, Button, Card, Empty, H1, H2, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
+import { withUuidParams } from '../../src/ui/InvalidLink';
 
 function Offer({ o, onAccept, busy }: { o: ReplacementOffer; onAccept: () => void; busy: boolean }) {
   return (
@@ -24,7 +25,7 @@ function Offer({ o, onAccept, busy }: { o: ReplacementOffer; onAccept: () => voi
 }
 
 /** « Trajet annulé, voici des alternatives » : 1 à 3 offres ; accepter, demander le remboursement ou contacter le support. */
-export default function Replacement() {
+function Replacement() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const qc = useQueryClient();
   const query = useQuery({ queryKey: ['alternatives', bookingId], queryFn: () => searchAlternatives(bookingId) });
@@ -84,3 +85,6 @@ export default function Replacement() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(Replacement, ['bookingId'], []);

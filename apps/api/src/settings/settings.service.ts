@@ -140,6 +140,41 @@ export class SettingsService {
     return (await this.raw<unknown>('payments.enabled', true)) !== false;
   }
 
+  /** Plafonds du gel automatique des fonds par un signalement, et seuil d'alerte de l'équipe (gels cumulés sur 30 jours). */
+  async incidentFreezeLimits(): Promise<{ maxOpenPerAuthor: number; maxPerDriver30d: number; driverAlertAt: number }> {
+    const [maxOpenPerAuthor, maxPerDriver30d, driverAlertAt] = await Promise.all([
+      this.raw<number>('safety.freeze.maxOpenPerAuthor', 2),
+      this.raw<number>('safety.freeze.maxPerDriver30d', 5),
+      this.raw<number>('safety.freeze.driverAlertAt', 3),
+    ]);
+    return { maxOpenPerAuthor: Number(maxOpenPerAuthor), maxPerDriver30d: Number(maxPerDriver30d), driverAlertAt: Number(driverAlertAt) };
+  }
+
+  /** Nombre maximal de brouillons de trajet par conducteur. */
+  async maxTripDrafts(): Promise<number> {
+    return Number(await this.raw<number>('limits.tripDrafts', 20));
+  }
+
+  /** Appels d'itinéraire facturés (hors cache) autorisés par utilisateur et par jour. */
+  async dailyRouteQuota(): Promise<number> {
+    return Number(await this.raw<number>('limits.routeLookupsPerDay', 60));
+  }
+
+  /** Alertes SOS prises en compte par utilisateur et par heure (les doubles appuis sont déjà regroupés). */
+  async maxEmergenciesPerHour(): Promise<number> {
+    return Number(await this.raw<number>('limits.emergenciesPerHour', 5));
+  }
+
+  /** Messages qu'un auteur peut ajouter à un même dossier d'incident. */
+  async maxIncidentMessagesPerAuthor(): Promise<number> {
+    return Number(await this.raw<number>('limits.incidentMessagesPerReport', 50));
+  }
+
+  /** SMS libres (destinataires) qu'un administrateur peut envoyer par jour. */
+  async maxAdminSmsPerDay(): Promise<number> {
+    return Number(await this.raw<number>('limits.adminSmsPerDay', 50));
+  }
+
   async set(key: string, value: unknown) {
     await this.prisma.setting.upsert({ where: { key }, update: { value: value as never }, create: { key, value: value as never } });
     this.cache.delete(key);

@@ -11,6 +11,7 @@ import { CRITERIA_LABELS } from '../../src/lib/labels';
 import { KeyValue } from '../../src/ui/extras';
 import { Badge, Banner, Body, Button, Card, Empty, H1, H2, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
+import { withUuidParams } from '../../src/ui/InvalidLink';
 
 const MIN_REASON = 5;
 
@@ -45,7 +46,7 @@ function RatingCard({ r, mine, onDone }: { r: RatingItem; mine: boolean; onDone:
 }
 
 /** Évaluations d'un membre : note moyenne, critères, avis ; le membre peut contester les siennes. */
-export default function Ratings() {
+function Ratings() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const me = useAuth((s) => s.user);
   const qc = useQueryClient();
@@ -75,3 +76,6 @@ export default function Ratings() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(Ratings, ['userId'], []);

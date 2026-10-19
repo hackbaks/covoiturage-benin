@@ -57,6 +57,7 @@ export class IncidentsAdminService {
 
     const done: Record<string, unknown> = {};
     if (action === 'REFUND') done.refund = await this.refund(admin.id, role, incident, dto.refundAmountXof, note!);
+    if (action === 'FREEZE') done.freeze = await this.freezeFunds(admin.id, role, incident, note!);
     if (action === 'SUSPEND_DRIVER') done.suspension = await this.suspend(admin.id, role, incident, note!);
     const escalate = action === 'ESCALATE';
     if (escalate) await this.escalate(admin.id, incident, note!);
@@ -70,6 +71,7 @@ export class IncidentsAdminService {
         ...(statusChanged ? { status: nextStatus } : {}),
         ...(escalate ? { severity: 'CRITICAL' as const } : dto.severity ? { severity: dto.severity } : {}),
         ...(refunded ? { paymentFrozen: false } : {}),
+        ...(done.freeze ? { paymentFrozen: true, paymentFreezeRequested: false } : {}),
         handledBy: incident.handledBy ?? admin.id,
       },
     });
@@ -84,6 +86,13 @@ export class IncidentsAdminService {
     if (!canMoveMoney(role)) throw new ForbiddenException('Le remboursement est réservé à la finance');
     if (!incident.paymentId) throw new BadRequestException('Aucun paiement n’est lié à cet incident');
     return this.payments.refundManually(adminId, incident.paymentId, { amountXof, reason: `Incident ${incident.id} : ${note}` });
+  }
+
+  /** Valide une demande de gel : l'équipe financière gèle les fonds que le gel automatique n'avait pas le droit de bloquer. */
+  private async freezeFunds(adminId: string, role: AdminRoleType, incident: IncidentRow, note: string) {
+    if (!canMoveMoney(role)) throw new ForbiddenException('Le gel des fonds est réservé à la finance');
+    if (!incident.paymentId) throw new BadRequestException('Aucun paiement n’est lié à cet incident');
+    return this.payments.freezePayout(adminId, incident.paymentId, `Incident ${incident.id} : ${note}`, { incidentId: incident.id });
   }
 
   private async suspend(adminId: string, role: AdminRoleType, incident: IncidentRow, note: string) {
@@ -127,21 +136,35 @@ export class IncidentsAdminService {
     if (suspendTarget && !canSuspend(role)) throw new ForbiddenException('La suspension est réservée à la modération');
     if (fromAction.escalate) await this.escalate(admin.id, incident, decision.slice(0, 400));
 
-    const financial: Record<string, unknown> = {};
-    if (outcome === 'REFUND_FULL' || outcome === 'REFUND_PARTIAL') {
-      const amountXof = outcome === 'REFUND_PARTIAL' ? dto.refundAmountXof : undefined;
-      financial.refund = await this.payments.refundManually(admin.id, incident.paymentId!, { amountXof, reason: `Incident ${id} : ${decision.slice(0, 200)}` });
-    } else if (outcome === 'RELEASE_TO_DRIVER') {
-      financial.release = await this.payments.releaseDispute(admin.id, incident.paymentId!);
-    }
-    const suspension = suspendTarget ? await this.suspend(admin.id, role, incident, decision.slice(0, 400)) : null;
-
+    // Garde de clôture AVANT tout mouvement d'argent : un seul administrateur peut gagner la clôture, donc un seul remboursement.
     const status: ReportStatus = dto.status ?? 'RESOLVED';
     const closed = await this.prisma.report.updateMany({
       where: { id, status: { in: ['OPEN', 'WAITING_DETAILS', 'IN_REVIEW'] } },
-      data: { status, resolution: decision, handledBy: admin.id, handledAt: new Date(), paymentFrozen: false },
+      data: { status, resolution: decision, handledBy: admin.id, handledAt: new Date(), paymentFrozen: false, paymentFreezeRequested: false },
     });
     if (closed.count !== 1) throw new ConflictException('Ce dossier vient d’être clos par un autre administrateur');
+
+    const financial: Record<string, unknown> = {};
+    let suspension: unknown = null;
+    try {
+      if (outcome === 'REFUND_FULL' || outcome === 'REFUND_PARTIAL') {
+        const amountXof = outcome === 'REFUND_PARTIAL' ? dto.refundAmountXof : undefined;
+        financial.refund = await this.payments.refundManually(admin.id, incident.paymentId!, { amountXof, reason: `Incident ${id} : ${decision.slice(0, 200)}` });
+      } else if (outcome === 'RELEASE_TO_DRIVER') {
+        financial.release = await this.payments.releaseDispute(admin.id, incident.paymentId!);
+      }
+      suspension = suspendTarget ? await this.suspend(admin.id, role, incident, decision.slice(0, 400)) : null;
+    } catch (e) {
+      // Le mouvement d'argent a échoué : le dossier est rouvert tel qu'il était.
+      await this.prisma.report.updateMany({
+        where: { id, status },
+        data: {
+          status: incident.status, resolution: incident.resolution, handledBy: incident.handledBy, handledAt: incident.handledAt,
+          paymentFrozen: incident.paymentFrozen, paymentFreezeRequested: incident.paymentFreezeRequested,
+        },
+      });
+      throw e;
+    }
     await this.audit.record(admin.id, `INCIDENT_${status}`, { type: 'Report', id }, { outcome, suspended: !!suspension, paymentId: incident.paymentId });
     await this.notifyAuthor(incident, status, status);
     return { id, status, outcome, ...financial, suspension };

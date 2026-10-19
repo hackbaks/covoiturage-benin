@@ -11,6 +11,7 @@ import { PaymentsController } from './payments.controller';
 import { PaymentsWebhookController } from './payments-webhook.controller';
 import { PayoutAccountController } from './payout-account.controller';
 import { PayoutAccountService } from './payout-account.service';
+import { RecentAuthGuard } from './recent-auth.guard';
 import { ReconciliationService } from './reconciliation.service';
 import { PaymentsJobs } from './payments.jobs';
 import { PaymentsService } from './payments.service';
@@ -37,6 +38,7 @@ import { TransactionsService } from './transactions.service';
     PaymentsJobs,
     AuditService,
     RolesGuard,
+    RecentAuthGuard,
   ],
   exports: [PaymentProvider, PaymentsService, PaymentAdjustmentsService, SettlementService, ReconciliationService],
 })

@@ -7,12 +7,13 @@ import type { IncidentCategory, IncidentSeverity } from '../../src/api/types';
 import { isLocalError, pickImage, uploadImage } from '../../src/lib/files';
 import { INCIDENT_CATEGORIES, INCIDENT_SEVERITIES } from '../../src/lib/labels';
 import { Banner, Body, Button, Chips, H1, Screen, TextField } from '../../src/ui/kit';
+import { withUuidParams } from '../../src/ui/InvalidLink';
 
 export const MIN_DESCRIPTION = 10;
 export const MAX_ATTACHMENTS = 3;
 
 /** Signaler un incident depuis un trajet confirmé : catégorie, gravité, description et pièces jointes. */
-export default function NewIncident() {
+function NewIncident() {
   const params = useLocalSearchParams<{ bookingId?: string; tripId?: string; category?: string }>();
   const qc = useQueryClient();
   const [category, setCategory] = useState<IncidentCategory>(INCIDENT_CATEGORIES.some((c) => c.value === params.category) ? (params.category as IncidentCategory) : 'OTHER');
@@ -79,3 +80,6 @@ export default function NewIncident() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(NewIncident, [], ['bookingId', 'tripId']);

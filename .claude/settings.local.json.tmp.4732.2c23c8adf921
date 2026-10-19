@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm install *)",
+      "Bash(docker exec *)",
+      "Bash(docker ps *)",
+      "Bash(python3 -)",
+      "Bash(export DATABASE_URL=\"postgresql://covoiturage:covoiturage@localhost:5433/cov_spec03?schema=public\")",
+      "Read(//c/Users/freud/AppData/Local/Temp/claude/c--Project-Covoiturage/1f565a7e-7827-44ff-8ab4-4c57583adb14/tasks/**)"
+    ],
+    "additionalDirectories": [
+      "C:\\Project\\Covoiturage\\apps\\api"
+    ]
+  }
+}

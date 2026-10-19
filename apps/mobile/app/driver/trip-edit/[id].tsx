@@ -6,9 +6,10 @@ import { buildTripUpdate } from '../../../src/trips/payload';
 import { TripForm } from '../../../src/trips/TripForm';
 import { Banner, Body, Screen } from '../../../src/ui/kit';
 import { QueryView } from '../../../src/ui/QueryView';
+import { withUuidParams } from '../../../src/ui/InvalidLink';
 
 /** Modification d'un brouillon ou d'un trajet publié (l'itinéraire ne change pas ; le prix reste libre). */
-export default function TripEdit() {
+function TripEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
   const trip = useQuery({ queryKey: ['trip', id], queryFn: () => getTrip(id) });
@@ -60,3 +61,6 @@ export default function TripEdit() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(TripEdit, ['id'], []);

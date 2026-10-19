@@ -11,6 +11,8 @@ import { AuditService } from '../admin/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
+import { isOwnedStorageKey } from '../storage/storage-keys';
+import { maskPhoneForStaff } from '../admin/phone-mask';
 import { RejectIdentityDto, SubmitIdentityDto } from './identity.dto';
 import {
   IDENTITY_EXTENSIONS,
@@ -44,7 +46,7 @@ export class IdentityService {
 
   /** Dépose un dossier. Le passage à PENDING est une garde atomique : deux dépôts simultanés ne créent qu'un dossier. */
   async submit(userId: string, dto: SubmitIdentityDto) {
-    if (!dto.storageKey.startsWith(identityKeyPrefix(userId))) throw new ForbiddenException();
+    if (!isOwnedStorageKey(dto.storageKey, 'identity', userId)) throw new ForbiddenException();
 
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { identityStatus: true } });
     if (!user) throw new NotFoundException();
@@ -80,7 +82,7 @@ export class IdentityService {
     });
     if (!user) throw new NotFoundException();
 
-    const privileged = viewerId === targetId || (await this.isAdmin(viewerId));
+    const privileged = viewerId === targetId || (await this.isVerifier(viewerId));
     if (!privileged) return publicIdentityView(user.identityStatus);
 
     const last = await this.prisma.identityVerification.findFirst({
@@ -97,14 +99,15 @@ export class IdentityService {
     };
   }
 
-  private async isAdmin(userId: string): Promise<boolean> {
-    return (await this.prisma.adminRole.count({ where: { userId } })) > 0;
+  /** Seuls les rôles de vérification (et le super-administrateur) voient le détail d'un dossier d'identité. */
+  private async isVerifier(userId: string): Promise<boolean> {
+    return (await this.prisma.adminRole.count({ where: { userId, role: { in: ['VERIFICATION', 'SUPER_ADMIN'] } } })) > 0;
   }
 
   // ---- Administration ----
 
-  pending(take = 50, skip = 0) {
-    return this.prisma.identityVerification.findMany({
+  async pending(take = 50, skip = 0) {
+    const rows = await this.prisma.identityVerification.findMany({
       where: { status: IdentityStatus.PENDING },
       orderBy: { createdAt: 'asc' },
       take: Math.min(Math.max(take, 1), MAX_PAGE),
@@ -118,6 +121,7 @@ export class IdentityService {
         user: { select: { firstName: true, lastName: true, phone: true } },
       },
     });
+    return rows.map((r) => ({ ...r, user: { ...r.user, phone: maskPhoneForStaff(r.user.phone) } }));
   }
 
   /** Lien de lecture très court ; la consultation est écrite dans l'audit avant que le lien ne soit remis. */
@@ -134,7 +138,7 @@ export class IdentityService {
 
   async approve(adminId: string, id: string) {
     const now = new Date();
-    const doc = await this.requireDecidable(id, [IdentityStatus.PENDING]);
+    const doc = await this.requireDecidable(adminId, id, [IdentityStatus.PENDING]);
     await this.prisma.$transaction(async (tx) => {
       // Garde sur l'état lu : si une autre décision est passée entre-temps, aucune ligne n'est modifiée.
       const guard = await tx.identityVerification.updateMany({
@@ -156,7 +160,7 @@ export class IdentityService {
     const reason = dto.reason?.trim();
     if (!reason) throw new BadRequestException('Un motif est obligatoire');
     const now = new Date();
-    const doc = await this.requireDecidable(id, [IdentityStatus.PENDING, IdentityStatus.VERIFIED]);
+    const doc = await this.requireDecidable(adminId, id, [IdentityStatus.PENDING, IdentityStatus.VERIFIED]);
     const purgeAfter = purgeDate(now, await this.settings.identityRejectedPurgeDays());
 
     await this.prisma.$transaction(async (tx) => {
@@ -179,9 +183,10 @@ export class IdentityService {
     return { id, status: IdentityStatus.REJECTED, purgeAfter };
   }
 
-  private async requireDecidable(id: string, allowed: IdentityStatus[]) {
+  private async requireDecidable(adminId: string, id: string, allowed: IdentityStatus[]) {
     const doc = await this.prisma.identityVerification.findUnique({ where: { id }, select: { userId: true, status: true } });
     if (!doc) throw new NotFoundException();
+    if (doc.userId === adminId) throw new ForbiddenException('Vous ne pouvez pas décider de votre propre dossier');
     if (!allowed.includes(doc.status)) throw new ConflictException('Ce dossier a déjà été traité');
     return doc;
   }

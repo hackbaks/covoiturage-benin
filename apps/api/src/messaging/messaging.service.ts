@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { MAX_RAW_BODY_LENGTH, isPredefinedKey } from './chat-input';
 import { MAX_BODY_LENGTH, MAX_MESSAGES_PER_MINUTE, PREDEFINED_MESSAGES, PredefinedKey, isChatOpen, normalizeBody } from './messages';
 
 export interface SendInput {
@@ -37,11 +38,12 @@ export class MessagingService {
     let body: string;
     let predefinedKey: string | null = null;
     if (input.predefinedKey) {
-      if (!(input.predefinedKey in PREDEFINED_MESSAGES)) throw new BadRequestException('Message prédéfini inconnu');
+      if (!isPredefinedKey(input.predefinedKey)) throw new BadRequestException('Message prédéfini inconnu');
       predefinedKey = input.predefinedKey;
       body = PREDEFINED_MESSAGES[input.predefinedKey as PredefinedKey];
     } else {
-      body = normalizeBody(input.body ?? '');
+      if (input.body !== undefined && typeof input.body !== 'string') throw new BadRequestException('Message vide');
+      body = normalizeBody((input.body ?? '').slice(0, MAX_RAW_BODY_LENGTH + 1));
       if (!body) throw new BadRequestException('Message vide');
       if (body.length > MAX_BODY_LENGTH) throw new BadRequestException(`Message trop long (${MAX_BODY_LENGTH} caractères maximum)`);
     }

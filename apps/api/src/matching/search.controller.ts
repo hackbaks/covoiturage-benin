@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, UnprocessableEntityException, UseGuards,
+  Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -8,6 +8,7 @@ import { IsDate, IsInt, IsLatitude, IsLongitude, IsOptional, Max, Min, ValidateN
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { LatLngDto } from '../trips/trips.dto';
+import { AlertsService } from './alerts.service';
 import { MatchingService } from './matching.service';
 
 class SearchQueryDto {
@@ -41,6 +42,7 @@ export class SearchController {
   constructor(
     private readonly matching: MatchingService,
     private readonly prisma: PrismaService,
+    private readonly alerts: AlertsService,
   ) {}
 
   @Get('trips')
@@ -60,13 +62,9 @@ export class SearchController {
 
   /** « Prévenez-moi si un trajet apparaît » : enregistre les critères d'une recherche sans résultat. */
   @Post('alerts')
-  async createAlert(@CurrentUser() u: AuthUser, @Body() dto: CreateAlertDto) {
-    const active = await this.prisma.savedSearch.count({ where: { userId: u.id, active: true } });
-    if (active >= 10) throw new UnprocessableEntityException('10 alertes actives maximum');
-    return this.prisma.savedSearch.create({
-      data: { userId: u.id, criteria: JSON.parse(JSON.stringify(dto)) },
-      select: { id: true, criteria: true, createdAt: true },
-    });
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  createAlert(@CurrentUser() u: AuthUser, @Body() dto: CreateAlertDto) {
+    return this.alerts.create(u.id, dto);
   }
 
   @Get('alerts')
@@ -77,6 +75,6 @@ export class SearchController {
   @Delete('alerts/:id')
   @HttpCode(204)
   async removeAlert(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    await this.prisma.savedSearch.updateMany({ where: { id, userId: u.id }, data: { active: false } });
+    await this.alerts.remove(u.id, id);
   }
 }

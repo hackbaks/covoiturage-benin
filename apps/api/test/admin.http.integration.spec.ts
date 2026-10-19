@@ -265,7 +265,8 @@ run('Administration (HTTP, PostGIS)', () => {
       expect(trips.text).not.toMatch(/lat|lng|position/i);
 
       const users = await api().get('/api/v1/admin/export/users.csv').set('Authorization', support).expect(200);
-      expect(users.text).toContain("'+22988"); // le « + » initial est neutralisé
+      expect(users.text).toContain("'+229"); // le « + » initial est neutralisé
+      expect(users.text).not.toMatch(/\+22988\d{6}/); // numéro masqué dans l'export
       await api().get('/api/v1/admin/export/bookings.csv').set('Authorization', finance).expect(200);
       expect(await s.prisma.auditLog.count({ where: { action: 'EXPORT' } })).toBeGreaterThanOrEqual(3);
     });

@@ -2,6 +2,7 @@ import {
   Body, Controller, Delete, Get, HttpCode, Param, ParseEnumPipe, ParseUUIDPipe, Patch, Post, Query, UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { TripStatus } from '@prisma/client';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { DRIVER_DOCUMENTS } from '../legal/legal.constants';
@@ -21,6 +22,7 @@ export class TripsController {
   ) {}
 
   @Post()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @RequireLegal(...DRIVER_DOCUMENTS)
   @UseGuards(LegalGuard)
   create(@CurrentUser() u: AuthUser, @Body() dto: CreateTripDto) {
@@ -34,6 +36,7 @@ export class TripsController {
 
   // Les routes statiques « recurring » doivent précéder « :id ».
   @Post('recurring')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @RequireLegal(...DRIVER_DOCUMENTS)
   @UseGuards(LegalGuard)
   createRecurring(@CurrentUser() u: AuthUser, @Body() dto: CreateRecurringTripDto) {

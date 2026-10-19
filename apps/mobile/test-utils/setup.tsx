@@ -33,13 +33,13 @@ export function renderWithClient(ui: React.ReactElement) {
 export const future = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 
 export const reservation = (over: Record<string, unknown> = {}) => ({
-  id: 'b1', tripId: 't1', seats: 2, status: 'ACCEPTED', pickupLabel: null, dropoffLabel: null, expiresAt: null, completedAt: null, createdAt: '2026-01-01T00:00:00Z', phase: 'UPCOMING',
-  trip: { id: 't1', originLabel: 'Cotonou', destinationLabel: 'Porto-Novo', departureAt: future(60), status: 'SCHEDULED', fareXof: 1000 },
+  id: '22222222-2222-4222-8222-222222222222', tripId: '11111111-1111-4111-8111-111111111111', seats: 2, status: 'ACCEPTED', pickupLabel: null, dropoffLabel: null, expiresAt: null, completedAt: null, createdAt: '2026-01-01T00:00:00Z', phase: 'UPCOMING',
+  trip: { id: '11111111-1111-4111-8111-111111111111', originLabel: 'Cotonou', destinationLabel: 'Porto-Novo', departureAt: future(60), status: 'SCHEDULED', fareXof: 1000 },
   driver: { id: 'd1', firstName: 'Awa' }, vehicle: { brand: 'Toyota', model: 'Yaris', color: 'Gris' }, reviewGiven: null, reviewReceived: null, ...over,
 });
 
 export const quote = (over: Record<string, unknown> = {}) => ({
-  tripId: 't1', priceXof: 1000, seats: 2, subtotalXof: 2000, commissionXof: 200, passengerPaysXof: 2000, driverNetXof: 1800,
+  tripId: '11111111-1111-4111-8111-111111111111', priceXof: 1000, seats: 2, subtotalXof: 2000, commissionXof: 200, passengerPaysXof: 2000, driverNetXof: 1800,
   commission: { mode: 'PERCENT', value: 10, chargedTo: 'DRIVER' }, paymentRequired: true,
   cancellationPolicy: { tiers: [{ minHours: 24, penaltyPct: 0 }, { minHours: 2, penaltyPct: 10 }, { minHours: 0, penaltyPct: 50 }] }, ...over,
 });

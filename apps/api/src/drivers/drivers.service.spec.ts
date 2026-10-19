@@ -32,7 +32,7 @@ describe('DriversService', () => {
     const storage: any = { headValidated: jest.fn().mockResolvedValue(false) };
     const service = new DriversService(prismaMock(), storage);
     await expect(
-      service.registerDocument('u1', { type: 'ID_CARD', storageKey: 'drivers/u1/x.jpg' } as any),
+      service.registerDocument('u1', { type: 'ID_CARD', storageKey: 'drivers/u1/00000000-0000-4000-8000-000000000000.jpg' } as any),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -43,7 +43,7 @@ describe('DriversService', () => {
     };
     const storage: any = { headValidated: jest.fn().mockResolvedValue(true) };
     const service = new DriversService(prismaMock({ tx }), storage);
-    await service.registerDocument('u1', { type: 'ID_CARD', storageKey: 'drivers/u1/x.jpg' } as any);
+    await service.registerDocument('u1', { type: 'ID_CARD', storageKey: 'drivers/u1/00000000-0000-4000-8000-000000000000.jpg' } as any);
     expect(tx.driver.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { verificationStatus: 'UNDER_REVIEW' } }),
     );
@@ -54,7 +54,7 @@ describe('DriversService', () => {
     prisma.driverDocument.findFirst.mockResolvedValue({ id: 'd0' });
     const storage: any = { headValidated: jest.fn().mockResolvedValue(true) };
     await expect(
-      new DriversService(prisma, storage).registerDocument('u1', { type: 'ID_CARD', storageKey: 'drivers/u1/x.jpg' } as any),
+      new DriversService(prisma, storage).registerDocument('u1', { type: 'ID_CARD', storageKey: 'drivers/u1/00000000-0000-4000-8000-000000000000.jpg' } as any),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
@@ -63,7 +63,7 @@ describe('DriversService', () => {
     await expect(
       new DriversService(prismaMock(), storage).registerDocument('u1', {
         type: 'ID_CARD',
-        storageKey: 'drivers/u1/x.jpg',
+        storageKey: 'drivers/u1/00000000-0000-4000-8000-000000000000.jpg',
         vehicleId: 'v1',
       } as any),
     ).rejects.toBeInstanceOf(BadRequestException);
@@ -79,7 +79,7 @@ describe('DriversService', () => {
     const storage: any = { headValidated: jest.fn().mockResolvedValue(true) };
     await new DriversService(prisma, storage).registerDocument('u1', {
       type: 'TECHNICAL_INSPECTION',
-      storageKey: 'drivers/u1/x.jpg',
+      storageKey: 'drivers/u1/00000000-0000-4000-8000-000000000000.jpg',
       vehicleId: 'v1',
     } as any);
     expect(tx.driverDocument.create).toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe('DriversService', () => {
     await expect(
       new DriversService(prisma, storage).registerDocument('u1', {
         type: 'INSURANCE',
-        storageKey: 'drivers/u1/x.jpg',
+        storageKey: 'drivers/u1/00000000-0000-4000-8000-000000000000.jpg',
         vehicleId: 'v9',
       } as any),
     ).rejects.toBeInstanceOf(NotFoundException);
@@ -109,11 +109,11 @@ describe('DriversService', () => {
 });
 
 describe('AdminDriversService.review', () => {
-  const docs = (type: string) => ({ type, expiresAt: null, status: 'UNDER_REVIEW' });
+  const docs = (type: string) => ({ id: type, type, expiresAt: null, status: 'UNDER_REVIEW' });
   function build(driver: any) {
     const prisma: any = {
-      driver: { findUnique: jest.fn().mockResolvedValue(driver), update: jest.fn().mockResolvedValue({}) },
-      driverDocument: { updateMany: jest.fn() },
+      driver: { findUnique: jest.fn().mockResolvedValue(driver), updateMany: jest.fn().mockResolvedValue({ count: 1 }), findUniqueOrThrow: jest.fn().mockResolvedValue({}) },
+      driverDocument: { updateMany: jest.fn(), findMany: jest.fn().mockResolvedValue((driver.documents ?? []).map((d: any) => ({ id: d.id }))) },
       notification: { create: jest.fn() },
       $transaction: jest.fn(async (fn: any) => fn(prisma)),
     };

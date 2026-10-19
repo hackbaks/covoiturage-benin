@@ -166,6 +166,12 @@ export class SettlementService {
         return 'FAILED' as const;
       }
       const phone = await this.payoutPhone(tx, payout.driverId);
+      const hold = phone ? await this.payoutHold(tx, payout.driverId, now) : null;
+      if (hold) {
+        // Numéro de reversement récemment remplacé : délai de carence, les fonds attendent la fin de la période de sécurité.
+        await tx.payout.update({ where: { id: payoutId }, data: { lockedUntil: hold } });
+        return 'SKIPPED' as const;
+      }
       if (!phone) {
         // Pas de numéro de reversement vérifié : les fonds attendent (rien n'est versé à un numéro non vérifié), le conducteur est prévenu.
         await tx.payout.update({ where: { id: payoutId }, data: { lockedUntil: new Date(now.getTime() + 6 * 3_600_000) } });
@@ -210,6 +216,12 @@ export class SettlementService {
       await this.notifications.enqueue(userId, 'PAYOUT_ACCOUNT_REQUIRED', { payoutId }, `payout-account-required:${payoutId}`);
     }
     return outcome;
+  }
+
+  /** Fin du délai de carence du compte de reversement, s'il court encore. */
+  private async payoutHold(tx: Prisma.TransactionClient, driverId: string, now: Date): Promise<Date | null> {
+    const account = await tx.payoutAccount.findUnique({ where: { userId: driverId }, select: { holdUntil: true } });
+    return account?.holdUntil && account.holdUntil > now ? account.holdUntil : null;
   }
 
   /**

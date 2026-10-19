@@ -17,8 +17,8 @@ run('Notifications (centre, préférences, plage silencieuse)', () => {
   const pushOk = { send: async (t: string[]) => ({ delivered: t.length, invalidTokens: [] as string[] }) } as any;
   const smsOk = { send: async () => undefined } as any;
   const notifications = new NotificationsService(s.prisma, pushOk, smsOk, config, email);
-  const center = new NotificationCenterService(s.prisma);
-  const adminService = new NotificationsAdminService(s.prisma, notifications, s.audit);
+  const center = new NotificationCenterService(s.prisma, email);
+  const adminService = new NotificationsAdminService(s.prisma, notifications, s.audit, s.settings);
   let http: Awaited<ReturnType<typeof bootApp>>;
 
   beforeAll(async () => {
@@ -164,11 +164,80 @@ run('Notifications (centre, préférences, plage silencieuse)', () => {
     });
   });
 
+  /** Enregistre l'adresse, demande le code et le confirme (le fournisseur simulé garde le texte envoyé). */
+  async function confirmEmail(userId: string, address: string) {
+    await center.updatePreferences(userId, { email: address });
+    await s.prisma.notificationEmail.deleteMany({ where: { userId } });
+    await center.requestEmailCode(userId);
+    const code = /(\d{6})/.exec(email.sent.filter((m) => m.to === address).at(-1)!.text)![1];
+    return center.confirmEmail(userId, code);
+  }
+
+  describe('confirmation de l’adresse e-mail (L2)', () => {
+    it('refuse d’activer le canal sans adresse confirmée, puis l’accepte après le code', async () => {
+      const u = await fx.user();
+      await center.updatePreferences(u.id, { email: 'bob@example.bj' });
+      await expect(center.updatePreferences(u.id, { allowEmail: true })).rejects.toThrow('Confirmez');
+      await confirmEmail(u.id, 'bob@example.bj');
+      expect(await center.updatePreferences(u.id, { allowEmail: true })).toMatchObject({ allowEmail: true, emailConfirmed: true });
+    });
+
+    it('un mauvais code est refusé, le nombre d’essais est borné, un renvoi trop rapide aussi', async () => {
+      const u = await fx.user();
+      await center.updatePreferences(u.id, { email: 'carl@example.bj' });
+      await center.requestEmailCode(u.id);
+      await expect(center.requestEmailCode(u.id)).rejects.toMatchObject({ status: 429 });
+      const code = /(\d{6})/.exec(email.sent.filter((m) => m.to === 'carl@example.bj').at(-1)!.text)![1];
+      const wrong = code === '000000' ? '111111' : '000000';
+      for (let i = 0; i < 5; i++) await expect(center.confirmEmail(u.id, wrong)).rejects.toThrow('invalide');
+      await expect(center.confirmEmail(u.id, code)).rejects.toMatchObject({ status: 429 });
+    });
+
+    it('changer d’adresse coupe le canal et exige une nouvelle confirmation ; aucun e-mail n’est mis en file', async () => {
+      const u = await fx.user();
+      await confirmEmail(u.id, 'dina@example.bj');
+      await center.updatePreferences(u.id, { allowEmail: true });
+      const changed = await center.updatePreferences(u.id, { email: 'autre@example.bj' });
+      expect(changed).toMatchObject({ allowEmail: false, emailConfirmed: false });
+      await s.prisma.userPreference.update({ where: { userId: u.id }, data: { allowEmail: true } }); // contournement direct de la base
+      await notifications.enqueue(u.id, 'DRIVER_VERIFIED', {}, `unconfirmed-${u.id}`);
+      expect(await s.prisma.notification.count({ where: { userId: u.id, channel: 'EMAIL' } })).toBe(0);
+    });
+
+    it('la base ne conserve pas l’adresse de confirmation en clair', async () => {
+      const u = await fx.user();
+      await confirmEmail(u.id, 'eve@example.bj');
+      const row = await s.prisma.notificationEmail.findUniqueOrThrow({ where: { userId: u.id } });
+      expect(JSON.stringify(row)).not.toContain('eve@example.bj');
+    });
+  });
+
+  describe('SMS libres de l’équipe (L8)', () => {
+    it('plafonne les SMS par administrateur et par jour, et ne garde que le début et un condensé du corps', async () => {
+      await s.settings.set('limits.adminSmsPerDay', 2);
+      try {
+        const admin = await fx.admin('SUPPORT');
+        const [a, b, c] = [await fx.user(), await fx.user(), await fx.user()];
+        await adminService.send(admin.id, { userIds: [a.id, b.id], title: 'Bonjour', body: 'x'.repeat(200), channel: 'SMS' });
+        await expect(adminService.send(admin.id, { userIds: [c.id], title: 'Bonjour', body: 'Encore un SMS', channel: 'SMS' })).rejects.toMatchObject({ status: 429 });
+        const audit = await s.prisma.auditLog.findFirstOrThrow({ where: { actorId: admin.id, action: 'NOTIFICATION_SENT_ADMIN' } });
+        const meta = audit.metadata as { bodyHash: string; bodyPreview: string };
+        expect(meta.bodyHash).toMatch(/^[0-9a-f]{64}$/);
+        expect(meta.bodyPreview.length).toBeLessThanOrEqual(40);
+      } finally {
+        await s.prisma.setting.deleteMany({ where: { key: 'limits.adminSmsPerDay' } });
+        await s.settings.set('limits.adminSmsPerDay', 50);
+        await s.prisma.setting.deleteMany({ where: { key: 'limits.adminSmsPerDay' } });
+      }
+    });
+  });
+
   describe('canal e-mail', () => {
     it('envoie par le fournisseur seulement si la personne l’a activé avec une adresse', async () => {
       const u = await fx.user();
       const off = await fx.user();
-      await center.updatePreferences(u.id, { email: 'alice@example.bj', allowEmail: true });
+      await confirmEmail(u.id, 'alice@example.bj');
+      await center.updatePreferences(u.id, { allowEmail: true });
       await notifications.enqueue(u.id, 'DRIVER_VERIFIED', {}, `mail-${u.id}`);
       await notifications.enqueue(off.id, 'DRIVER_VERIFIED', {}, `mail-${off.id}`);
       expect(await s.prisma.notification.count({ where: { userId: off.id, channel: 'EMAIL' } })).toBe(0);

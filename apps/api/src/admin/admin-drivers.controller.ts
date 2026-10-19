@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AdminRoles, RolesGuard } from '../auth/roles.guard';
@@ -28,6 +29,18 @@ export class AdminDriversController {
   @Get(':id')
   detail(@CurrentUser() admin: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.detail(admin.id, id);
+  }
+
+  /** Lien de lecture d'une pièce : réservé à la vérification, journalisé avant remise, 60 s. */
+  @Get(':id/documents/:docId/url')
+  @AdminRoles('VERIFICATION')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  documentUrl(
+    @CurrentUser() admin: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('docId', ParseUUIDPipe) docId: string,
+  ) {
+    return this.service.documentUrl(admin.id, id, docId);
   }
 
   @Post(':id/review')

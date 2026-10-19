@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { BookingsService } from '../bookings/bookings.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -7,9 +7,26 @@ import { AuditService } from './audit.service';
 import { maskPhoneForStaff } from './phone-mask';
 
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
+const PHONE_LIKE = /^[+\d\s().-]+$/;
+const PHONE_SEARCH_ROLES: string[] = ['SUPPORT', 'SUPER_ADMIN'];
+
+/** Numéro complet (E.164) déduit de la recherche, ou null : jamais de recherche partielle sur un numéro. */
+function fullPhone(search: string): string | null {
+  if (!PHONE_LIKE.test(search)) return null;
+  const digits = search.replace(/\D/g, '');
+  const complete = search.startsWith('+') ? digits.length >= 8 && digits.length <= 15 : digits.length >= 10 && digits.length <= 15;
+  return complete ? `+${digits}` : null;
+}
+
+export interface AdminContext {
+  adminId: string;
+  role: string;
+}
 
 @Injectable()
 export class AdminUsersService {
+  private readonly logger = new Logger(AdminUsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -23,12 +40,28 @@ export class AdminUsersService {
     return { id: user.id, firstName: user.firstName, lastName: user.lastName, role: user.adminRole!.role };
   }
 
-  async list(q: { search?: string; status?: 'ACTIVE' | 'SUSPENDED' | 'DELETED'; take?: number; skip?: number }) {
+  /**
+   * Liste des utilisateurs. La recherche porte sur les noms ; un numéro ne se retrouve que par égalité exacte
+   * (numéro complet), réservée au support, et chaque recherche est journalisée : sinon un fragment permettrait de
+   * reconstituer un numéro chiffre par chiffre.
+   */
+  async list(q: { search?: string; status?: 'ACTIVE' | 'SUSPENDED' | 'DELETED'; take?: number; skip?: number }, ctx: AdminContext) {
     const search = q.search?.trim();
+    const phone = search ? fullPhone(search) : null;
+    if (phone) {
+      if (!PHONE_SEARCH_ROLES.includes(ctx.role)) throw new ForbiddenException('La recherche par numéro est réservée au support');
+      await this.audit.record(ctx.adminId, 'USER_PHONE_SEARCHED', undefined, { masked: maskPhoneForStaff(phone) });
+    }
     const where: Prisma.UserWhereInput = {
       ...(q.status ? { status: q.status } : {}),
       ...(search
-        ? { OR: [{ phone: { contains: search } }, { firstName: { contains: search, mode: 'insensitive' } }, { lastName: { contains: search, mode: 'insensitive' } }] }
+        ? {
+            OR: phone
+              ? [{ phone }]
+              : PHONE_LIKE.test(search)
+                ? [] // fragment de chiffres : aucune recherche partielle sur un numéro
+                : [{ firstName: { contains: search, mode: 'insensitive' } }, { lastName: { contains: search, mode: 'insensitive' } }],
+          }
         : {}),
     };
     const [items, total] = await Promise.all([
@@ -90,6 +123,8 @@ export class AdminUsersService {
 
     let cancelledTrips = 0;
     let cancelledBookings = 0;
+    let failedTrips = 0;
+    let failedBookings = 0;
     if (suspended) {
       await this.prisma.$transaction([
         this.prisma.user.update({ where: { id: userId }, data: { status: 'SUSPENDED' } }),
@@ -97,18 +132,28 @@ export class AdminUsersService {
       ]);
       const trips = await this.prisma.trip.findMany({ where: { driverId: userId, status: 'SCHEDULED' }, select: { id: true } });
       for (const t of trips) {
-        await this.trips.cancel(userId, t.id);
-        cancelledTrips++;
+        try {
+          await this.trips.cancel(userId, t.id);
+          cancelledTrips++;
+        } catch (e) {
+          failedTrips++;
+          this.logger.warn(`Annulation du trajet ${t.id} impossible : ${(e as Error).message}`);
+        }
       }
       const bookings = await this.prisma.booking.findMany({ where: { passengerId: userId, status: { in: ['PENDING', 'ACCEPTED'] }, trip: { status: 'SCHEDULED' } }, select: { id: true } });
       for (const b of bookings) {
-        await this.bookings.cancel(userId, b.id).catch(() => undefined);
-        cancelledBookings++;
+        try {
+          await this.bookings.cancel(userId, b.id);
+          cancelledBookings++;
+        } catch (e) {
+          failedBookings++;
+          this.logger.warn(`Annulation de la réservation ${b.id} impossible : ${(e as Error).message}`);
+        }
       }
     } else {
       await this.prisma.user.update({ where: { id: userId }, data: { status: 'ACTIVE' } });
     }
-    await this.audit.record(adminId, suspended ? 'USER_SUSPENDED' : 'USER_REACTIVATED', { type: 'User', id: userId }, { reason: reason ?? null, cancelledTrips, cancelledBookings });
-    return { userId, status: suspended ? 'SUSPENDED' : 'ACTIVE', cancelledTrips, cancelledBookings };
+    await this.audit.record(adminId, suspended ? 'USER_SUSPENDED' : 'USER_REACTIVATED', { type: 'User', id: userId }, { reason: reason ?? null, cancelledTrips, cancelledBookings, failedTrips, failedBookings });
+    return { userId, status: suspended ? 'SUSPENDED' : 'ACTIVE', cancelledTrips, cancelledBookings, failedTrips, failedBookings };
   }
 }

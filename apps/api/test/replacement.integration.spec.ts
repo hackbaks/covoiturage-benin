@@ -239,6 +239,19 @@ run('Remplacement automatique (PostGIS)', () => {
       expect(p.passengerPaysXof).toBe(p.driverNetXof + p.commissionXof);
     });
 
+    it('clé de complément déjà consommée : transfert refusé, ni relèvement du montant ni réservation sans débit', async () => {
+      const x = await withOffer({ newFare: 3000, day: 9 });
+      const key = k.key();
+      // La clé a déjà servi pour un autre complément du même passager (enregistrement sans lien avec ce paiement)
+      await s.prisma.idempotencyRecord.create({ data: { scope: 'topup', key, userId: x.pax.id, response: { chargedXof: 1000 } } });
+      const charges = s.provider.executed.charge;
+      await expect(s.replacementTransfer.transfer(x.pax.id, x.booking.id, x.offer.id, { key, method: 'MTN_MOMO', phone: GOOD_PHONE })).rejects.toBeInstanceOf(ConflictException);
+      expect(s.provider.executed.charge).toBe(charges);
+      expect(await payment(x.booking.id)).toMatchObject({ passengerPaysXof: 2000, status: 'HELD' });
+      expect(await seatsLeft(x.trip2.id)).toBe(3);
+      expect(await s.prisma.replacementCase.findUniqueOrThrow({ where: { id: x.c.id } })).toMatchObject({ status: 'OFFERED' });
+    });
+
     it('trajet gratuit depuis un trajet payé : remboursement intégral ; depuis un trajet gratuit, jamais vers un trajet payant', async () => {
       const x = await withOffer({ newFare: 0, day: 8 });
       expect(await s.replacementTransfer.transfer(x.pax.id, x.booking.id, x.offer.id)).toMatchObject({ paymentAction: 'REFUNDED_ALL', refundXof: 2000 });

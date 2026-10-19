@@ -75,6 +75,6 @@ export class UsersController {
   @HttpCode(204)
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   async remove(@CurrentUser() u: AuthUser) {
-    await this.users.deleteAccount(u.id);
+    await this.users.deleteAccount(u.id, u.sessionId);
   }
 }

@@ -7,9 +7,10 @@ import { formatDateTime } from '../../src/lib/datetime';
 import { INCIDENT_CATEGORIES, INCIDENT_SEVERITIES, INCIDENT_STATUS_LABELS, incidentTone } from '../../src/lib/labels';
 import { Badge, Banner, Body, Button, Card, H1, H2, Row, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
+import { withUuidParams } from '../../src/ui/InvalidLink';
 
 /** Suivi d'un signalement : statut, résolution et échanges avec l'équipe. */
-export default function IncidentDetail() {
+function IncidentDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
   const query = useQuery({ queryKey: ['incident', id], queryFn: () => getIncident(id), refetchInterval: 30_000 });
@@ -64,3 +65,6 @@ export default function IncidentDetail() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(IncidentDetail, ['id'], []);

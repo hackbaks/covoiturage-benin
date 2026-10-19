@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { AdminVehiclesService } from './admin-vehicles.service';
 import { presentTripVehicle } from './vehicle-presenter';
 
@@ -117,5 +117,21 @@ describe('presentTripVehicle', () => {
     const res: any = await presentTripVehicle(undefined, { ...row, verification: 'PENDING' }, false);
     expect(res.photos).toEqual([]);
     expect(res.verified).toBe(false);
+  });
+});
+
+describe('AdminVehiclesService : séparation des rôles et données personnelles', () => {
+  it('refuse qu’un administrateur décide du véhicule dont il est propriétaire', async () => {
+    const { service, tx } = build();
+    await expect(service.verify('u1', 'v1', { decision: 'approve' })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.verify('u1', 'v1', { decision: 'reject', reason: 'x' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('masque le téléphone du propriétaire dans la file', async () => {
+    const { service } = build();
+    const res: any = await service.pending();
+    expect(res[0].owner.phone).not.toBe('+229');
+    expect(res[0].owner.phone).toMatch(/••/);
   });
 });

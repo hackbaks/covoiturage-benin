@@ -6,6 +6,7 @@ import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { SmsProvider } from '../sms/sms.provider';
 import { EmailProvider } from './email.provider';
+import { isEmailConfirmed } from './email-confirmation';
 import { isAlwaysDelivered, isMuted, quietEnd } from './notification-rules';
 import { PushProvider } from './push.provider';
 import { CRITICAL_TYPES, render, toSms } from './templates';
@@ -48,7 +49,7 @@ export class NotificationsService {
    * Avec une clé de déduplication, un même événement relancé ne produit jamais de doublon.
    */
   async enqueue(userId: string, type: string, payload: Prisma.InputJsonObject = {}, dedupeKey?: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, preferences: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, preferences: true, notificationEmail: { select: { emailHash: true, verifiedAt: true } } } });
     if (isMuted(type, user?.preferences?.mutedTypes, payload)) return;
 
     const id = randomUUID();
@@ -57,7 +58,7 @@ export class NotificationsService {
       { id, userId, channel: 'PUSH', type, payload, dedupeKey },
       { userId, channel: 'IN_APP', type, payload, dedupeKey: key('inapp'), status: 'SENT' },
     ];
-    if (user?.preferences?.allowEmail && user.email) rows.push({ userId, channel: 'EMAIL', type, payload, dedupeKey: key('email') });
+    if (user?.preferences?.allowEmail && isEmailConfirmed(user.notificationEmail, user.email)) rows.push({ userId, channel: 'EMAIL', type, payload, dedupeKey: key('email') });
     await this.prisma.notification.createMany({ data: rows, skipDuplicates: true });
   }
 
@@ -102,7 +103,7 @@ export class NotificationsService {
     try {
       const user = await this.prisma.user.findUnique({
         where: { id: n.userId },
-        select: { phone: true, email: true, status: true, preferences: true, deviceTokens: { select: { token: true } } },
+        select: { phone: true, email: true, status: true, preferences: true, notificationEmail: { select: { emailHash: true, verifiedAt: true } }, deviceTokens: { select: { token: true } } },
       });
       if (!user || user.status !== 'ACTIVE') return this.mark(n.id, 'SENT');
 
@@ -112,7 +113,7 @@ export class NotificationsService {
       const message = render(n.type, payload);
 
       if (n.channel === 'EMAIL') {
-        if (prefs.allowEmail && user.email && this.email) await this.email.send(user.email, message.title, message.body);
+        if (prefs.allowEmail && isEmailConfirmed(user.notificationEmail, user.email) && this.email && user.email) await this.email.send(user.email, message.title, message.body);
         return this.mark(n.id, 'SENT');
       }
       if (n.channel === 'IN_APP') return this.mark(n.id, 'SENT');

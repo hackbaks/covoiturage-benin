@@ -9,6 +9,7 @@ import { describeCancellationPolicy, hoursUntil, refundOnCancel } from '../../sr
 import { KeyValue } from '../../src/ui/extras';
 import { Banner, Body, Button, Card, H1, H2, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
+import { withUuidParams } from '../../src/ui/InvalidLink';
 
 /** « 3 h 20 » ou « 45 min » avant le départ. */
 export function hoursLabel(h: number): string {
@@ -18,7 +19,7 @@ export function hoursLabel(h: number): string {
 }
 
 /** Annulation d'une réservation : pénalité et remboursement affichés AVANT la confirmation. */
-export default function CancelBooking() {
+function CancelBooking() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const qc = useQueryClient();
   const booking = useQuery({ queryKey: ['reservation', bookingId], queryFn: () => reservationDetail(bookingId) });
@@ -100,3 +101,6 @@ export default function CancelBooking() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(CancelBooking, ['bookingId'], []);

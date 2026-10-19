@@ -42,10 +42,21 @@ export const isClosed = (status: ReportStatus) => status === 'RESOLVED' || statu
 /** Rôles qui traitent les incidents. VERIFICATION n'en fait pas partie ; FINANCE ne voit que les dossiers d'argent. */
 const HANDLERS: readonly AdminRoleType[] = ['SUPER_ADMIN', 'SUPPORT', 'MODERATION', 'FINANCE'];
 
+/** Le rôle traite-t-il les incidents ? (VERIFICATION et les rôles hors de la liste n'y ont aucun accès.) */
+export const isHandler = (role: AdminRoleType | null): role is AdminRoleType => !!role && HANDLERS.includes(role);
+
 export function canHandle(role: AdminRoleType | null, incident: { reason: string; paymentId: string | null }): boolean {
   if (!role || !HANDLERS.includes(role)) return false;
   if (role !== 'FINANCE') return true;
   return FINANCIAL_CATEGORIES.includes(categoryOf(incident.reason)) || !!incident.paymentId;
+}
+
+/**
+ * Le gel automatique des fonds n'est permis que pour un trajet commencé ou terminé et une réservation acceptée :
+ * avant, les fonds sont déjà en séquestre et rien ne presse ; sinon, un simple signalement suffirait à bloquer un paiement.
+ */
+export function freezeAllowedByState(tripStatus: string, bookingStatus: string): boolean {
+  return bookingStatus === 'ACCEPTED' && (tripStatus === 'IN_PROGRESS' || tripStatus === 'COMPLETED');
 }
 
 /** Remboursement, dégel et libération : réservés à la finance et au super-administrateur. */

@@ -9,6 +9,7 @@ import { methodLabel } from '../../src/lib/payment';
 import { KeyValue } from '../../src/ui/extras';
 import { Body, Button, Card, H1, H2, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
+import { withUuidParams } from '../../src/ui/InvalidLink';
 
 /** Texte du reçu, partageable tel quel. */
 export function receiptText(r: Receipt): string {
@@ -24,7 +25,7 @@ export function receiptText(r: Receipt): string {
   return lines.join('\n');
 }
 
-export default function ReceiptScreen() {
+function ReceiptScreen() {
   const { paymentId } = useLocalSearchParams<{ paymentId: string }>();
   const query = useQuery({ queryKey: ['receipt', paymentId], queryFn: () => getReceipt(paymentId) });
   return (
@@ -52,3 +53,6 @@ export default function ReceiptScreen() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(ReceiptScreen, ['paymentId'], []);

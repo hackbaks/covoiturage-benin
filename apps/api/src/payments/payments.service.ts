@@ -134,7 +134,8 @@ export class PaymentsService {
       });
     } catch (e) {
       this.logger.warn(`Paiement ${payment.id} : ${(e as Error).message}`);
-      return { ok: false, reason: 'Le service de paiement ne répond pas' };
+      // Résultat inconnu (contrat de provider.ts) : jamais un échec. Le paiement reste PENDING, le webhook ou le rapprochement tranche.
+      return { ok: false, pending: true, providerRef: null, reason: 'Le service de paiement ne répond pas' };
     }
   }
 

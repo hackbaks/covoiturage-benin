@@ -11,6 +11,7 @@ process.env.JWT_REFRESH_SECRET ??= 'b'.repeat(32);
 process.env.JOBS_ENABLED = 'false';
 
 import { AppModule } from '../src/app.module';
+import { ChatGateway } from '../src/messaging/chat.gateway';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { Fixture, buildServices } from './helpers';
 
@@ -125,5 +126,60 @@ run('Chat Socket.IO', () => {
     await closed;
     expect(ack.ok).toBe(false);
     expect(await s.prisma.message.count({ where: { bookingId: booking.id } })).toBe(0);
+  });
+  describe('entrées WebSocket (M4)', () => {
+    it('refuse une clé de message prédéfini du prototype, un corps non textuel et un bookingId invalide, sans détail interne', async () => {
+      const { pax, booking } = await conversation();
+      const a = await connect((await tokenFor(pax.id)).token);
+      const proto = await emit(a, 'send', { bookingId: booking.id, predefinedKey: 'toString' });
+      expect(proto).toEqual({ ok: false, error: 'Message prédéfini inconnu' });
+      expect((await emit(a, 'send', { bookingId: booking.id, body: { replace: 1 } })).ok).toBe(false);
+      expect((await emit(a, 'send', { bookingId: booking.id, body: 'a'.repeat(1500) })).error).toContain('trop long');
+      expect((await emit(a, 'send', { bookingId: 'x' })).error).toBe('bookingId requis');
+      expect((await emit(a, 'join', null)).ok).toBe(false);
+      expect(await s.prisma.message.count({ where: { bookingId: booking.id } })).toBe(0);
+    });
+
+    it('coupe la connexion d’un client qui envoie une trame énorme', async () => {
+      const { pax, booking } = await conversation();
+      const a = await connect((await tokenFor(pax.id)).token);
+      const closed = new Promise<void>((resolve) => a.once('disconnect', () => resolve()));
+      a.emit('send', { bookingId: booking.id, body: 'a'.repeat(200_000) });
+      await closed;
+      expect(await s.prisma.message.count({ where: { bookingId: booking.id } })).toBe(0);
+    });
+
+    it('limite le débit des demandes de salle par utilisateur', async () => {
+      const { pax, booking } = await conversation();
+      const a = await connect((await tokenFor(pax.id)).token);
+      const acks: any[] = [];
+      for (let i = 0; i < 35; i++) acks.push(await emit(a, 'join', { bookingId: booking.id }));
+      expect(acks.slice(0, 30).every((x) => x.ok)).toBe(true);
+      expect(acks[34]).toEqual({ ok: false, error: 'Trop de requêtes, patientez un instant' });
+    });
+  });
+
+  describe('sessions révoquées (L1)', () => {
+    it('coupe un socket déjà dans la salle dès la révocation de sa session ou la suspension du compte', async () => {
+      const { pax, driver, booking } = await conversation();
+      const gateway = app.get(ChatGateway);
+      const p = await tokenFor(pax.id);
+      const d = await tokenFor(driver.id);
+      const a = await connect(p.token);
+      const b = await connect(d.token);
+      await emit(a, 'join', { bookingId: booking.id });
+      await emit(b, 'join', { bookingId: booking.id });
+      expect(await gateway.sweepSessions()).toBe(0);
+
+      const aClosed = new Promise<void>((resolve) => a.once('disconnect', () => resolve()));
+      await s.prisma.authSession.update({ where: { id: p.sessionId }, data: { revokedAt: new Date() } });
+      expect(await gateway.sweepSessions()).toBe(1);
+      await aClosed;
+
+      const bClosed = new Promise<void>((resolve) => b.once('disconnect', () => resolve()));
+      await s.prisma.user.update({ where: { id: driver.id }, data: { status: 'SUSPENDED' } });
+      expect(await gateway.sweepSessions()).toBe(1);
+      await bClosed;
+    });
   });
 });

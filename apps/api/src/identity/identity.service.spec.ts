@@ -1,6 +1,9 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { IdentityService } from './identity.service';
 
+const FILE = '33333333-3333-4333-8333-333333333333';
+const KEY = `identity/u1/${FILE}.jpg`;
+
 function build(over: { user?: any; doc?: any; admin?: number; guard?: number; purgeDays?: number; headOk?: boolean; known?: any } = {}) {
   const tx: any = {
     user: { updateMany: jest.fn().mockResolvedValue({ count: over.guard ?? 1 }), update: jest.fn() },
@@ -14,7 +17,7 @@ function build(over: { user?: any; doc?: any; admin?: number; guard?: number; pu
     user: { findUnique: jest.fn().mockResolvedValue(over.user ?? { identityStatus: 'NONE', identityVerifiedAt: null }) },
     identityVerification: {
       findFirst: jest.fn().mockResolvedValue(over.known ?? null),
-      findUnique: jest.fn().mockResolvedValue(over.doc === undefined ? { userId: 'u1', status: 'PENDING', storageKey: 'identity/u1/a.jpg' } : over.doc),
+      findUnique: jest.fn().mockResolvedValue(over.doc === undefined ? { userId: 'u1', status: 'PENDING', storageKey: KEY } : over.doc),
       findMany: jest.fn().mockResolvedValue([]),
     },
     adminRole: { count: jest.fn().mockResolvedValue(over.admin ?? 0) },
@@ -30,7 +33,7 @@ function build(over: { user?: any; doc?: any; admin?: number; guard?: number; pu
   return { service: new IdentityService(prisma, storage, audit, settings), prisma, tx, storage, audit };
 }
 
-const dto = { documentType: 'ID_CARD', storageKey: 'identity/u1/a.jpg' } as any;
+const dto = { documentType: 'ID_CARD', storageKey: KEY } as any;
 
 describe('IdentityService.submit', () => {
   it('crée un dossier PENDING et passe le statut utilisateur à PENDING', async () => {
@@ -45,7 +48,15 @@ describe('IdentityService.submit', () => {
 
   it('refuse la clé de stockage d’un autre utilisateur sans interroger le stockage', async () => {
     const { service, storage } = build();
-    await expect(service.submit('u1', { ...dto, storageKey: 'identity/u2/a.jpg' })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.submit('u1', { ...dto, storageKey: `identity/u2/${FILE}.jpg` })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(storage.headValidated).not.toHaveBeenCalled();
+  });
+
+  it('refuse une clé qui n’a pas la forme exacte des clés d’envoi (traversée, sous-dossier, extension)', async () => {
+    const { service, storage } = build();
+    for (const storageKey of [`identity/u1/../u2/${FILE}.jpg`, `identity/u1/x/${FILE}.jpg`, `identity/u1/${FILE}.html`, 'identity/u1/a.jpg']) {
+      await expect(service.submit('u1', { ...dto, storageKey })).rejects.toBeInstanceOf(ForbiddenException);
+    }
     expect(storage.headValidated).not.toHaveBeenCalled();
   });
 
@@ -105,6 +116,11 @@ describe('IdentityService.statusFor', () => {
     const { service } = build({ admin: 1, user: { identityStatus: 'PENDING', identityVerifiedAt: null } });
     expect(await service.statusFor('admin', 'u1')).toMatchObject({ status: 'PENDING' });
   });
+  it('ne donne le détail qu’aux rôles de vérification : un autre rôle (support, finance) ne voit que le badge', async () => {
+    const { service, prisma } = build({ admin: 0, user: { identityStatus: 'REJECTED', identityVerifiedAt: null } });
+    expect(await service.statusFor('support', 'u1')).toEqual({ verified: false });
+    expect(prisma.adminRole.count).toHaveBeenCalledWith({ where: { userId: 'support', role: { in: ['VERIFICATION', 'SUPER_ADMIN'] } } });
+  });
   it('ne donne que le badge aux tiers', async () => {
     const { service } = build({ user: { identityStatus: 'REJECTED', identityVerifiedAt: null } });
     expect(await service.statusFor('autre', 'u1')).toEqual({ verified: false });
@@ -125,11 +141,19 @@ describe('IdentityService administration', () => {
     expect(select.storageKey).toBeUndefined();
   });
 
+  it('masque le numéro de téléphone dans la file d’attente', async () => {
+    const { service, prisma } = build();
+    prisma.identityVerification.findMany.mockResolvedValue([{ id: 'iv1', userId: 'u1', user: { firstName: 'A', lastName: 'B', phone: '+22997123456' } }]);
+    const res: any = await service.pending();
+    expect(res[0].user.phone).not.toContain('97123456');
+    expect(res[0].user.phone).toMatch(/56$/);
+  });
+
   it('journalise la consultation du document avant de remettre un lien de 60 secondes', async () => {
     const { service, audit, storage } = build();
     const res = await service.documentUrl('admin', 'iv1');
     expect(audit.record).toHaveBeenCalledWith('admin', 'IDENTITY_DOCUMENT_VIEWED', { type: 'User', id: 'u1' }, { verificationId: 'iv1' });
-    expect(storage.downloadUrl).toHaveBeenCalledWith('identity/u1/a.jpg', 60);
+    expect(storage.downloadUrl).toHaveBeenCalledWith(KEY, 60);
     expect(res).toEqual({ url: 'https://signed', expiresInSeconds: 60 });
   });
 
@@ -146,6 +170,20 @@ describe('IdentityService administration', () => {
     expect(tx.user.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ identityStatus: 'VERIFIED' }) }));
     expect(tx.notification.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ type: 'IDENTITY_VERIFIED' }) }));
     expect(audit.record).toHaveBeenCalledWith('admin', 'IDENTITY_APPROVED', { type: 'User', id: 'u1' }, { verificationId: 'iv1' });
+  });
+
+  it('approuve : un administrateur ne peut pas approuver son propre dossier (403, rien d’écrit)', async () => {
+    const { service, tx, audit } = build();
+    await expect(service.approve('u1', 'iv1')).rejects.toThrow('Vous ne pouvez pas décider de votre propre dossier');
+    await expect(service.approve('u1', 'iv1')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(tx.identityVerification.updateMany).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('rejette : un administrateur ne peut pas décider de son propre dossier (403)', async () => {
+    const { service, tx } = build();
+    await expect(service.reject('u1', 'iv1', { reason: 'Photo floue' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(tx.identityVerification.updateMany).not.toHaveBeenCalled();
   });
 
   it('approuve : la décision concurrente a déjà été prise (409, rien d’écrit)', async () => {

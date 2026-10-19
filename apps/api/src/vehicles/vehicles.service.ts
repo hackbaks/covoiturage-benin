@@ -11,6 +11,7 @@ import { randomUUID } from 'crypto';
 import { AuditService } from '../admin/audit.service';
 import { VehicleDto } from '../drivers/drivers.dto';
 import { PrismaService } from '../prisma/prisma.service';
+import { isOwnedStorageKey } from '../storage/storage-keys';
 import { StorageService } from '../storage/storage.service';
 import { UpdateVehicleDto } from './vehicles.dto';
 import {
@@ -49,7 +50,7 @@ export class VehiclesService {
   }
 
   private async isAdmin(userId: string): Promise<boolean> {
-    return (await this.prisma.adminRole.count({ where: { userId } })) > 0;
+    return (await this.prisma.adminRole.count({ where: { userId, role: { in: ['VERIFICATION', 'SUPER_ADMIN'] } } })) > 0;
   }
 
   private async signedPhotos(photos: { id: string; storageKey: string; position: number }[]) {
@@ -184,10 +185,9 @@ export class VehiclesService {
   }
 
   async addPhotos(userId: string, id: string, storageKeys: string[]) {
-    const vehicle = await this.owned(userId, id);
+    await this.owned(userId, id);
     const keys = [...new Set(storageKeys)];
-    const prefix = vehiclePhotoPrefix(userId, id);
-    if (keys.some((k) => !k.startsWith(prefix))) throw new ForbiddenException();
+    if (keys.some((k) => !isOwnedStorageKey(k, 'vehicles', userId, id))) throw new ForbiddenException();
     for (const key of keys) {
       if (!(await this.storage.headValidated(key, VEHICLE_PHOTO_TYPES))) {
         throw new BadRequestException('Photo introuvable ou invalide (JPEG ou PNG, 5 Mo max)');
@@ -204,10 +204,11 @@ export class VehiclesService {
       }
       const start = existing.reduce((max, p) => Math.max(max, p.position + 1), 0);
       await tx.vehiclePhoto.createMany({ data: keys.map((storageKey, i) => ({ vehicleId: id, storageKey, position: start + i })) });
-      // Un véhicule refusé qui reçoit de nouvelles photos revient en file de vérification.
-      if (vehicle.verification === VehicleVerification.REJECTED) {
-        await tx.vehicle.update({ where: { id }, data: { verification: VehicleVerification.PENDING, rejectionReason: null } });
-      }
+      // Un véhicule refusé ou déjà vérifié dont les photos changent revient en file de vérification.
+      await tx.vehicle.updateMany({
+        where: { id, verification: { in: [VehicleVerification.REJECTED, VehicleVerification.VERIFIED] } },
+        data: { verification: VehicleVerification.PENDING, rejectionReason: null, verifiedAt: null, verifiedBy: null },
+      });
     });
     await this.audit.record(userId, 'VEHICLE_PHOTOS_ADDED', { type: 'Vehicle', id }, { count: keys.length });
     return this.signedPhotos(await this.prisma.vehiclePhoto.findMany({ where: { vehicleId: id } }));
@@ -217,8 +218,17 @@ export class VehiclesService {
     await this.owned(userId, id);
     const photo = await this.prisma.vehiclePhoto.findFirst({ where: { id: photoId, vehicleId: id } });
     if (!photo) throw new NotFoundException();
-    await this.storage.delete(photo.storageKey);
-    await this.prisma.vehiclePhoto.delete({ where: { id: photoId } });
+    // Base d'abord : la dernière photo retirée d'un véhicule vérifié le remet en file de vérification.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.vehiclePhoto.delete({ where: { id: photoId } });
+      if ((await tx.vehiclePhoto.count({ where: { vehicleId: id } })) === 0) {
+        await tx.vehicle.updateMany({
+          where: { id, verification: VehicleVerification.VERIFIED },
+          data: { verification: VehicleVerification.PENDING, verifiedAt: null, verifiedBy: null },
+        });
+      }
+    });
     await this.audit.record(userId, 'VEHICLE_PHOTO_REMOVED', { type: 'Vehicle', id }, { photoId });
+    await this.storage.delete(photo.storageKey).catch((e: Error) => this.logger.warn(`Photo non supprimée : ${e.message}`));
   }
 }

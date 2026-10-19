@@ -1,11 +1,11 @@
 import {
-  Body, Controller, Delete, Get, HttpCode, Param, ParseBoolPipe, ParseEnumPipe, ParseUUIDPipe, Post, Put, Query, Res, UseGuards,
+  Body, Controller, Delete, Get, HttpCode, Param, ParseBoolPipe, ParseEnumPipe, ParseUUIDPipe, Post, Put, Query, Req, Res, UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AbuseStatus, AdminRoleType, TripStatus, UserStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDate, IsEnum, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsBoolean, IsDate, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import type { Response } from 'express';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AdminRoles, RolesGuard } from '../auth/roles.guard';
@@ -41,21 +41,21 @@ class AuditQuery {
   @IsOptional() @IsUUID() actorId?: string;
   @IsOptional() @IsString() @MaxLength(60) action?: string;
   @IsOptional() @Type(() => Date) @IsDate() before?: Date;
-  @IsOptional() @Type(() => Number) take?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) take?: number;
 }
 class TripsQuery {
   @IsOptional() @IsEnum(TripStatus) status?: TripStatus;
   @IsOptional() @IsUUID() driverId?: string;
   @IsOptional() @Type(() => Date) @IsDate() from?: Date;
   @IsOptional() @Type(() => Date) @IsDate() to?: Date;
-  @IsOptional() @Type(() => Number) take?: number;
-  @IsOptional() @Type(() => Number) skip?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) take?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100_000) skip?: number;
 }
 class UsersQuery {
   @IsOptional() @IsString() @MaxLength(60) search?: string;
   @IsOptional() @IsEnum(UserStatus) status?: UserStatus;
-  @IsOptional() @Type(() => Number) take?: number;
-  @IsOptional() @Type(() => Number) skip?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) take?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100_000) skip?: number;
 }
 
 const SUPPORT_STAFF: AdminRoleType[] = ['SUPPORT', 'MODERATION', 'VERIFICATION'];
@@ -87,8 +87,9 @@ export class AdminController {
   // ----- Utilisateurs -----
   @Get('users')
   @AdminRoles(...SUPPORT_STAFF)
-  listUsers(@Query() q: UsersQuery) {
-    return this.users.list(q);
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  listUsers(@CurrentUser() a: AuthUser, @Req() req: { adminRole?: string }, @Query() q: UsersQuery) {
+    return this.users.list(q, { adminId: a.id, role: req.adminRole ?? '' });
   }
 
   @Get('users/:id')
@@ -184,6 +185,7 @@ export class AdminController {
   // la finance n'accède qu'aux trajets et réservations (identifiants, jamais de coordonnées).
   @Get('export/users.csv')
   @AdminRoles('SUPPORT')
+  @Throttle({ default: { limit: 3, ttl: 3_600_000 } })
   exportUsers(@CurrentUser() a: AuthUser, @Res({ passthrough: true }) res: Response) {
     return this.csv('users', a, res);
   }

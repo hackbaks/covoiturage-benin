@@ -1,4 +1,5 @@
 import type { AxiosInstance } from 'axios';
+import { uuidSegment } from '../lib/ids';
 import { apiClient } from './instance';
 import type {
   Booking, DocumentType, DriverProfile, EmergencyResponse, LatLng, LegalDocument, LegalStatus, LegalText, Me, Message, PlaceSuggestion, PresignedUpload, QuickMessage,
@@ -29,7 +30,7 @@ export const registerDeviceToken = (token: string, platform: 'android' | 'ios') 
 export const deleteAccount = () => h().delete('/me');
 export const photoUploadUrl = (contentType: 'image/jpeg' | 'image/png') => data<PresignedUpload>(h().post('/me/photo/upload-url', { contentType }));
 export const setPhoto = (storageKey: string) => data<Me>(h().put('/me/photo', { storageKey }));
-export const getReputation = (userId: string) => data<Reputation>(h().get(`/users/${userId}/reputation`));
+export const getReputation = (userId: string) => data<Reputation>(h().get(`/users/${uuidSegment(userId)}/reputation`));
 
 // ---- Cartes
 export const autocomplete = (q: string) => data<PlaceSuggestion[]>(h().get('/maps/autocomplete', { params: { q } }));
@@ -56,30 +57,30 @@ export const createAlert = (p: { origin: LatLng; destination: LatLng; departAt: 
   data(h().post('/search/alerts', { origin: p.origin, destination: p.destination, departAt: p.departAt.toISOString(), seats: p.seats }));
 
 // ---- Trajets (passager et conducteur)
-export const getTrip = (id: string) => data<Trip>(h().get(`/trips/${id}`));
+export const getTrip = (id: string) => data<Trip>(h().get(`/trips/${uuidSegment(id)}`));
 
 // ---- Réservations
 export const createBooking = (b: { tripId: string; seats: number; pickupLabel?: string; dropoffLabel?: string }) => data<Booking>(h().post('/bookings', b));
 export const myBookings = () => data<Booking[]>(h().get('/bookings/mine'));
-export const cancelBooking = (id: string) => data<{ cancelled: true }>(h().post(`/bookings/${id}/cancel`));
+export const cancelBooking = (id: string) => data<{ cancelled: true }>(h().post(`/bookings/${uuidSegment(id)}/cancel`));
 
 // ---- Messagerie
 export const quickMessages = () => data<QuickMessage[]>(h().get('/messages/predefined'));
-export const listMessages = (bookingId: string, before?: string) => data<Message[]>(h().get(`/bookings/${bookingId}/messages`, { params: { before, limit: 50 } }));
-export const sendMessage = (bookingId: string, m: { body?: string; predefinedKey?: string }) => data<Message>(h().post(`/bookings/${bookingId}/messages`, m));
-export const reportMessage = (messageId: string, reason: string) => h().post(`/messages/${messageId}/report`, { reason });
+export const listMessages = (bookingId: string, before?: string) => data<Message[]>(h().get(`/bookings/${uuidSegment(bookingId)}/messages`, { params: { before, limit: 50 } }));
+export const sendMessage = (bookingId: string, m: { body?: string; predefinedKey?: string }) => data<Message>(h().post(`/bookings/${uuidSegment(bookingId)}/messages`, m));
+export const reportMessage = (messageId: string, reason: string) => h().post(`/messages/${uuidSegment(messageId)}/report`, { reason });
 
 // ---- Évaluations
 export interface ReviewInput { rating: number; punctuality?: number; respect?: number; communication?: number; driving?: number; comment?: string }
-export const createReview = (bookingId: string, r: ReviewInput) => data(h().post(`/bookings/${bookingId}/review`, r));
+export const createReview = (bookingId: string, r: ReviewInput) => data(h().post(`/bookings/${uuidSegment(bookingId)}/review`, r));
 
 // ---- Sécurité
 export const createReport = (r: { reason: string; targetId?: string; tripId?: string; bookingId?: string; details?: string }) => data<{ id: string }>(h().post('/reports', r));
 export const blockUser = (userId: string) => data<{ blocked: true; cancelledBookings: number }>(h().post('/blocks', { userId }));
 export const listBlocks = () => data<{ blockedId: string; createdAt: string; blocked: { firstName: string | null } }[]>(h().get('/blocks'));
-export const unblockUser = (userId: string) => h().delete(`/blocks/${userId}`);
+export const unblockUser = (userId: string) => h().delete(`/blocks/${uuidSegment(userId)}`);
 export const triggerEmergency = (e: { lat?: number; lng?: number; tripId?: string; note?: string }) => data<EmergencyResponse>(h().post('/emergency', e));
-export const shareTrip = (tripId: string, label?: string) => data<ShareLink>(h().post(`/trips/${tripId}/share`, { label }));
+export const shareTrip = (tripId: string, label?: string) => data<ShareLink>(h().post(`/trips/${uuidSegment(tripId)}/share`, { label }));
 
 // ---- Mode conducteur
 export const applyAsDriver = () => data(h().post('/drivers/apply'));
@@ -88,7 +89,7 @@ export const documentUploadUrl = (contentType: 'image/jpeg' | 'image/png' | 'app
 export const registerDocument = (d: { type: DocumentType; storageKey: string; expiresAt?: string; vehicleId?: string }) => data(h().post('/drivers/documents', d));
 export const listVehicles = () => data<Vehicle[]>(h().get('/vehicles'));
 export const createVehicle = (v: Omit<Vehicle, 'id'>) => data<Vehicle>(h().post('/vehicles', v));
-export const deleteVehicle = (id: string) => h().delete(`/vehicles/${id}`);
+export const deleteVehicle = (id: string) => h().delete(`/vehicles/${uuidSegment(id)}`);
 
 export interface NewTrip {
   originLabel: string;
@@ -104,14 +105,14 @@ export interface NewTrip {
 }
 export const createTrip = (t: NewTrip) => data<Trip>(h().post('/trips', { ...t, departureAt: t.departureAt.toISOString(), preexistingDeclared: true }));
 export const myTrips = (status?: TripStatus) => data<Trip[]>(h().get('/trips/mine', { params: { status } }));
-export const cancelTrip = (id: string) => data<{ cancelled: true; notified: number }>(h().post(`/trips/${id}/cancel`));
-export const startTrip = (id: string) => data(h().post(`/trips/${id}/start`));
-export const completeTrip = (id: string) => data(h().post(`/trips/${id}/complete`));
-export const sendPosition = (id: string, p: LatLng) => h().post(`/trips/${id}/position`, p);
-export const tripBookings = (tripId: string) => data<TripBooking[]>(h().get(`/trips/${tripId}/bookings`));
-export const acceptBooking = (id: string) => data<Booking>(h().post(`/bookings/${id}/accept`));
-export const rejectBooking = (id: string, reason?: string) => data<Booking>(h().post(`/bookings/${id}/reject`, { reason }));
-export const markNoShow = (id: string) => data(h().post(`/bookings/${id}/no-show`));
+export const cancelTrip = (id: string) => data<{ cancelled: true; notified: number }>(h().post(`/trips/${uuidSegment(id)}/cancel`));
+export const startTrip = (id: string) => data(h().post(`/trips/${uuidSegment(id)}/start`));
+export const completeTrip = (id: string) => data(h().post(`/trips/${uuidSegment(id)}/complete`));
+export const sendPosition = (id: string, p: LatLng) => h().post(`/trips/${uuidSegment(id)}/position`, p);
+export const tripBookings = (tripId: string) => data<TripBooking[]>(h().get(`/trips/${uuidSegment(tripId)}/bookings`));
+export const acceptBooking = (id: string) => data<Booking>(h().post(`/bookings/${uuidSegment(id)}/accept`));
+export const rejectBooking = (id: string, reason?: string) => data<Booking>(h().post(`/bookings/${uuidSegment(id)}/reject`, { reason }));
+export const markNoShow = (id: string) => data(h().post(`/bookings/${uuidSegment(id)}/no-show`));
 
 export interface NewRecurring extends Omit<NewTrip, 'departureAt'> {
   weekdays: number[];
@@ -119,7 +120,7 @@ export interface NewRecurring extends Omit<NewTrip, 'departureAt'> {
 }
 export const createRecurring = (t: NewRecurring) => data<{ id: string; generated: number }>(h().post('/trips/recurring', { ...t, preexistingDeclared: true }));
 export const myRecurring = () => data<RecurringTrip[]>(h().get('/trips/recurring/mine'));
-export const stopRecurring = (id: string) => data<{ deactivated: true; cancelledOccurrences: number; keptWithBookings: number }>(h().delete(`/trips/recurring/${id}`));
+export const stopRecurring = (id: string) => data<{ deactivated: true; cancelledOccurrences: number; keptWithBookings: number }>(h().delete(`/trips/recurring/${uuidSegment(id)}`));
 
 /**
  * Envoi direct d'un fichier vers le stockage privé avec l'autorisation signée de l'API. Le champ `file` doit

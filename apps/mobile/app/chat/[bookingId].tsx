@@ -11,8 +11,9 @@ import { formatTime } from '../../src/lib/datetime';
 import { Banner, Body, Button, Loading, TextField } from '../../src/ui/kit';
 import { radius, useTheme } from '../../src/ui/theme';
 import { Text } from '../../src/ui/Text';
+import { withUuidParams } from '../../src/ui/InvalidLink';
 
-export default function Chat() {
+function Chat() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const t = useTheme();
   const me = useAuth((s) => s.user?.id);
@@ -99,3 +100,6 @@ export default function Chat() {
     </SafeAreaView>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(Chat, ['bookingId'], []);

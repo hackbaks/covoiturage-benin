@@ -10,6 +10,7 @@ import { VEHICLE_VERIFICATION_LABELS, vehicleTone } from '../../../src/lib/label
 import { Badge, Banner, Body, Button, Card, Chips, H1, H2, Row, Screen, TextField } from '../../../src/ui/kit';
 import { QueryView } from '../../../src/ui/QueryView';
 import { cardRadius, space, useTheme } from '../../../src/ui/theme';
+import { withUuidParams } from '../../../src/ui/InvalidLink';
 
 export const MAX_PHOTOS = 5;
 
@@ -112,7 +113,7 @@ function Editor({ v, onChanged }: { v: VehicleDetail; onChanged: () => void }) {
 }
 
 /** Détail et modification d'un véhicule : photos (1 à 5), statut de vérification, plaque figée une fois vérifié. */
-export default function VehicleScreen() {
+function VehicleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
   const query = useQuery({ queryKey: ['vehicle', id], queryFn: () => getVehicle(id) });
@@ -137,3 +138,6 @@ export default function VehicleScreen() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(VehicleScreen, ['id'], []);

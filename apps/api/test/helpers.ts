@@ -66,7 +66,7 @@ export function buildServices<P extends PaymentProvider = StubPaymentProvider>(o
   const config: any = { get: (key: string) => settingsValues[key] ?? true };
 
   const settings = new SettingsService(prisma);
-  const maps = new MapsService(new StubMapsProvider());
+  const maps = new MapsService(new StubMapsProvider(), prisma, settings);
   const notifications = new NotificationsService(prisma, push, sms, config);
   // Stockage simulé : un fichier "existe" une fois ajouté à `files` ; les suppressions sont consignées dans `removed`.
   const files = new Set<string>();
@@ -103,7 +103,7 @@ export function buildServices<P extends PaymentProvider = StubPaymentProvider>(o
   const payments = new PaymentsService(prisma, provider, settings, notifications, bookings, audit);
   const settlement = new SettlementService(prisma, provider, notifications);
   const reconciliation = new ReconciliationService(prisma, provider, payments, settlement, audit);
-  const payoutAccounts = new PayoutAccountService(prisma, sms, audit, config);
+  const payoutAccounts = new PayoutAccountService(prisma, sms, audit, notifications, config);
   const transactions = new TransactionsService(prisma, audit);
   // Le changement de places est relié au paiement, comme dans l'application.
   const changes = new BookingChangesService(prisma, notifications, settings);
@@ -112,7 +112,7 @@ export function buildServices<P extends PaymentProvider = StubPaymentProvider>(o
   const replacement = new ReplacementService(prisma, matching, trips, settings, notifications, config);
   const replacementTransfer = new ReplacementTransferService(prisma, settings, adjustments, notifications);
   const incidentAccess = new IncidentAccessService(prisma, config);
-  const incidents = new IncidentsService(prisma, storage, notifications, payments, audit, incidentAccess);
+  const incidents = new IncidentsService(prisma, storage, notifications, payments, audit, incidentAccess, settings);
   const incidentsAdmin = new IncidentsAdminService(prisma, incidents, incidentAccess, payments, adminUsers, notifications, audit);
 
   return {

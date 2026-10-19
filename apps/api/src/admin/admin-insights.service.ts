@@ -1,14 +1,17 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, TripStatus } from '@prisma/client';
 import { aggregatePaymentStatus } from '../payments/payment-summary';
 import { PrismaService } from '../prisma/prisma.service';
 import { TripsService } from '../trips/trips.service';
 import { AuditService } from './audit.service';
 import { toCsv } from './csv';
+import { maskPhoneForStaff } from './phone-mask';
 
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
 const ratio = (num: number, den: number) => (den > 0 ? Math.round((num / den) * 1000) / 1000 : null);
 const MAX_EXPORT_ROWS = 50_000;
+/** L'export des utilisateurs (données personnelles) est limité à un par heure et par administrateur. */
+const USERS_EXPORT_WINDOW_MS = 3_600_000;
 
 @Injectable()
 export class AdminInsightsService {
@@ -155,23 +158,31 @@ export class AdminInsightsService {
   /** Exports limités aux colonnes nécessaires : jamais de pièces, de positions ni de messages. */
   async exportCsv(adminId: string, kind: 'users' | 'trips' | 'bookings'): Promise<string> {
     let csv: string;
+    let rowCount: number;
     if (kind === 'users') {
+      const recent = await this.prisma.auditLog.count({
+        where: { actorId: adminId, action: 'EXPORT', targetId: 'users', createdAt: { gte: new Date(Date.now() - USERS_EXPORT_WINDOW_MS) } },
+      });
+      if (recent > 0) throw new HttpException("Un seul export des utilisateurs par heure. Réessayez plus tard.", HttpStatus.TOO_MANY_REQUESTS);
       const rows = await this.prisma.user.findMany({ orderBy: { createdAt: 'desc' }, take: MAX_EXPORT_ROWS, select: { id: true, phone: true, firstName: true, status: true, createdAt: true } });
-      csv = toCsv(['id', 'phone', 'firstName', 'status', 'createdAt'], rows);
+      csv = toCsv(['id', 'phone', 'firstName', 'status', 'createdAt'], rows.map((r) => ({ ...r, phone: maskPhoneForStaff(r.phone) })));
+      rowCount = rows.length;
     } else if (kind === 'trips') {
       const rows = await this.prisma.trip.findMany({
         orderBy: { createdAt: 'desc' }, take: MAX_EXPORT_ROWS,
         select: { id: true, driverId: true, originLabel: true, destinationLabel: true, departureAt: true, status: true, seatsTotal: true, seatsAvailable: true, fareXof: true, createdAt: true },
       });
       csv = toCsv(['id', 'driverId', 'originLabel', 'destinationLabel', 'departureAt', 'status', 'seatsTotal', 'seatsAvailable', 'fareXof', 'createdAt'], rows);
+      rowCount = rows.length;
     } else {
       const rows = await this.prisma.booking.findMany({
         orderBy: { createdAt: 'desc' }, take: MAX_EXPORT_ROWS,
         select: { id: true, tripId: true, passengerId: true, seats: true, status: true, cancelledBy: true, createdAt: true, completedAt: true },
       });
       csv = toCsv(['id', 'tripId', 'passengerId', 'seats', 'status', 'cancelledBy', 'createdAt', 'completedAt'], rows);
+      rowCount = rows.length;
     }
-    await this.audit.record(adminId, 'EXPORT', { type: 'Export', id: kind });
+    await this.audit.record(adminId, 'EXPORT', { type: 'Export', id: kind }, { rows: rowCount });
     return csv;
   }
 }

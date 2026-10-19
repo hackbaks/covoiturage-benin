@@ -16,6 +16,14 @@ const KEY_PATTERN = /^[A-Za-z0-9_:.-]{8,128}$/;
 
 export type ChargePlan = Extract<Adjustment, { kind: 'CHARGE' }>;
 
+/** Ce qu'une clé d'idempotence de complément couvre : un seul complément, sur un seul paiement. */
+interface TopUpRequest {
+  paymentId: string;
+  amountXof: number;
+  targetPassengerPaysXof: number;
+  reason: string;
+}
+
 export interface TopUpResult {
   chargedXof: number;
   replayed: boolean;
@@ -82,8 +90,9 @@ export class PaymentAdjustmentsService implements OnModuleInit {
     if (!KEY_PATTERN.test(consent.key) || consent.key === payment.idempotencyKey) {
       throw new ConflictException('Une nouvelle clé d’idempotence (8 à 128 caractères) est obligatoire pour le complément');
     }
-    const replay = await this.findRecord(consent.key, payment.payerId);
-    if (replay) return { chargedXof: replay, replayed: true };
+    const request: TopUpRequest = { paymentId: payment.id, amountXof: plan.amountXof, targetPassengerPaysXof: plan.next.passengerPaysXof, reason };
+    const replay = await this.findRecord(consent.key, payment.payerId, request);
+    if (replay !== null) return { chargedXof: replay, replayed: true };
 
     const result = await this.charge(payment, plan.amountXof, consent);
     if (!result.ok) throw new ConflictException(`${result.reason} Rien n’a été débité.`);
@@ -93,17 +102,40 @@ export class PaymentAdjustmentsService implements OnModuleInit {
         await tx.ledgerEntry.create({
           data: { paymentId: payment.id, userId: payment.payerId, type: 'PAYMENT', amountXof: plan.amountXof, metadata: { topUp: true, reason, providerRef: result.providerRef } },
         });
-        await tx.idempotencyRecord.create({ data: { scope: TOPUP_SCOPE, key: consent.key, userId: payment.payerId, response: { chargedXof: plan.amountXof } } });
+        await tx.idempotencyRecord.create({
+          data: { scope: TOPUP_SCOPE, key: consent.key, userId: payment.payerId, response: { chargedXof: plan.amountXof, ...request } },
+        });
       });
     } catch (e) {
       // Un appel simultané avec la même clé vient de terminer : même réponse, un seul débit.
-      const done = await this.findRecord(consent.key, payment.payerId);
-      if (done) return { chargedXof: done, replayed: true };
-      this.logger.error(`Complément débité mais non enregistré (paiement ${payment.id}) : ${(e as Error).message}`);
+      const done = await this.findRecord(consent.key, payment.payerId, request).catch(() => null);
+      if (done !== null) return { chargedXof: done, replayed: true };
+      await this.flagUnrecorded(payment, consent.key, plan.amountXof, result.providerRef, (e as Error).message);
       throw e;
     }
     await this.notifications.enqueue(payment.payerId, 'REPLACEMENT_TOPUP_DONE', { amountXof: plan.amountXof, paymentId: payment.id }, `topup-done:${payment.id}:${consent.key}`);
     return { chargedXof: plan.amountXof, replayed: false };
+  }
+
+  /**
+   * Complément débité chez l'opérateur mais non enregistré (la transaction a échoué) : les places sont remises par l'appelant,
+   * l'argent du passager est chez nous sans contrepartie. L'écart est consigné (ouvert) pour que la finance rembourse ; jamais silencieux.
+   */
+  private async flagUnrecorded(payment: PaymentRow, key: string, amountXof: number, providerRef: string, cause: string) {
+    this.logger.error(`Complément débité mais non enregistré (paiement ${payment.id}) : ${cause}`);
+    const fingerprint = `TOPUP_UNRECORDED:${payment.id}:${key}`;
+    try {
+      await this.prisma.reconciliationDiscrepancy.upsert({
+        where: { fingerprint },
+        update: {},
+        create: {
+          fingerprint, kind: 'TOPUP_UNRECORDED', paymentId: payment.id, providerRef, ledgerXof: 0, providerXof: amountXof,
+          details: { note: 'Complément débité chez l’opérateur mais non enregistré : à rembourser au passager', idempotencyKey: `topup:${payment.id}:${key}`, cause },
+        },
+      });
+    } catch (e) {
+      this.logger.error(`Écart TOPUP_UNRECORDED non consigné (paiement ${payment.id}, ${amountXof} FCFA, ${providerRef}) : ${(e as Error).message}`);
+    }
   }
 
   private async charge(payment: PaymentRow, amountXof: number, consent: TopUpConsent) {
@@ -133,11 +165,25 @@ export class PaymentAdjustmentsService implements OnModuleInit {
     }
   }
 
-  private async findRecord(key: string, userId: string): Promise<number | null> {
+  /**
+   * Rejeu d'une clé de complément. Une clé n'est valable que pour UN complément précis (paiement, montant, cible, motif) :
+   * elle ne donne jamais droit à un nouvel avantage sans débit. La réponse n'est rejouée que si le paiement a bien atteint
+   * le montant cible ; sinon (autre paiement, autre changement, enregistrement ancien) : 409.
+   */
+  private async findRecord(key: string, userId: string, request: TopUpRequest): Promise<number | null> {
     const record = await this.prisma.idempotencyRecord.findUnique({ where: { scope_key: { scope: TOPUP_SCOPE, key } } });
     if (!record) return null;
     if (record.userId !== userId) throw new ConflictException('Clé d’idempotence déjà utilisée');
-    return (record.response as { chargedXof: number }).chargedXof;
+    const saved = record.response as Partial<TopUpRequest> & { chargedXof?: number };
+    const same =
+      saved.paymentId === request.paymentId && saved.amountXof === request.amountXof &&
+      saved.targetPassengerPaysXof === request.targetPassengerPaysXof && saved.reason === request.reason;
+    if (!same) throw new ConflictException('Cette clé d’idempotence a déjà servi pour un autre complément : utilisez une clé neuve');
+    const current = await this.prisma.payment.findUnique({ where: { id: request.paymentId }, select: { passengerPaysXof: true } });
+    if (!current || current.passengerPaysXof < request.targetPassengerPaysXof) {
+      throw new ConflictException('Le complément n’a pas été appliqué à ce paiement : utilisez une clé neuve');
+    }
+    return saved.chargedXof ?? request.amountXof;
   }
 
   // ------------------------------------------------------ changement de places

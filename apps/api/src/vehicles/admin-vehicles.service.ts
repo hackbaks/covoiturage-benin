@@ -1,6 +1,7 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { VehicleVerification } from '@prisma/client';
 import { AuditService } from '../admin/audit.service';
+import { maskPhoneForStaff } from '../admin/phone-mask';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { VerifyVehicleDto } from './vehicles.dto';
@@ -35,7 +36,7 @@ export class AdminVehiclesService {
     return Promise.all(
       vehicles.map(async ({ photos, driver, ...v }) => ({
         ...v,
-        owner: driver.user,
+        owner: { ...driver.user, phone: maskPhoneForStaff(driver.user.phone) },
         photos: await Promise.all(photos.map(async (p) => ({ id: p.id, position: p.position, url: await this.sign(p.storageKey) }))),
       })),
     );
@@ -68,6 +69,7 @@ export class AdminVehiclesService {
       select: { driverId: true, verification: true, _count: { select: { photos: true } } },
     });
     if (!vehicle) throw new NotFoundException();
+    if (vehicle.driverId === adminId) throw new ForbiddenException('Vous ne pouvez pas décider de votre propre dossier');
     // L'approbation ne vaut que pour un véhicule en attente ; un refus peut aussi révoquer une vérification accordée.
     const decidable: VehicleVerification[] = approve ? [VehicleVerification.PENDING] : [VehicleVerification.PENDING, VehicleVerification.VERIFIED];
     if (!decidable.includes(vehicle.verification)) throw new ConflictException('Ce véhicule a déjà été traité');

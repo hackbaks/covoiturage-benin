@@ -4,6 +4,7 @@ import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, S3Client } fr
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Env } from '../config/env';
+import { SIGNATURE_BYTES, contentDisposition, detectFileType, mimeForKey } from './file-signature';
 
 export const ALLOWED_UPLOAD_TYPES = ['image/jpeg', 'image/png', 'application/pdf'] as const;
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -59,18 +60,43 @@ export class StorageService {
     }
   }
 
-  /** Contrôle après envoi : le stockage a déjà imposé type et taille, on les revérifie. */
+  /** Premiers octets d'un objet (requête à plage), ou null si la lecture échoue. */
+  async readHeader(key: string): Promise<Uint8Array | null> {
+    try {
+      const res = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key, Range: `bytes=0-${SIGNATURE_BYTES - 1}` }));
+      return (await res.Body?.transformToByteArray()) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Contrôle après envoi : taille et type déclarés, puis octets réels. Le Content-Type est fourni par le client ;
+   * seule la signature du fichier (JPEG, PNG, PDF) prouve ce qu'il contient, et elle doit correspondre au type annoncé.
+   */
   async headValidated(key: string, allowed: readonly string[] = ALLOWED_UPLOAD_TYPES): Promise<boolean> {
     const info = await this.head(key);
-    return !!info && info.size > 0 && info.size <= MAX_UPLOAD_BYTES && !!info.contentType && allowed.includes(info.contentType);
+    if (!info || info.size <= 0 || info.size > MAX_UPLOAD_BYTES || !info.contentType || !allowed.includes(info.contentType)) return false;
+    const head = await this.readHeader(key);
+    const actual = head ? detectFileType(head) : null;
+    return actual !== null && actual === info.contentType && allowed.includes(actual);
   }
 
   async delete(key: string): Promise<void> {
     await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
 
-  /** URL de lecture très courte, réservée à la consultation par un administrateur autorisé. */
+  /**
+   * URL de lecture très courte, réservée à la consultation par un administrateur autorisé. Le type et le mode de
+   * lecture (téléchargement) sont imposés par la signature, quel que soit le Content-Type enregistré.
+   */
   downloadUrl(key: string, ttlSeconds = 120): Promise<string> {
-    return getSignedUrl(this.s3, new GetObjectCommand({ Bucket: this.bucket, Key: key }), { expiresIn: ttlSeconds });
+    const command = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+      ResponseContentType: mimeForKey(key),
+      ResponseContentDisposition: contentDisposition(key),
+    });
+    return getSignedUrl(this.s3, command, { expiresIn: ttlSeconds });
   }
 }

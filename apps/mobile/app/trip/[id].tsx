@@ -9,8 +9,9 @@ import { CompatibilityBlock, DriverBlock, PoliciesBlock, QuoteBlock, VehicleBloc
 import { Badge, Banner, Body, Button, Card, Chips, H1, H2, Row, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { useLiveSeats } from '../../src/ui/TripCard';
+import { withUuidParams } from '../../src/ui/InvalidLink';
 
-export default function TripDetail() {
+function TripDetail() {
   const { id, seats: seatsParam } = useLocalSearchParams<{ id: string; seats?: string }>();
   const qc = useQueryClient();
   const trip = useQuery({ queryKey: ['trip', id], queryFn: () => getTrip(id) });
@@ -91,3 +92,6 @@ export default function TripDetail() {
     </Screen>
   );
 }
+
+/** Lien profond : les identifiants de la route doivent être des UUID, sinon « Lien invalide ». */
+export default withUuidParams(TripDetail, ['id'], []);
