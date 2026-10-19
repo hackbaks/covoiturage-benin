@@ -35,6 +35,11 @@ const TEMPLATES: Record<string, (p: Payload) => Rendered> = {
     title: 'Réservation annulée',
     body: p.by === 'DRIVER' ? 'Le conducteur a annulé la réservation.' : p.by === 'SYSTEM' ? 'La réservation a été annulée.' : 'Le passager a annulé sa réservation.',
   }),
+  BOOKING_CONFIRMED: (p) => ({
+    title: 'Nouveau passager',
+    body: `${str(p.passengerName, 'Un passager')} a réservé ${p.seats ?? 1} place(s). Il reste ${typeof p.seatsLeft === 'number' ? p.seatsLeft : '?'} place(s) restante(s).`,
+  }),
+  TRIP_FULL: () => ({ title: 'Trajet complet', body: 'Toutes les places de votre trajet sont réservées : il est maintenant complet.' }),
   BOOKING_SEATS_CHANGED: (p) => ({
     title: 'Réservation modifiée',
     body: `Un passager est passé de ${p.from ?? '?'} à ${p.to ?? '?'} place(s) sur votre trajet.`,
