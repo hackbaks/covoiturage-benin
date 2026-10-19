@@ -278,7 +278,7 @@ export class TripsService {
     const data: Prisma.TripUpdateInput = {};
 
     if (dto.departureAt) {
-      if (trip.status === 'SCHEDULED' && dto.departureAt.getTime() - Date.now() < MIN_LEAD_MS) throw new BadRequestException('Le départ doit être dans le futur');
+      if (trip.status === 'SCHEDULED') this.assertPublishable(dto.departureAt, trip.flexibleUntil);
       // Changer l'horaire d'un trajet déjà réservé fausserait l'engagement pris avec les passagers.
       // Condition évaluée dans la requête elle-même : une réservation simultanée ne peut pas passer entre-deux.
       const changed = await this.prisma.$executeRaw(Prisma.sql`
