@@ -154,4 +154,33 @@ run('Vérification d’identité (PostgreSQL)', () => {
     expect(list.some((r) => r.id === d.id)).toBe(false);
     expect(JSON.stringify(list)).not.toContain('storageKey');
   });
+
+  it('le propriétaire lit son propre document (lien court, audité) ; un tiers non administrateur est refusé', async () => {
+    const owner = await fx.user();
+    const stranger = await fx.user();
+    const admin = await fx.admin('VERIFICATION');
+    await expect(s.identity.myDocumentUrl(owner.id)).rejects.toThrow(); // aucun dossier
+    const doc = await submit(owner.id);
+    const mine = await s.identity.myDocumentUrl(owner.id);
+    expect(mine.expiresInSeconds).toBe(60);
+    expect(mine.url).toContain(`identity/${owner.id}/`);
+    await expect(s.identity.myDocumentUrl(stranger.id)).rejects.toThrow();
+    const logs = await s.prisma.auditLog.findMany({ where: { targetId: owner.id, action: 'IDENTITY_DOCUMENT_VIEWED' } });
+    expect(logs.some((l) => l.actorId === owner.id)).toBe(true);
+    expect(doc.id).toBeTruthy();
+    expect(admin.id).toBeTruthy();
+  });
+
+  it('le conducteur voit le badge Vérifié de chaque passager', async () => {
+    const admin = await fx.admin('VERIFICATION');
+    const driver = await fx.user({ driver: true });
+    const pax = await fx.user();
+    const trip = await fx.trip(driver, 3, 5);
+    await s.prisma.booking.create({ data: { tripId: trip.id, passengerId: pax.id, seats: 1, status: 'PENDING' } as never });
+    const read = async () => (await s.bookings.forTrip(driver.id, trip.id))[0].passenger.identityVerified;
+    expect(await read()).toBe(false);
+    const doc = await submit(pax.id);
+    await s.identity.approve(admin.id, doc.id);
+    expect(await read()).toBe(true);
+  });
 });
