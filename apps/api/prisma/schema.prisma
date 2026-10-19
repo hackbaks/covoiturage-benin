@@ -353,6 +353,8 @@ model Booking {
   expiresAt    DateTime?
   decidedAt    DateTime?
   cancelledBy  String?
+  /// Motif facultatif saisi par la personne qui annule (spécification 9.2).
+  cancelReason String?
   completedAt  DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
