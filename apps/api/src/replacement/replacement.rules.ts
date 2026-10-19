@@ -1,21 +1,19 @@
+import { DEFAULT_TIMEZONE, endOfLocalDay, sameLocalDay } from '../common/timezone';
 import { Adjustment, planAdjustment } from '../payments/adjustments';
 import { Amounts } from '../payments/money';
 
 /** Nombre maximal de propositions faites à un passager (spécification 10.3 : 1 à 3). */
 export const MAX_OFFERS = 3;
 const HOUR_MS = 3_600_000;
-const BENIN_OFFSET_MS = HOUR_MS;
 
-/** Fin de la journée au Bénin (UTC+1) qui contient `d`, exprimée en instant UTC. */
-export function endOfBeninDay(d: Date): Date {
-  const local = d.getTime() + BENIN_OFFSET_MS;
-  const nextMidnightLocal = (Math.floor(local / (24 * HOUR_MS)) + 1) * 24 * HOUR_MS;
-  return new Date(nextMidnightLocal - BENIN_OFFSET_MS - 1);
+/** Fin de la journée locale (fuseau du pays, Bénin par défaut) qui contient `d`, exprimée en instant UTC. */
+export function endOfBeninDay(d: Date, timeZone: string = DEFAULT_TIMEZONE): Date {
+  return endOfLocalDay(d, timeZone);
 }
 
-/** Même date (jour du Bénin) : les deux instants tombent le même jour local. */
-export function sameBeninDay(a: Date, b: Date): boolean {
-  return endOfBeninDay(a).getTime() === endOfBeninDay(b).getTime();
+/** Même date locale : les deux instants tombent le même jour dans le fuseau du pays. */
+export function sameBeninDay(a: Date, b: Date, timeZone: string = DEFAULT_TIMEZONE): boolean {
+  return sameLocalDay(a, b, timeZone);
 }
 
 export interface SearchWindow {
@@ -28,9 +26,9 @@ export interface SearchWindow {
  * Plage de départ des trajets de remplacement : le jour du trajet initial, jamais avant son heure de départ
  * (ni avant maintenant, un trajet déjà parti ne se réserve pas).
  */
-export function searchWindow(initialDeparture: Date, now: Date): SearchWindow | null {
+export function searchWindow(initialDeparture: Date, now: Date, timeZone: string = DEFAULT_TIMEZONE): SearchWindow | null {
   const from = new Date(Math.max(initialDeparture.getTime(), now.getTime()));
-  const to = endOfBeninDay(initialDeparture);
+  const to = endOfBeninDay(initialDeparture, timeZone);
   const span = to.getTime() - from.getTime();
   if (span <= 0) return null;
   return { departAt: new Date(from.getTime() + span / 2), windowMin: Math.max(1, Math.ceil(span / 2 / 60_000)) };
@@ -53,13 +51,13 @@ export interface Candidate {
  */
 export function selectCandidates<T extends Candidate>(
   results: T[],
-  ctx: { originalTripId: string; originalDeparture: Date; seats: number; excludeTripIds: Set<string>; freeOnly: boolean },
+  ctx: { originalTripId: string; originalDeparture: Date; seats: number; excludeTripIds: Set<string>; freeOnly: boolean; timeZone?: string },
 ): T[] {
   return results
     .filter((r) => r.tripId !== ctx.originalTripId && !ctx.excludeTripIds.has(r.tripId))
     .filter((r) => {
       const dep = new Date(r.departureAt);
-      return dep.getTime() >= ctx.originalDeparture.getTime() && sameBeninDay(dep, ctx.originalDeparture);
+      return dep.getTime() >= ctx.originalDeparture.getTime() && sameBeninDay(dep, ctx.originalDeparture, ctx.timeZone);
     })
     .filter((r) => r.seatsAvailable >= ctx.seats)
     .filter((r) => !ctx.freeOnly || (r.fareXof ?? 0) === 0)

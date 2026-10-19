@@ -1,0 +1,33 @@
+# Écarts avec le cahier des charges final
+
+Suivi de la mise en conformité avec « Cahier des charges final — Application de covoiturage au Bénin » (v1.0). Le projet n'a pas suivi le cahier à la lettre ; ce document dit où, pourquoi, et ce qui reste.
+Le volet juridique, financier et d'agrément relève de professionnels : rien ici ne vaut avis juridique.
+
+## Choix assumés qui diffèrent du cahier
+
+| Sujet | Cahier | Projet | Décision |
+|---|---|---|---|
+| Prix par place | Partage de frais, plafonné par la politique (1.2, 9.3) | Prix libre | À encadrer par un plafond configurable (étape 3) |
+| Ordre paiement / acceptation | Mode manuel : acceptation, puis paiement (3.6) ; ne pas supposer de séquestre | Paiement d'abord, fonds en séquestre | **Conservé.** Exige un agrément ou un montage bancaire à faire valider. |
+| Places | Bloquées temporairement dès la demande (4.2) | Consommées à l'acceptation | **Conservé.** Plusieurs passagers peuvent payer la dernière place ; le second est remboursé. |
+| Interface | PWA responsive (section 8) | Application mobile Expo ; web = back-office et site public | **Conservé.** Pas de PWA. |
+| Droits | Tables rôles et permissions (5.2.A) | 5 rôles d'administration (énumération) | **Conservé.** |
+| Connexion | Téléphone et/ou e-mail, mot de passe (3.1) | Téléphone et code SMS uniquement | Non traité |
+| Modification d'un trajet réservé | Notifier et recueillir l'accord (3.4) | Prix, itinéraire et horaire figés dès une réservation acceptée | Plus strict, conservé |
+
+## Avancement des étapes
+
+| Étape | Sujet | État |
+|---|---|---|
+| 1 | Multi-pays : pays, villes, corridors, devise, fuseau, réglages par pays | **Fait** (voir `MULTI_PAYS.md`) |
+| 2 | Versionnement de la commission et de l'annulation, instantané par réservation | À faire |
+| 3 | Plafond de prix configurable | À faire |
+| 4 | Mode de réservation par trajet (défaut du conducteur) | À faire |
+| 5 | Statuts conducteur du cahier ; carte grise et assurance obligatoires | À faire |
+| 6 | Suspension : annulation des trajets futurs | À faire |
+| 7 | Webhooks du prestataire, interrogation du statut, rapprochement | À faire |
+| 8 | Back-office, application mobile, documentation | À faire |
+
+## Non retenu pour l'instant
+
+Grand livre en partie double ; schéma outbox ; historique de statut des trajets ; référence publique de réservation ; tickets de support distincts des incidents ; connexion par e-mail et mot de passe ; tables de permissions.

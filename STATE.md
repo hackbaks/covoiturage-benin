@@ -25,6 +25,10 @@ Chiffres relevés lors de la dernière validation complète sur la base commune 
 
 ---
 
+> **Chantier cahier des charges (en cours)** : suivi dans [docs/ECARTS_CAHIER_DES_CHARGES.md](docs/ECARTS_CAHIER_DES_CHARGES.md). Étape 1 (multi-pays) faite : [docs/MULTI_PAYS.md](docs/MULTI_PAYS.md), migration `0013`.
+
+---
+
 ## 2. Ce qui est fait
 
 ### 2.1 Fondations (étapes précédentes, déjà validées)

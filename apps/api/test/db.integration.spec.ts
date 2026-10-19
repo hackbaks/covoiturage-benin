@@ -3,6 +3,8 @@
  * Activés avec RUN_DB_TESTS=1 (la base doit être migrée : `prisma migrate deploy`).
  */
 import { ForbiddenException, UnprocessableEntityException } from '@nestjs/common';
+import { CountriesService } from '../src/countries/countries.service';
+import { AuditService } from '../src/admin/audit.service';
 import { MapsService } from '../src/maps/maps.service';
 import { StubMapsProvider } from '../src/maps/stub.provider';
 import { MatchingService } from '../src/matching/matching.service';
@@ -23,8 +25,9 @@ run('Base de données (PostGIS)', () => {
   const prisma = new PrismaService();
   const settings = new SettingsService(prisma);
   const maps = new MapsService(new StubMapsProvider());
-  const trips = new TripsService(prisma, maps, settings);
-  const recurring = new RecurringTripsService(prisma, maps, settings, trips);
+  const countries = new CountriesService(prisma, settings, new AuditService(prisma));
+  const trips = new TripsService(prisma, maps, settings, countries);
+  const recurring = new RecurringTripsService(prisma, maps, settings, trips, countries);
   const matching = new MatchingService(prisma);
 
   let driverId: string;

@@ -7,6 +7,7 @@ import { AuditService } from '../src/admin/audit.service';
 import { BookingChangesService } from '../src/bookings/booking-changes.service';
 import { BookingJobs } from '../src/bookings/bookings.jobs';
 import { BookingsService } from '../src/bookings/bookings.service';
+import { CountriesService } from '../src/countries/countries.service';
 import { MapsService } from '../src/maps/maps.service';
 import { StubMapsProvider } from '../src/maps/stub.provider';
 import { AlertsService } from '../src/matching/alerts.service';
@@ -72,8 +73,9 @@ export function buildServices() {
     delete: async (key: string) => void removed.push(key),
     downloadUrl: async (key: string, ttl = 120) => `signed:${ttl}:${key}`,
   };
-  const trips = new TripsService(prisma, maps, settings, storage);
-  const recurring = new RecurringTripsService(prisma, maps, settings, trips);
+  const countries = new CountriesService(prisma, settings, new AuditService(prisma));
+  const trips = new TripsService(prisma, maps, settings, countries, storage);
+  const recurring = new RecurringTripsService(prisma, maps, settings, trips, countries);
   const matching = new MatchingService(prisma, storage);
   const bookings = new BookingsService(prisma, notifications, settings);
   const jobs = new BookingJobs(prisma, notifications, config);
@@ -109,7 +111,7 @@ export function buildServices() {
   const incidentsAdmin = new IncidentsAdminService(prisma, incidents, incidentAccess, payments, adminUsers, notifications, audit);
 
   return {
-    prisma, control, pushed, texts, settings, maps, notifications, trips, recurring, matching, bookings, jobs, messaging, reviews, alerts,
+    prisma, control, pushed, texts, settings, maps, countries, notifications, trips, recurring, matching, bookings, jobs, messaging, reviews, alerts,
     audit, reports, blocks, emergency, shares, abuse, adminUsers, adminModeration, adminInsights, adminSettings,
     files, removed, storage, identity, vehicles, adminVehicles, provider, payments, settlement, transactions, changes, adjustments, incidents, incidentsAdmin, replacement, replacementTransfer,
   };

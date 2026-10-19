@@ -61,6 +61,9 @@ export class CreateTripDto {
   @ApiProperty({ required: false, type: TripPreferencesDto }) @IsOptional() @ValidateNested() @Type(() => TripPreferencesDto)
   preferences?: TripPreferencesDto;
 
+  @ApiProperty({ required: false, description: 'Corridor ouvert visé ; sinon le plus proche est détecté à partir du départ et de l’arrivée' })
+  @IsOptional() @IsUUID() corridorId?: string;
+
   @ApiProperty({ required: false, type: [WaypointDto], description: `Étapes intermédiaires libres (${MAX_WAYPOINTS} au plus)` })
   @IsOptional() @IsArray() @ArrayMaxSize(MAX_WAYPOINTS) @ValidateNested({ each: true }) @Type(() => WaypointDto)
   waypoints?: WaypointDto[];
@@ -95,6 +98,7 @@ export class CreateRecurringTripDto {
   @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) fareXof?: number;
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(300) notes?: string;
   @ApiProperty() @IsUUID() vehicleId: string;
+  @ApiProperty({ required: false, description: 'Corridor ouvert visé ; sinon détecté' }) @IsOptional() @IsUUID() corridorId?: string;
   @ApiProperty({ required: false }) @IsOptional() @Type(() => Date) @IsDate() validUntil?: Date;
   @ApiProperty() @Equals(true, { message: 'Vous devez déclarer que ce trajet était déjà prévu' }) preexistingDeclared: boolean;
 }

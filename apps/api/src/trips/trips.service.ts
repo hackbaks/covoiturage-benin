@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, TripStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
+import { CountriesService } from '../countries/countries.service';
 import { evaluateEligibility, vehicleUsabilityIssue } from '../drivers/eligibility';
 import { blurCoord, simplify, toLineStringEwkt } from '../maps/geo';
 import { MapsService } from '../maps/maps.service';
@@ -45,6 +46,7 @@ export class TripsService {
     private readonly prisma: PrismaService,
     private readonly maps: MapsService,
     private readonly settings: SettingsService,
+    private readonly countries: CountriesService,
     @Optional() private readonly storage?: StorageService,
   ) {}
 
@@ -95,8 +97,8 @@ export class TripsService {
   }
 
   /** Anti-détournement : plafond de publications sur 24 h (les brouillons ne comptent pas). */
-  async assertUnderPublicationLimit(userId: string, excludeTripId?: string) {
-    const limit = await this.settings.maxTripsPer24h();
+  async assertUnderPublicationLimit(userId: string, excludeTripId?: string, countryId?: string) {
+    const limit = await this.settings.maxTripsPer24h(countryId);
     const recent = await this.prisma.trip.count({
       where: {
         driverId: userId,
@@ -110,10 +112,10 @@ export class TripsService {
   }
 
   /** Un trajet ne peut être publié qu'avec un véhicule actif (et vérifié si `vehicles.requireVerified` est vrai). */
-  async assertVehicleActive(vehicleId: string) {
+  async assertVehicleActive(vehicleId: string, countryId?: string) {
     const vehicle = await this.prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { active: true, verification: true } });
     if (!vehicle) throw new NotFoundException('Véhicule introuvable');
-    const issue = vehicleUsabilityIssue(vehicle, await this.settings.vehiclesRequireVerified());
+    const issue = vehicleUsabilityIssue(vehicle, await this.settings.vehiclesRequireVerified(countryId));
     if (issue) throw new BadRequestException(issue);
   }
 
@@ -124,15 +126,21 @@ export class TripsService {
     if (!vehicle) throw new NotFoundException('Véhicule introuvable');
     if (dto.seats > vehicle.seats) throw new BadRequestException(`Ce véhicule offre ${vehicle.seats} place(s) passager`);
 
+    // Le pays du conducteur donne la devise, le fuseau et les règles ; il doit être ouvert.
+    const owner = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { countryId: true } });
+    const country = await this.countries.getActive(owner.countryId);
+
     // Un brouillon n'est soumis qu'à des validations souples : tout est revérifié à la publication.
     if (!draft) {
       this.assertPublishable(dto.departureAt, dto.flexibleUntil);
-      await this.assertUnderPublicationLimit(userId);
-      await this.assertVehicleActive(dto.vehicleId);
+      await this.assertUnderPublicationLimit(userId, undefined, country.id);
+      await this.assertVehicleActive(dto.vehicleId, country.id);
     }
+    // Corridor ouvert (détecté ou demandé) ; obligatoire seulement si le pays l'exige, et jamais pour un brouillon.
+    const corridorId = await this.countries.resolveCorridor(country.id, dto.origin, dto.destination, { requestedId: dto.corridorId, draft });
 
     const route = await this.maps.route(dto.origin, dto.destination);
-    const fareSettings = await this.settings.fare();
+    const fareSettings = await this.settings.fare(country.id);
     const suggested = suggestFare(route.distanceM, fareSettings);
     const fare = dto.fareXof ?? suggested;
     const fareError = validateFare(fare);
@@ -144,7 +152,7 @@ export class TripsService {
       await tx.$executeRaw(Prisma.sql`
       INSERT INTO "Trip" ("id","driverId","vehicleId","originLabel","destinationLabel","origin","destination","route",
         "departureAt","flexibleUntil","seatsTotal","seatsAvailable","maxDetourMin","suggestedFareXof","fareXof","notes",
-        "status","preexistingDeclared","preferences","updatedAt")
+        "status","preexistingDeclared","preferences","countryId","corridorId","currencyCode","updatedAt")
       VALUES (${id}, ${userId}, ${dto.vehicleId}, ${dto.originLabel}, ${dto.destinationLabel},
         ST_SetSRID(ST_MakePoint(${dto.origin.lng}::float8, ${dto.origin.lat}::float8), 4326)::geography,
         ST_SetSRID(ST_MakePoint(${dto.destination.lng}::float8, ${dto.destination.lat}::float8), 4326)::geography,
@@ -153,11 +161,20 @@ export class TripsService {
         ${dto.flexibleUntil ? Prisma.sql`(${dto.flexibleUntil.toISOString()}::timestamptz AT TIME ZONE 'UTC')` : Prisma.sql`NULL`},
         ${dto.seats}, ${dto.seats}, ${dto.maxDetourMin ?? 10}, ${suggested}, ${fare}, ${dto.notes ?? null},
         ${draft ? 'DRAFT' : 'SCHEDULED'}::"TripStatus", true,
-        ${preferences ? Prisma.sql`${JSON.stringify(preferences)}::jsonb` : Prisma.sql`NULL`}, now())`);
+        ${preferences ? Prisma.sql`${JSON.stringify(preferences)}::jsonb` : Prisma.sql`NULL`},
+        ${country.id}, ${corridorId}, ${country.currencyCode}, now())`);
       if (dto.waypoints?.length) await this.replaceWaypoints(tx, id, dto.waypoints);
     });
 
     return this.detail(id, userId);
+  }
+
+  /** À la publication d'un brouillon : le pays doit être ouvert et un corridor ouvert doit convenir (si le pays l'exige). */
+  async resolveCorridorForPublication(tripId: string, countryId: string): Promise<string | null> {
+    await this.countries.getActive(countryId);
+    const c = await this.coords(tripId);
+    if (!c) throw new NotFoundException();
+    return this.countries.resolveCorridor(countryId, { lat: c.originLat, lng: c.originLng }, { lat: c.destinationLat, lng: c.destinationLng });
   }
 
   /** Coordonnées lisibles d'un trajet (les colonnes géographiques ne passent pas par le client typé). */
@@ -210,7 +227,7 @@ export class TripsService {
 
     // Prix, commission et total à payer pour une place : le passager voit tout avant de réserver (spécification 1.3).
     const pricing = buildQuote(
-      { priceXof: trip.fareXof, seats: 1, paymentsEnabled: await this.settings.paymentsEnabled() },
+      { priceXof: trip.fareXof, seats: 1, paymentsEnabled: await this.settings.paymentsEnabled(trip.countryId) },
       await this.settings.commission(),
       await this.settings.cancellationPolicy(),
     );

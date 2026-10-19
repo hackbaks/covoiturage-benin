@@ -103,6 +103,9 @@ model User {
   /// Statut de vérification d'identité (copie du dernier dossier, pour filtrer et afficher le badge).
   identityStatus     IdentityStatus @default(NONE)
   identityVerifiedAt DateTime?
+  /// Pays de rattachement : fuseau horaire, devise et règles viennent de lui (Bénin par défaut).
+  countryId          String         @default("00000000-0000-4000-8000-000000000229")
+  country            Country        @relation(fields: [countryId], references: [id])
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
 
@@ -266,6 +269,9 @@ model RecurringTrip {
   active           Boolean                                    @default(true)
   validFrom        DateTime
   validUntil       DateTime?
+  /// Corridor ouvert détecté à la création de la règle ; chaque occurrence générée le reprend.
+  corridorId       String?
+  corridor         Corridor?                                  @relation(fields: [corridorId], references: [id])
   trips            Trip[]
 }
 
@@ -289,6 +295,13 @@ model Trip {
   maxDetourMin        Int                                        @default(10)
   suggestedFareXof    Int?
   fareXof             Int?
+  /// Devise des montants du trajet (code ISO 4217) : celle du pays à la création. Les colonnes `…Xof` portent l'unité entière de cette devise.
+  currencyCode        String                                     @default("XOF")
+  countryId           String                                     @default("00000000-0000-4000-8000-000000000229")
+  country             Country                                    @relation(fields: [countryId], references: [id])
+  /// Corridor ouvert auquel le trajet est rattaché (détecté ou choisi à la publication).
+  corridorId          String?
+  corridor            Corridor?                                  @relation(fields: [corridorId], references: [id])
   notes               String?
   status              TripStatus                                 @default(SCHEDULED)
   preexistingDeclared Boolean                                    @default(true)
@@ -306,6 +319,8 @@ model Trip {
   @@unique([recurringId, departureAt])
   @@index([status, departureAt])
   @@index([driverId])
+  @@index([countryId, status, departureAt])
+  @@index([corridorId])
 }
 
 model TripWaypoint {
@@ -680,6 +695,7 @@ model Payment {
   commissionXof    Int
   passengerPaysXof Int
   driverNetXof     Int
+  currencyCode     String        @default("XOF")
   status           PaymentStatus @default(PENDING)
   /// MTN_MOMO, MOOV_MONEY, ORANGE_MONEY…
   method           String
@@ -808,4 +824,81 @@ model ReplacementCase {
   resolvedAt   DateTime?
 
   @@index([status, createdAt])
+}
+
+// ------------------------------------------------------------------ pays, villes, corridors
+
+enum ActivationStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// Un pays où le service est (ou sera) ouvert : devise, fuseau et règles propres. Le Bénin est créé par la migration 0013.
+model Country {
+  id           String           @id @default(uuid())
+  /// Code ISO 3166-1 alpha-2 (« BJ »).
+  isoCode      String           @unique
+  name         String
+  /// Code ISO 4217 (« XOF »). Seules les devises sans décimale sont gérées aujourd'hui (voir countries.constants.ts).
+  currencyCode String
+  /// Fuseau IANA (« Africa/Porto-Novo »).
+  timezone     String
+  status       ActivationStatus @default(INACTIVE)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  cities    City[]
+  corridors Corridor[]
+  settings  CountrySetting[]
+  trips     Trip[]
+  users     User[]
+}
+
+model City {
+  id        String           @id @default(uuid())
+  countryId String
+  country   Country          @relation(fields: [countryId], references: [id])
+  name      String
+  slug      String
+  latitude  Float
+  longitude Float
+  status    ActivationStatus @default(ACTIVE)
+  createdAt DateTime         @default(now())
+
+  asOrigin      Corridor[] @relation("CorridorOrigin")
+  asDestination Corridor[] @relation("CorridorDestination")
+
+  @@unique([countryId, slug])
+}
+
+/// Axe de lancement, activable sans toucher au code. Orienté : l'aller et le retour sont deux corridors.
+model Corridor {
+  id                String           @id @default(uuid())
+  countryId         String
+  country           Country          @relation(fields: [countryId], references: [id])
+  originCityId      String
+  originCity        City             @relation("CorridorOrigin", fields: [originCityId], references: [id])
+  destinationCityId String
+  destinationCity   City             @relation("CorridorDestination", fields: [destinationCityId], references: [id])
+  status            ActivationStatus @default(INACTIVE)
+  displayOrder      Int              @default(0)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  trips          Trip[]
+  recurringTrips RecurringTrip[]
+
+  @@unique([originCityId, destinationCityId])
+  @@index([countryId, status])
+}
+
+/// Réglage propre à un pays : prime sur la valeur globale de `Setting`, qui prime sur la valeur par défaut du code.
+model CountrySetting {
+  countryId String
+  country   Country  @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@id([countryId, key])
 }

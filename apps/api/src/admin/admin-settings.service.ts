@@ -26,6 +26,8 @@ export const SETTING_SCHEMAS = {
   'replacement.radiusKm': z.number().int().min(30).max(50),
   'replacement.offerHours': z.number().int().min(1).max(48),
   'vehicles.requireVerified': z.boolean(),
+  'corridors.required': z.boolean(),
+  'corridors.radiusKm': z.number().int().min(2).max(100),
   'emergency.numbers': z.array(z.object({ label: z.string().min(1).max(60), number: z.string().regex(/^\+?[0-9]{2,15}$/) })).min(1).max(8),
   abuse: z.object({
     passengersPerDay: z.number().int().min(1).max(200),
@@ -65,6 +67,8 @@ export class AdminSettingsService {
       'replacement.radiusKm': byKey.get('replacement.radiusKm')?.value ?? (await this.settings.replacementRadiusKm()),
       'replacement.offerHours': byKey.get('replacement.offerHours')?.value ?? (await this.settings.replacementOfferHours()),
       'vehicles.requireVerified': byKey.get('vehicles.requireVerified')?.value ?? (await this.settings.vehiclesRequireVerified()),
+      'corridors.required': byKey.get('corridors.required')?.value ?? (await this.settings.corridorsRequired()),
+      'corridors.radiusKm': byKey.get('corridors.radiusKm')?.value ?? (await this.settings.corridorRadiusKm()),
       'emergency.numbers': byKey.get('emergency.numbers')?.value ?? (await this.settings.emergencyNumbers()),
       abuse: byKey.get('abuse')?.value ?? (await this.settings.abuseThresholds()),
     };

@@ -12,6 +12,7 @@ import { HealthController } from './health/health.controller';
 import { StorageModule } from './storage/storage.module';
 import { UsersModule } from './users/users.module';
 import { DriversModule } from './drivers/drivers.module';
+import { CountriesModule } from './countries/countries.module';
 import { MapsModule } from './maps/maps.module';
 import { SettingsModule } from './settings/settings.service';
 import { TripsModule } from './trips/trips.module';
@@ -48,6 +49,7 @@ import { ReplacementModule } from './replacement/replacement.module';
     UsersModule,
     DriversModule,
     SettingsModule,
+    CountriesModule,
     MapsModule,
     TripsModule,
     MatchingModule,

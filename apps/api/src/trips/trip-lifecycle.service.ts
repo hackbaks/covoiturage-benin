@@ -59,14 +59,15 @@ export class TripLifecycleService {
     const vehicle = driver.vehicles.find((v) => v.id === trip.vehicleId);
     if (!vehicle) throw new BadRequestException('Véhicule introuvable');
     if (trip.seatsTotal > vehicle.seats) throw new BadRequestException(`Ce véhicule offre ${vehicle.seats} place(s) passager`);
-    await this.trips.assertVehicleActive(trip.vehicleId);
+    await this.trips.assertVehicleActive(trip.vehicleId, trip.countryId);
     this.trips.assertPublishable(trip.departureAt, trip.flexibleUntil);
     if (trip.fareXof === null) throw new BadRequestException('Indiquez le prix par passager avant de publier');
     const fareError = validateFare(trip.fareXof);
     if (fareError) throw new BadRequestException(fareError);
-    await this.trips.assertUnderPublicationLimit(userId, tripId);
+    await this.trips.assertUnderPublicationLimit(userId, tripId, trip.countryId);
+    const corridorId = await this.trips.resolveCorridorForPublication(tripId, trip.countryId);
 
-    const res = await this.prisma.trip.updateMany({ where: { id: tripId, driverId: userId, status: 'DRAFT' }, data: { status: 'SCHEDULED' } });
+    const res = await this.prisma.trip.updateMany({ where: { id: tripId, driverId: userId, status: 'DRAFT' }, data: { status: 'SCHEDULED', corridorId } });
     if (res.count !== 1) throw new ConflictException('Ce trajet a déjà été publié');
     return this.trips.detail(tripId, userId);
   }

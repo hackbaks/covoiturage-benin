@@ -1,6 +1,7 @@
+import { DEFAULT_TIMEZONE, localHour } from '../common/timezone';
 import { TEMPLATE_TYPES } from './templates';
 
-/** Fuseau du Bénin : UTC+1 toute l'année (pas d'heure d'été). */
+/** Fuseau du Bénin : UTC+1 toute l'année (pas d'heure d'été). Sert de valeur par défaut quand le pays n'est pas connu. */
 export const BENIN_OFFSET_HOURS = 1;
 const HOUR_MS = 3_600_000;
 
@@ -43,26 +44,25 @@ export interface QuietHours {
   endHour: number | null;
 }
 
-const localHour = (d: Date) => (d.getUTCHours() + BENIN_OFFSET_HOURS) % 24;
 
 export function isValidHour(h: unknown): h is number {
   return typeof h === 'number' && Number.isInteger(h) && h >= 0 && h <= 23;
 }
 
 /** Vrai si `now` tombe dans la plage silencieuse (heure du Bénin ; la plage peut passer minuit). */
-export function inQuietHours(now: Date, q: QuietHours): boolean {
+export function inQuietHours(now: Date, q: QuietHours, timeZone: string = DEFAULT_TIMEZONE): boolean {
   if (!isValidHour(q.startHour) || !isValidHour(q.endHour) || q.startHour === q.endHour) return false;
-  const h = localHour(now);
+  const h = localHour(now, timeZone);
   return q.startHour < q.endHour ? h >= q.startHour && h < q.endHour : h >= q.startHour || h < q.endHour;
 }
 
 /** Instant où la plage silencieuse se termine (début de l'heure `endHour`), ou null hors plage. */
-export function quietEnd(now: Date, q: QuietHours): Date | null {
-  if (!inQuietHours(now, q)) return null;
+export function quietEnd(now: Date, q: QuietHours, timeZone: string = DEFAULT_TIMEZONE): Date | null {
+  if (!inQuietHours(now, q, timeZone)) return null;
   const startOfHour = Math.floor(now.getTime() / HOUR_MS) * HOUR_MS;
   for (let i = 1; i <= 24; i++) {
     const candidate = new Date(startOfHour + i * HOUR_MS);
-    if (localHour(candidate) === q.endHour) return candidate;
+    if (localHour(candidate, timeZone) === q.endHour) return candidate;
   }
   return null;
 }

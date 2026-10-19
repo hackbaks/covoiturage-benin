@@ -87,11 +87,11 @@ export class PaymentsService {
     const amounts = computeAmounts(booking.trip.fareXof ?? 0, booking.seats, await this.settings.commission());
     if (amounts.passengerPaysXof <= 0) throw new ConflictException('Aucun paiement requis pour ce trajet');
 
-    const claimed = await this.claim(userId, key, booking.id, booking.trip.driverId, dto, amounts);
+    const claimed = await this.claim(userId, key, booking.id, booking.trip.driverId, dto, amounts, booking.trip.currencyCode);
     if (!claimed) return this.awaitOutcome(key, userId);
 
     const result = await this.charge(claimed, key, dto);
-    return result.ok ? this.hold(claimed, booking.trip.departureAt, result.providerRef, now) : this.fail(claimed, result.reason);
+    return result.ok ? this.hold(claimed, booking.trip.departureAt, result.providerRef, now, booking.trip.countryId) : this.fail(claimed, result.reason);
   }
 
   /** Crée la ligne de paiement (verrou d'idempotence). `null` : un autre appel avec la même clé la traite déjà. */
@@ -102,12 +102,13 @@ export class PaymentsService {
     driverId: string,
     dto: ProcessPaymentDto,
     amounts: ReturnType<typeof computeAmounts>,
+    currencyCode: string,
   ): Promise<PaymentRow | null> {
     try {
       return await this.prisma.payment.create({
         data: {
           bookingId, payerId: userId, driverId, ...amounts, method: dto.method, payerPhoneMasked: maskPhone(dto.phone),
-          provider: this.provider.name, idempotencyKey: key,
+          provider: this.provider.name, idempotencyKey: key, currencyCode,
         },
       });
     } catch (e) {
@@ -133,8 +134,8 @@ export class PaymentsService {
   }
 
   /** Débit réussi : fonds en séquestre, réservation transmise au conducteur — le tout dans une seule transaction. */
-  private async hold(payment: PaymentRow, departureAt: Date, providerRef: string, now: Date): Promise<PaymentOutcome> {
-    const delay = await this.settings.bookingResponseHours();
+  private async hold(payment: PaymentRow, departureAt: Date, providerRef: string, now: Date, countryId?: string): Promise<PaymentOutcome> {
+    const delay = await this.settings.bookingResponseHours(countryId);
     const outcome = await this.prisma.$transaction(async (tx) => {
       const held = await tx.payment.updateMany({ where: { id: payment.id, status: 'PENDING' }, data: { status: 'HELD', heldAt: now, providerRef } });
       if (held.count !== 1) {
@@ -233,10 +234,10 @@ export class PaymentsService {
   }
 
   async quote(tripId: string, seats: number) {
-    const trip = await this.prisma.trip.findUnique({ where: { id: tripId }, select: { id: true, fareXof: true, status: true, seatsAvailable: true } });
+    const trip = await this.prisma.trip.findUnique({ where: { id: tripId }, select: { id: true, fareXof: true, status: true, seatsAvailable: true, countryId: true, currencyCode: true } });
     if (!trip || trip.status === 'DRAFT') throw new NotFoundException('Trajet introuvable');
-    const [commission, cancellation, enabled] = await Promise.all([this.settings.commission(), this.settings.cancellationPolicy(), this.settings.paymentsEnabled()]);
-    return { tripId: trip.id, seatsAvailable: trip.seatsAvailable, ...buildQuote({ priceXof: trip.fareXof, seats, paymentsEnabled: enabled }, commission, cancellation) };
+    const [commission, cancellation, enabled] = await Promise.all([this.settings.commission(), this.settings.cancellationPolicy(), this.settings.paymentsEnabled(trip.countryId)]);
+    return { tripId: trip.id, seatsAvailable: trip.seatsAvailable, currencyCode: trip.currencyCode, ...buildQuote({ priceXof: trip.fareXof, seats, paymentsEnabled: enabled }, commission, cancellation) };
   }
 
   // -------------------------------------------------------- actions financières

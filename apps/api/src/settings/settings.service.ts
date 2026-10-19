@@ -2,6 +2,7 @@ import { Global, Injectable, Module } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AbuseThresholds, DEFAULT_THRESHOLDS } from '../abuse/abuse.rules';
 import { DEFAULT_FARE_SETTINGS, FareSettings } from '../trips/fare';
+import { DEFAULT_CORRIDOR_RADIUS_KM } from '../countries/countries.constants';
 import { CancellationPolicy, CommissionPolicy, DEFAULT_CANCELLATION, DEFAULT_COMMISSION } from '../payments/money';
 
 const TTL_MS = 60_000;
@@ -13,17 +14,27 @@ export class SettingsService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  private async raw<T>(key: string, fallback: T): Promise<T> {
-    const hit = this.cache.get(key);
+  /**
+   * Ordre de résolution : réglage du pays (si un pays est donné), puis réglage global, puis valeur par défaut du code.
+   * Le cache est propre à chaque couple (pays, clé).
+   */
+  private async raw<T>(key: string, fallback: T, countryId?: string): Promise<T> {
+    const cacheKey = countryId ? `${countryId}:${key}` : key;
+    const hit = this.cache.get(cacheKey);
     if (hit && hit.expires > Date.now()) return hit.value as T;
-    const row = await this.prisma.setting.findUnique({ where: { key } });
-    const value = (row?.value as T | undefined) ?? fallback;
-    this.cache.set(key, { value, expires: Date.now() + TTL_MS });
+    let stored: unknown;
+    if (countryId) {
+      const local = await this.prisma.countrySetting.findUnique({ where: { countryId_key: { countryId, key } } });
+      stored = local?.value;
+    }
+    if (stored === undefined || stored === null) stored = (await this.prisma.setting.findUnique({ where: { key } }))?.value;
+    const value = (stored as T | undefined | null) ?? fallback;
+    this.cache.set(cacheKey, { value, expires: Date.now() + TTL_MS });
     return value;
   }
 
-  async fare(): Promise<FareSettings> {
-    return { ...DEFAULT_FARE_SETTINGS, ...(await this.raw<Partial<FareSettings>>('fare', {})) };
+  async fare(countryId?: string): Promise<FareSettings> {
+    return { ...DEFAULT_FARE_SETTINGS, ...(await this.raw<Partial<FareSettings>>('fare', {}, countryId)) };
   }
 
   /**
@@ -43,13 +54,13 @@ export class SettingsService {
   }
 
   /** Délai accordé au conducteur pour répondre à une demande de place (heures). */
-  async bookingResponseHours(): Promise<number> {
-    return Number(await this.raw<number>('booking.responseHours', 12));
+  async bookingResponseHours(countryId?: string): Promise<number> {
+    return Number(await this.raw<number>('booking.responseHours', 12, countryId));
   }
 
   /** Nombre maximal de trajets qu'un conducteur peut publier sur 24 h (anti-détournement en taxi). */
-  async maxTripsPer24h(): Promise<number> {
-    return Number(await this.raw<number>('limits.tripsPer24h', 6));
+  async maxTripsPer24h(countryId?: string): Promise<number> {
+    return Number(await this.raw<number>('limits.tripsPer24h', 6, countryId));
   }
 
   /** Jours après lesquels un trajet terminé ou annulé est archivé automatiquement. */
@@ -102,8 +113,18 @@ export class SettingsService {
   }
 
   /** Si vrai, seul un véhicule vérifié peut servir à publier un trajet. */
-  async vehiclesRequireVerified(): Promise<boolean> {
-    return (await this.raw<unknown>('vehicles.requireVerified', false)) === true;
+  async vehiclesRequireVerified(countryId?: string): Promise<boolean> {
+    return (await this.raw<unknown>('vehicles.requireVerified', false, countryId)) === true;
+  }
+
+  /** Si vrai, un trajet ne peut être publié que sur un corridor ouvert (voir `Corridor`). Faux par défaut : les corridors se configurent d'abord. */
+  async corridorsRequired(countryId?: string): Promise<boolean> {
+    return (await this.raw<unknown>('corridors.required', false, countryId)) === true;
+  }
+
+  /** Rayon (km) autour d'une ville dans lequel un départ ou une arrivée est rattaché à un corridor. */
+  async corridorRadiusKm(countryId?: string): Promise<number> {
+    return Number(await this.raw<number>('corridors.radiusKm', DEFAULT_CORRIDOR_RADIUS_KM, countryId));
   }
 
   /** Commission de la plateforme (pourcentage ou montant fixe, à la charge du conducteur ou du passager). */
@@ -123,13 +144,30 @@ export class SettingsService {
   }
 
   /** Interrupteur du paiement intégré : désactivé, toute réservation est directement transmise au conducteur. */
-  async paymentsEnabled(): Promise<boolean> {
-    return (await this.raw<unknown>('payments.enabled', true)) !== false;
+  async paymentsEnabled(countryId?: string): Promise<boolean> {
+    return (await this.raw<unknown>('payments.enabled', true, countryId)) !== false;
   }
 
-  async set(key: string, value: unknown) {
+  /** Enregistre un réglage global, ou propre à un pays quand `countryId` est donné. */
+  async set(key: string, value: unknown, countryId?: string) {
+    if (countryId) {
+      await this.prisma.countrySetting.upsert({
+        where: { countryId_key: { countryId, key } },
+        update: { value: value as never },
+        create: { countryId, key, value: value as never },
+      });
+      this.cache.delete(`${countryId}:${key}`);
+      return;
+    }
     await this.prisma.setting.upsert({ where: { key }, update: { value: value as never }, create: { key, value: value as never } });
-    this.cache.delete(key);
+    // Un réglage global change aussi la valeur vue par les pays qui n'ont pas la leur : on vide tout le cache de cette clé.
+    for (const k of [...this.cache.keys()]) if (k === key || k.endsWith(`:${key}`)) this.cache.delete(k);
+  }
+
+  /** Retire le réglage propre à un pays : il retombe sur la valeur globale. */
+  async clearForCountry(key: string, countryId: string) {
+    await this.prisma.countrySetting.deleteMany({ where: { countryId, key } });
+    this.cache.delete(`${countryId}:${key}`);
   }
 }
 

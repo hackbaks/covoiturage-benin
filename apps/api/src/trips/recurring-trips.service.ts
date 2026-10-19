@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
+import { CountriesService } from '../countries/countries.service';
 import { evaluateEligibility } from '../drivers/eligibility';
 import { simplify, toLineStringEwkt } from '../maps/geo';
 import { MapsService } from '../maps/maps.service';
@@ -24,6 +25,7 @@ export class RecurringTripsService {
     private readonly maps: MapsService,
     private readonly settings: SettingsService,
     private readonly trips: TripsService,
+    private readonly countries: CountriesService,
   ) {}
 
   async create(userId: string, dto: CreateRecurringTripDto) {
@@ -32,8 +34,12 @@ export class RecurringTripsService {
     if (!vehicle) throw new NotFoundException('Véhicule introuvable');
     if (dto.seats > vehicle.seats) throw new BadRequestException(`Ce véhicule offre ${vehicle.seats} place(s) passager`);
 
+    const owner = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { countryId: true } });
+    const country = await this.countries.getActive(owner.countryId);
+    const corridorId = await this.countries.resolveCorridor(country.id, dto.origin, dto.destination, { requestedId: dto.corridorId });
+
     const route = await this.maps.route(dto.origin, dto.destination);
-    const fareSettings = await this.settings.fare();
+    const fareSettings = await this.settings.fare(country.id);
     const suggested = suggestFare(route.distanceM, fareSettings);
     const fare = dto.fareXof ?? suggested;
     const fareError = validateFare(fare);
@@ -42,7 +48,7 @@ export class RecurringTripsService {
     const id = randomUUID();
     await this.prisma.$executeRaw(Prisma.sql`
       INSERT INTO "RecurringTrip" ("id","driverId","vehicleId","originLabel","destinationLabel","origin","destination","route",
-        "weekdays","departureTime","seats","maxDetourMin","active","validFrom","validUntil","suggestedFareXof","fareXof","notes")
+        "weekdays","departureTime","seats","maxDetourMin","active","validFrom","validUntil","suggestedFareXof","fareXof","notes","corridorId")
       VALUES (${id}, ${userId}, ${dto.vehicleId}, ${dto.originLabel}, ${dto.destinationLabel},
         ST_SetSRID(ST_MakePoint(${dto.origin.lng}::float8, ${dto.origin.lat}::float8), 4326)::geography,
         ST_SetSRID(ST_MakePoint(${dto.destination.lng}::float8, ${dto.destination.lat}::float8), 4326)::geography,
@@ -50,7 +56,7 @@ export class RecurringTripsService {
         ${dto.weekdays}::int[], ${dto.departureTime}, ${dto.seats}, ${dto.maxDetourMin ?? 10}, true,
         (now() AT TIME ZONE 'UTC'),
         ${dto.validUntil ? Prisma.sql`(${dto.validUntil.toISOString()}::timestamptz AT TIME ZONE 'UTC')` : Prisma.sql`NULL`},
-        ${suggested}, ${fare}, ${dto.notes ?? null})`);
+        ${suggested}, ${fare}, ${dto.notes ?? null}, ${corridorId})`);
 
     const generated = await this.generateForRule(id);
     return { id, generated };
@@ -83,16 +89,25 @@ export class RecurringTripsService {
 
   /** Crée les occurrences manquantes d'une règle ; idempotent grâce à l'unicité (règle, horaire). */
   async generateForRule(ruleId: string, now = new Date()): Promise<number> {
-    const rule = await this.prisma.recurringTrip.findUnique({ where: { id: ruleId } });
+    const rule = await this.prisma.recurringTrip.findUnique({
+      where: { id: ruleId },
+      include: { corridor: { include: { originCity: true, destinationCity: true } }, driver: { select: { user: { select: { countryId: true, country: true } } } } },
+    });
     if (!rule || !rule.active) return 0;
+    // Pays fermé, corridor fermé, ou corridor devenu obligatoire sans que la règle en ait un : plus de nouvelles occurrences.
+    const { country } = rule.driver.user;
+    if (country.status !== 'ACTIVE') return 0;
+    if (rule.corridor && (rule.corridor.status !== 'ACTIVE' || rule.corridor.originCity.status !== 'ACTIVE' || rule.corridor.destinationCity.status !== 'ACTIVE')) return 0;
+    if (!rule.corridor && (await this.settings.corridorsRequired(country.id))) return 0;
     let created = 0;
-    for (const at of occurrencesBetween(rule, now, HORIZON_DAYS)) {
+    for (const at of occurrencesBetween(rule, now, HORIZON_DAYS, country.timezone)) {
       created += await this.prisma.$executeRaw(Prisma.sql`
         INSERT INTO "Trip" ("id","driverId","vehicleId","recurringId","originLabel","destinationLabel","origin","destination","route",
-          "departureAt","seatsTotal","seatsAvailable","maxDetourMin","suggestedFareXof","fareXof","notes","status","preexistingDeclared","updatedAt")
+          "departureAt","seatsTotal","seatsAvailable","maxDetourMin","suggestedFareXof","fareXof","notes","status","preexistingDeclared",
+          "countryId","corridorId","currencyCode","updatedAt")
         SELECT ${randomUUID()}, r."driverId", r."vehicleId", r.id, r."originLabel", r."destinationLabel", r.origin, r.destination, r.route,
           (${at.toISOString()}::timestamptz AT TIME ZONE 'UTC'), r.seats, r.seats, r."maxDetourMin", r."suggestedFareXof", r."fareXof", r.notes,
-          'SCHEDULED', true, now()
+          'SCHEDULED', true, ${country.id}, r."corridorId", ${country.currencyCode}, now()
         FROM "RecurringTrip" r WHERE r.id = ${ruleId}
         ON CONFLICT ("recurringId","departureAt") DO NOTHING`);
     }

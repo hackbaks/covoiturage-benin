@@ -41,8 +41,8 @@ export class BookingsService {
     if (blocked) throw new NotFoundException('Trajet introuvable');
 
     // Prix > 0 et paiement intégré actif : la demande attend son paiement (séquestre) avant d'être transmise au conducteur.
-    const needsPayment = (trip.fareXof ?? 0) * seats > 0 && (await this.settings.paymentsEnabled());
-    const delay = await this.settings.bookingResponseHours();
+    const needsPayment = (trip.fareXof ?? 0) * seats > 0 && (await this.settings.paymentsEnabled(trip.countryId));
+    const delay = await this.settings.bookingResponseHours(trip.countryId);
     const expiresAt = needsPayment
       ? new Date(Math.min(now.getTime() + PAYMENT_WINDOW_MS, trip.departureAt.getTime()))
       : responseDeadline(now, trip.departureAt, delay);

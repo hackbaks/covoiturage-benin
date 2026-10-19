@@ -59,7 +59,7 @@ export class ReplacementTransferService {
   ): Promise<TransferResult> {
     const old = await this.prisma.booking.findUnique({
       where: { id: bookingId },
-      include: { trip: { select: { driverId: true } }, replacementCase: true },
+      include: { trip: { select: { driverId: true, currencyCode: true } }, replacementCase: true },
     });
     if (!old || old.passengerId !== userId || !old.replacementCase)
       throw new NotFoundException(
@@ -88,6 +88,9 @@ export class ReplacementTransferService {
       throw new ConflictException(
         "Vous ne pouvez pas réserver votre propre trajet",
       );
+    // Un paiement ne change jamais de devise : pas de transfert vers un trajet facturé dans une autre monnaie.
+    if (trip.currencyCode !== old.trip.currencyCode)
+      throw new ConflictException("Ce trajet est facturé dans une autre devise : réservez-le normalement");
     const blocked = await this.prisma.block.count({
       where: {
         OR: [
@@ -107,7 +110,7 @@ export class ReplacementTransferService {
       );
     const needsPayment =
       (trip.fareXof ?? 0) * old.seats > 0 &&
-      (await this.settings.paymentsEnabled());
+      (await this.settings.paymentsEnabled(trip.countryId));
     const target = needsPayment
       ? computeAmounts(
           trip.fareXof ?? 0,

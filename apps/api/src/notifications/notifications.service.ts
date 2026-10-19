@@ -102,7 +102,7 @@ export class NotificationsService {
     try {
       const user = await this.prisma.user.findUnique({
         where: { id: n.userId },
-        select: { phone: true, email: true, status: true, preferences: true, deviceTokens: { select: { token: true } } },
+        select: { phone: true, email: true, status: true, preferences: true, country: { select: { timezone: true } }, deviceTokens: { select: { token: true } } },
       });
       if (!user || user.status !== 'ACTIVE') return this.mark(n.id, 'SENT');
 
@@ -121,7 +121,7 @@ export class NotificationsService {
       if (n.channel === 'PUSH') await this.ensureInApp(n);
 
       // Plage silencieuse : push et SMS non critiques sont retenus jusqu'à la fin de la plage (l'essai n'est pas compté).
-      const until = isAlwaysDelivered(n.type, payload) ? null : quietEnd(now, { startHour: prefs.quietStartHour, endHour: prefs.quietEndHour });
+      const until = isAlwaysDelivered(n.type, payload) ? null : quietEnd(now, { startHour: prefs.quietStartHour, endHour: prefs.quietEndHour }, user.country.timezone);
       if (until) {
         await this.prisma.notification.updateMany({ where: { id: n.id }, data: { lockedUntil: until, attempts: { decrement: 1 } } });
         return;

@@ -61,7 +61,7 @@ export class ReplacementService {
   async processCase(caseId: string, now = new Date()): Promise<'OFFERED' | 'REFUNDED' | 'SKIPPED'> {
     const c = await this.prisma.replacementCase.findUnique({
       where: { id: caseId },
-      include: { booking: { select: { id: true, passengerId: true, seats: true, trip: { select: { id: true, departureAt: true } } } } },
+      include: { booking: { select: { id: true, passengerId: true, seats: true, trip: { select: { id: true, departureAt: true, countryId: true, country: { select: { timezone: true } } } } } } },
     });
     if (!c || c.status !== 'SEARCHING') return 'SKIPPED';
     const payment = await this.prisma.payment.findFirst({ where: { bookingId: c.bookingId, status: { in: ['HELD', 'DISPUTED'] } }, select: { status: true } });
@@ -84,12 +84,12 @@ export class ReplacementService {
   }
 
   private async findCandidates(
-    c: { tripId: string; bookingId: string; booking: { passengerId: string; seats: number; trip: { departureAt: Date } } },
+    c: { tripId: string; bookingId: string; booking: { passengerId: string; seats: number; trip: { departureAt: Date; countryId: string; country: { timezone: string } } } },
     freeOnly: boolean,
     now: Date,
   ) {
     const coords = await this.trips.coords(c.tripId);
-    const window = searchWindow(c.booking.trip.departureAt, now);
+    const window = searchWindow(c.booking.trip.departureAt, now, c.booking.trip.country.timezone);
     if (!coords || !window) return [];
     const radiusM = (await this.settings.replacementRadiusKm()) * KM;
     const { results } = await this.matching.search(
@@ -106,13 +106,14 @@ export class ReplacementService {
       where: { passengerId: c.booking.passengerId, status: { in: ['AWAITING_PAYMENT', 'PENDING', 'ACCEPTED'] } },
       select: { tripId: true },
     });
-    const paymentsEnabled = await this.settings.paymentsEnabled();
+    const paymentsEnabled = await this.settings.paymentsEnabled(c.booking.trip.countryId);
     return selectCandidates(results, {
       originalTripId: c.tripId,
       originalDeparture: c.booking.trip.departureAt,
       seats: c.booking.seats,
       excludeTripIds: new Set(booked.map((b) => b.tripId)),
       freeOnly: freeOnly && paymentsEnabled,
+      timeZone: c.booking.trip.country.timezone,
     });
   }
 
