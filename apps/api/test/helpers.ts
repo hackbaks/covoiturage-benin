@@ -95,7 +95,7 @@ export function buildServices() {
   const adminSettings = new AdminSettingsService(prisma, settings, audit);
   const identity = new IdentityService(prisma, storage, audit, settings);
   const vehicles = new VehiclesService(prisma, storage, audit);
-  const adminVehicles = new AdminVehiclesService(prisma, storage, audit);
+  const adminVehicles = new AdminVehiclesService(prisma, storage, audit, settings);
   // Paiements : fournisseur simulé et déterministe (numéro finissant par 0000 refusé).
   const provider = new StubPaymentProvider();
   const payments = new PaymentsService(prisma, provider, settings, notifications, bookings, audit);
@@ -128,7 +128,7 @@ export class Fixture {
 
   constructor(readonly s: Services) {}
 
-  async user(opts: { driver?: boolean; token?: boolean; sms?: boolean } = {}) {
+  async user(opts: { driver?: boolean; token?: boolean; sms?: boolean; vehicleDocuments?: boolean } = {}) {
     const i = ++this.n;
     const user = await this.s.prisma.user.create({
       data: { phone: `+22988${this.tag}${i}`, firstName: `U${i}`, preferences: { create: { allowSms: opts.sms ?? true } } },
@@ -150,8 +150,21 @@ export class Fixture {
           data: { driverId: user.id, plate: `Z${this.tag}${i}`, brand: 'Toyota', model: 'Yaris', color: 'Blanc', seats: 4 },
         })
       ).id;
+      // Carte grise et assurance vérifiées : exigées pour publier avec ce véhicule (`vehicleDocuments: false` pour tester le blocage).
+      if (opts.vehicleDocuments !== false) await this.vehicleDocuments(user.id, vehicleId);
     }
     return { id: user.id, vehicleId: vehicleId! };
+  }
+
+  /** Carte grise et assurance vérifiées d'un véhicule : de quoi publier avec lui. */
+  async vehicleDocuments(driverId: string, vehicleId: string) {
+    const future = new Date(Date.now() + 365 * 86_400_000);
+    await this.s.prisma.driverDocument.createMany({
+      data: [
+        { driverId, vehicleId, type: 'VEHICLE_REGISTRATION', storageKey: `t/${driverId}/${vehicleId}/reg`, expiresAt: null, status: 'VERIFIED' },
+        { driverId, vehicleId, type: 'INSURANCE', storageKey: `t/${driverId}/${vehicleId}/ins`, expiresAt: future, status: 'VERIFIED' },
+      ],
+    });
   }
 
   /** Utilisateur doté d'un rôle d'administration. */

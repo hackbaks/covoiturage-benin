@@ -39,6 +39,7 @@ export class RecurringTripsService {
     const country = await this.countries.getActive(owner.countryId);
     const corridorId = await this.countries.resolveCorridor(country.id, dto.origin, dto.destination, { requestedId: dto.corridorId });
 
+    await this.trips.assertVehicleActive(dto.vehicleId, country.id); // véhicule actif et pièces en règle, comme pour un trajet
     const prefs = dto.bookingMode ? null : await this.prisma.userPreference.findUnique({ where: { userId }, select: { autoAccept: true } });
     const bookingMode = resolveBookingMode(dto.bookingMode, prefs?.autoAccept);
 
@@ -110,6 +111,9 @@ export class RecurringTripsService {
     if (country.status !== 'ACTIVE') return 0;
     if (rule.corridor && (rule.corridor.status !== 'ACTIVE' || rule.corridor.originCity.status !== 'ACTIVE' || rule.corridor.destinationCity.status !== 'ACTIVE')) return 0;
     if (!rule.corridor && (await this.settings.corridorsRequired(country.id))) return 0;
+    // Véhicule désactivé ou dont une pièce exigée manque, est refusée ou a expiré : plus de nouvelles occurrences.
+    const vehicle = await this.prisma.vehicle.findUnique({ where: { id: rule.vehicleId }, select: { id: true, plate: true, active: true } });
+    if (!vehicle?.active || (await this.trips.vehicleDocumentReasons(vehicle, country.id)).length) return 0;
     // Plafond de prix devenu plus strict depuis la création de la règle : plus de nouvelles occurrences au-dessus du plafond.
     try {
       await this.trips.assertFareWithinCap({ countryId: country.id, corridorId: rule.corridorId, distanceM: await this.ruleDistanceM(ruleId), fareXof: rule.fareXof });

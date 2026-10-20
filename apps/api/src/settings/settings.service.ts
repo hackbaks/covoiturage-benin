@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Global, Injectable, Module } fr
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AbuseThresholds, DEFAULT_THRESHOLDS } from '../abuse/abuse.rules';
+import { DEFAULT_DOCUMENT_REQUIREMENTS, DocumentRequirements } from '../drivers/document-requirements';
 import { DEFAULT_FARE_CAP, DEFAULT_FARE_SETTINGS, FareCapSettings, FareSettings } from '../trips/fare';
 import { DEFAULT_CORRIDOR_RADIUS_KM, DEFAULT_COUNTRY_ID } from '../countries/countries.constants';
 import {
@@ -11,6 +12,8 @@ import {
 
 const TTL_MS = 60_000;
 const EPOCH = new Date(0);
+/** Reprises autorisées quand plusieurs publications visent le même numéro de version en même temps. */
+const MAX_PUBLISH_RETRIES = 6;
 /** Une version peut être programmée au plus un an à l'avance. */
 const MAX_SCHEDULE_AHEAD_MS = 366 * 86_400_000;
 
@@ -57,6 +60,11 @@ export class SettingsService {
 
   async fare(countryId?: string): Promise<FareSettings> {
     return { ...DEFAULT_FARE_SETTINGS, ...(await this.raw<Partial<FareSettings>>('fare', {}, countryId)) };
+  }
+
+  /** Pièces exigées pour publier (conducteur et véhicule) dans le pays, avec le numéro de version de la politique. */
+  async documentRequirements(countryId?: string): Promise<DocumentRequirements> {
+    return { ...DEFAULT_DOCUMENT_REQUIREMENTS, ...(await this.raw<Partial<DocumentRequirements>>('drivers.documents', {}, countryId)) };
   }
 
   /** Plafond de prix du pays (inactif par défaut : prix libre). */
@@ -246,8 +254,8 @@ export class SettingsService {
           data: { countryId, version: (latest?.version ?? 0) + 1, mode: policy.mode, value: policy.value, chargedTo: policy.chargedTo, effectiveFrom, createdBy: o.adminId ?? null, reason: o.reason ?? null },
         });
       } catch (e) {
-        // Deux publications simultanées visent le même numéro : la seconde reprend avec le suivant.
-        if (attempt < 2 && e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') continue;
+        // Des publications simultanées visent le même numéro : chacune reprend avec le suivant (au pire une perte par concurrente).
+        if (attempt < MAX_PUBLISH_RETRIES && e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') continue;
         throw e;
       }
     }
@@ -264,7 +272,7 @@ export class SettingsService {
           data: { countryId, version: (latest?.version ?? 0) + 1, tiers: policy.tiers as unknown as Prisma.InputJsonValue, effectiveFrom, createdBy: o.adminId ?? null, reason: o.reason ?? null },
         });
       } catch (e) {
-        if (attempt < 2 && e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') continue;
+        if (attempt < MAX_PUBLISH_RETRIES && e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') continue;
         throw e;
       }
     }

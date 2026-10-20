@@ -49,8 +49,15 @@ run('Base de données (PostGIS)', () => {
           { driverId: user.id, type: 'DRIVING_LICENSE', storageKey: `t/${user.id}/2`, expiresAt: future, status: 'VERIFIED' },
         ],
       });
-      await prisma.vehicle.create({
+      const vehicle = await prisma.vehicle.create({
         data: { driverId: user.id, plate: `T${tag}${suffix}`, brand: 'Toyota', model: 'Corolla', color: 'Gris', seats: 3 },
+      });
+      // Carte grise et assurance vérifiées : exigées pour publier avec ce véhicule.
+      await prisma.driverDocument.createMany({
+        data: [
+          { driverId: user.id, vehicleId: vehicle.id, type: 'VEHICLE_REGISTRATION', storageKey: `t/${user.id}/3`, expiresAt: null, status: 'VERIFIED' },
+          { driverId: user.id, vehicleId: vehicle.id, type: 'INSURANCE', storageKey: `t/${user.id}/4`, expiresAt: future, status: 'VERIFIED' },
+        ],
       });
     }
     return user.id;

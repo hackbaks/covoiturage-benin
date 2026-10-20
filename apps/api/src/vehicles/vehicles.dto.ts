@@ -1,5 +1,6 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDate, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { VehicleDto } from '../drivers/drivers.dto';
 import { VEHICLE_PHOTO_MAX, VEHICLE_PHOTO_TYPES } from './vehicles.rules';
 
@@ -24,6 +25,26 @@ export class AddVehiclePhotosDto {
   @IsString({ each: true })
   @MaxLength(200, { each: true })
   storageKeys: string[];
+}
+
+/** Décision de l'agent de vérification sur UNE pièce d'un véhicule (carte grise, assurance…). */
+export class ReviewVehicleDocumentDto {
+  @ApiProperty({ enum: ['VERIFIED', 'REJECTED', 'TO_COMPLETE'] })
+  @IsIn(['VERIFIED', 'REJECTED', 'TO_COMPLETE'])
+  decision: 'VERIFIED' | 'REJECTED' | 'TO_COMPLETE';
+
+  @ApiProperty({ required: false, description: 'Motif communiqué au conducteur, obligatoire pour un refus ou une demande de complément' })
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(300)
+  note?: string;
+
+  @ApiProperty({ required: false, description: "Date d'expiration lue sur la pièce, si le conducteur ne l'a pas renseignée ou s'est trompé" })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  expiresAt?: Date;
 }
 
 export class VerifyVehicleDto {

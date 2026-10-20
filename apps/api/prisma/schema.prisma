@@ -193,6 +193,10 @@ model Driver {
   rejectionReason    String?
   verifiedAt         DateTime?
   suspended          Boolean            @default(false)
+  /// Cause de la suspension en cours (vide si le conducteur n'est pas suspendu) : distingue « suspendu » de « expiré ».
+  suspendedFor       DriverSuspensionCause?
+  /// Version de la politique de vérification (pièces exigées, réglage `drivers.documents`) appliquée à l'approbation.
+  verifiedPolicyVersion Int?
   createdAt          DateTime           @default(now())
 
   documents      DriverDocument[]
@@ -971,4 +975,11 @@ model CancellationPolicyVersion {
 enum BookingMode {
   AUTOMATIC
   MANUAL
+}
+
+enum DriverSuspensionCause {
+  /// Décision d'un administrateur.
+  ADMIN
+  /// Pièce obligatoire du conducteur arrivée à expiration (suspension automatique).
+  DOCUMENT_EXPIRED
 }

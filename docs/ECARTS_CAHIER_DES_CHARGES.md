@@ -12,6 +12,7 @@ Le volet juridique, financier et d'agrément relève de professionnels : rien ic
 | Places | Bloquées temporairement dès la demande (4.2) | Consommées à l'acceptation | **Conservé.** Plusieurs passagers peuvent payer la dernière place ; le second est remboursé. |
 | Interface | PWA responsive (section 8) | Application mobile Expo ; web = back-office et site public | **Conservé.** Pas de PWA. |
 | Droits | Tables rôles et permissions (5.2.A) | 5 rôles d'administration (énumération) | **Conservé.** |
+| Statuts du conducteur | Statut stocké (5.5) | Statut **calculé** à partir de l'état stocké (une seule source de vérité) | Équivalent côté API ; non filtrable directement en base |
 | Connexion | Téléphone et/ou e-mail, mot de passe (3.1) | Téléphone et code SMS uniquement | Non traité |
 | Modification d'un trajet réservé | Notifier et recueillir l'accord (3.4) | Prix, itinéraire et horaire figés dès une réservation acceptée | Plus strict, conservé |
 
@@ -23,7 +24,7 @@ Le volet juridique, financier et d'agrément relève de professionnels : rien ic
 | 2 | Versionnement de la commission et de l'annulation, instantané par réservation | **Fait** (voir `REGLES_FINANCIERES_VERSIONNEES.md`) |
 | 3 | Plafond de prix configurable | **Fait**, inactif par défaut (voir `PLAFOND_DE_PRIX.md`) |
 | 4 | Mode de réservation par trajet (défaut du conducteur) | **Fait** (voir `MODE_DE_RESERVATION.md`) |
-| 5 | Statuts conducteur du cahier ; carte grise et assurance obligatoires | À faire |
+| 5 | Statuts conducteur du cahier ; carte grise et assurance obligatoires (**blocage immédiat**) | **Fait** (voir `PIECES_ET_STATUTS_CONDUCTEUR.md`) |
 | 6 | Suspension : annulation des trajets futurs | À faire |
 | 7 | Webhooks du prestataire, interrogation du statut, rapprochement | À faire |
 | 8 | Back-office, application mobile, documentation | À faire |

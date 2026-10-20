@@ -10,7 +10,8 @@ import {
 import { Prisma, TripStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { CountriesService } from '../countries/countries.service';
-import { evaluateEligibility, vehicleUsabilityIssue } from '../drivers/eligibility';
+import { vehicleDocumentIssues } from '../drivers/document-requirements';
+import { evaluateEligibility, evaluateVehicles, vehicleUsabilityIssue, withVehicles } from '../drivers/eligibility';
 import { blurCoord, simplify, toLineStringEwkt } from '../maps/geo';
 import { MapsService } from '../maps/maps.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -55,15 +56,19 @@ export class TripsService {
   async assertCanPublish(userId: string) {
     const driver = await this.prisma.driver.findUnique({
       where: { userId },
-      include: { documents: true, vehicles: { select: { id: true, seats: true } } },
+      include: { documents: true, vehicles: { select: { id: true, seats: true, plate: true, active: true } }, user: { select: { countryId: true } } },
     });
     if (!driver) throw new ForbiddenException("Activez d'abord le mode conducteur");
-    const check = evaluateEligibility({
-      verificationStatus: driver.verificationStatus,
-      suspended: driver.suspended,
-      vehicleCount: driver.vehicles.length,
-      documents: driver.documents,
-    });
+    // Pièces exigées dans le pays du conducteur : les siennes, et celles de chaque véhicule (au moins un véhicule en règle).
+    const req = await this.settings.documentRequirements(driver.user.countryId);
+    const check = withVehicles(
+      evaluateEligibility(
+        { verificationStatus: driver.verificationStatus, suspended: driver.suspended, vehicleCount: driver.vehicles.length, documents: driver.documents },
+        new Date(),
+        req.driver,
+      ),
+      evaluateVehicles(driver.vehicles, driver.documents, req),
+    );
     if (!check.eligible) throw new ForbiddenException({ message: 'Publication impossible', reasons: check.reasons });
     return driver;
   }
@@ -112,12 +117,21 @@ export class TripsService {
     if (recent >= limit) throw new UnprocessableEntityException(`Limite de ${limit} trajets publiés par 24 h atteinte`);
   }
 
+  /** Pièces du véhicule en défaut (liste vide = en règle), d'après la politique du pays. */
+  async vehicleDocumentReasons(vehicle: { id: string; plate: string }, countryId?: string): Promise<string[]> {
+    const documents = await this.prisma.driverDocument.findMany({ where: { vehicleId: vehicle.id }, select: { type: true, expiresAt: true, status: true, vehicleId: true } });
+    return vehicleDocumentIssues(vehicle, documents, await this.settings.documentRequirements(countryId));
+  }
+
   /** Un trajet ne peut être publié qu'avec un véhicule actif (et vérifié si `vehicles.requireVerified` est vrai). */
   async assertVehicleActive(vehicleId: string, countryId?: string) {
-    const vehicle = await this.prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { active: true, verification: true } });
+    const vehicle = await this.prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { id: true, plate: true, active: true, verification: true } });
     if (!vehicle) throw new NotFoundException('Véhicule introuvable');
     const issue = vehicleUsabilityIssue(vehicle, await this.settings.vehiclesRequireVerified(countryId));
     if (issue) throw new BadRequestException(issue);
+    // Chaque véhicule utilisé doit avoir ses propres pièces en règle (carte grise, assurance…), pas seulement le conducteur.
+    const reasons = await this.vehicleDocumentReasons(vehicle, countryId);
+    if (reasons.length) throw new ForbiddenException({ message: 'Publication impossible avec ce véhicule', reasons });
   }
 
   async create(userId: string, dto: CreateTripDto) {

@@ -54,6 +54,12 @@ const TEMPLATES: Record<string, (p: Payload) => Rendered> = {
   IDENTITY_REJECTED: (p) => ({ title: 'Identité non validée', body: `${str(p.note, 'Votre pièce a été refusée.')} Vous pouvez déposer un nouveau document.` }),
   VEHICLE_VERIFIED: () => ({ title: 'Véhicule vérifié', body: 'Votre véhicule porte désormais le badge « Véhicule vérifié ».' }),
   VEHICLE_REJECTED: (p) => ({ title: 'Véhicule non validé', body: str(p.note, 'La vérification de votre véhicule a été refusée.') }),
+  VEHICLE_DOCUMENTS_REQUIRED: (p) => ({
+    title: 'Pièces du véhicule à fournir',
+    body: `Vous ne pouvez plus publier avec le véhicule ${str(p.plate, '')} : ${Array.isArray(p.reasons) ? (p.reasons as unknown[]).filter((r) => typeof r === 'string').map((r) => (r as string).replace(/^Véhicule [^:]+ : /, '')).slice(0, 3).join(' ; ') : 'ajoutez la carte grise et l’assurance.'}.`,
+  }),
+  DOCUMENT_VERIFIED: (p) => ({ title: 'Pièce validée', body: `Votre ${str(p.documentLabel, 'pièce')} a été validée.` }),
+  DOCUMENT_REJECTED: (p) => ({ title: 'Pièce refusée', body: `Votre ${str(p.documentLabel, 'pièce')} a été refusée. ${str(p.note, 'Déposez une pièce valide.')}` }),
   DOCUMENT_EXPIRING: (p) => ({ title: 'Document bientôt expiré', body: `Votre ${str(p.documentType, 'document')} expire bientôt. Mettez-le à jour.` }),
   DOCUMENT_EXPIRED: () => ({ title: 'Document expiré', body: 'Votre compte conducteur est suspendu tant que vos pièces ne sont pas à jour.' }),
   EMERGENCY_ALERT: () => ({ title: 'ALERTE URGENCE', body: 'Un utilisateur a déclenché une alerte. Ouvrez le back-office.' }),

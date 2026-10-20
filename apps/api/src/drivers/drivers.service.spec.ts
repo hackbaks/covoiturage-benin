@@ -142,3 +142,67 @@ describe('AdminDriversService.review', () => {
     expect(audit.record).toHaveBeenCalledWith('a1', 'DRIVER_VERIFIED', { type: 'Driver', id: 'u1' }, { note: null });
   });
 });
+
+describe('AdminDriversService : politique de vérification, statut et cause de suspension', () => {
+  const doc = (type: string) => ({ type, expiresAt: null, status: 'UNDER_REVIEW', vehicleId: null });
+  function build(driver: any, requirements: any = { version: 3, driver: ['ID_CARD', 'DRIVING_LICENSE'] }) {
+    const prisma: any = {
+      driver: { findUnique: jest.fn().mockResolvedValue(driver), update: jest.fn().mockResolvedValue({}), findMany: jest.fn() },
+      driverDocument: { updateMany: jest.fn() },
+      notification: { create: jest.fn() },
+      $transaction: jest.fn(async (fn: any) => fn(prisma)),
+    };
+    const settings: any = { documentRequirements: jest.fn().mockResolvedValue(requirements) };
+    const audit: any = { record: jest.fn() };
+    return { service: new AdminDriversService(prisma, {} as any, audit, settings), prisma, settings };
+  }
+  const complete = { documents: [doc('ID_CARD'), doc('DRIVING_LICENSE')], vehicles: [{ id: 'v' }], user: { countryId: 'bj' }, suspended: true, suspendedFor: 'DOCUMENT_EXPIRED' };
+
+  it('enregistre la version de la politique appliquée et lève la suspension à l’approbation', async () => {
+    const { service, prisma, settings } = build(complete);
+    await service.review('a1', 'u1', { decision: 'VERIFIED' });
+    expect(settings.documentRequirements).toHaveBeenCalledWith('bj');
+    expect(prisma.driver.update.mock.calls[0][0].data).toMatchObject({ verificationStatus: 'VERIFIED', verifiedPolicyVersion: 3, suspended: false, suspendedFor: null });
+  });
+
+  it('un refus n’enregistre aucune version et garde la suspension en cours', async () => {
+    const { service, prisma } = build(complete);
+    await service.review('a1', 'u1', { decision: 'REJECTED', note: 'Pièce illisible' });
+    expect(prisma.driver.update.mock.calls[0][0].data).toMatchObject({ verifiedPolicyVersion: null, suspended: true, suspendedFor: 'DOCUMENT_EXPIRED' });
+  });
+
+  it('applique les pièces personnelles exigées par le pays', async () => {
+    const passport = { version: 2, driver: ['PASSPORT'] };
+    await expect(build(complete, passport).service.review('a1', 'u1', { decision: 'VERIFIED' })).rejects.toBeInstanceOf(BadRequestException);
+    const ok = build({ ...complete, documents: [doc('PASSPORT')] }, passport);
+    await ok.service.review('a1', 'u1', { decision: 'VERIFIED' });
+    expect(ok.prisma.driver.update.mock.calls[0][0].data.verifiedPolicyVersion).toBe(2);
+  });
+
+  it('l’approbation d’un conducteur ne dépend pas des pièces de ses véhicules', async () => {
+    const withVehicleDoc = { ...complete, documents: [...complete.documents, { type: 'INSURANCE', expiresAt: new Date(Date.now() - 1000), status: 'REJECTED', vehicleId: 'v' }] };
+    await expect(build(withVehicleDoc).service.review('a1', 'u1', { decision: 'VERIFIED' })).resolves.toBeDefined();
+  });
+
+  it('la suspension par un administrateur enregistre sa cause, la réactivation l’efface', async () => {
+    const { service, prisma } = build({ userId: 'u1' });
+    await service.setSuspended('a1', 'u1', true, 'Plainte');
+    expect(prisma.driver.update.mock.calls[0][0].data).toEqual({ suspended: true, suspendedFor: 'ADMIN' });
+    await service.setSuspended('a1', 'u1', false);
+    expect(prisma.driver.update.mock.calls[1][0].data).toEqual({ suspended: false, suspendedFor: null });
+  });
+
+  it('la liste et le détail exposent le statut du cahier des charges', async () => {
+    const { service, prisma } = build({});
+    prisma.driver.findMany.mockResolvedValue([
+      { userId: 'a', verificationStatus: 'SUBMITTED', suspended: false, suspendedFor: null, createdAt: 1, user: {}, _count: { documents: 0 } },
+      { userId: 'b', verificationStatus: 'VERIFIED', suspended: true, suspendedFor: 'DOCUMENT_EXPIRED', createdAt: 2, user: {}, _count: { documents: 2 } },
+      { userId: 'c', verificationStatus: 'TO_COMPLETE', suspended: false, suspendedFor: null, createdAt: 3, user: {}, _count: { documents: 2 } },
+    ]);
+    const rows = await service.list(undefined);
+    expect(rows.map((r: any) => [r.userId, r.status, r.complementsRequested])).toEqual([
+      ['a', 'DRAFT', false], ['b', 'EXPIRED', false], ['c', 'PENDING_REVIEW', true],
+    ]);
+    expect(rows.every((r: any) => r._count === undefined)).toBe(true);
+  });
+});

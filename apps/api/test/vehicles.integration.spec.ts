@@ -86,6 +86,9 @@ run('Véhicules (PostgreSQL)', () => {
     await expect(fx.trip(d)).resolves.toBeDefined(); // l'autre véhicule reste utilisable
 
     await s.vehicles.update(d.id, second.id, { active: true });
+    // Réactivé, il lui faut encore ses propres pièces (carte grise, assurance) pour servir à publier.
+    await expect(fx.trip({ id: d.id, vehicleId: second.id }, 2, 6)).rejects.toThrow('Publication impossible');
+    await fx.vehicleDocuments(d.id, second.id);
     await expect(fx.trip({ id: d.id, vehicleId: second.id }, 2, 6)).resolves.toBeDefined();
     expect(await auditActions(second.id)).toContain('VEHICLE_REACTIVATED');
   });

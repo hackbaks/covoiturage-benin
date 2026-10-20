@@ -6,7 +6,7 @@ import { AdminRoles, RolesGuard } from '../auth/roles.guard';
 import { PageQuery } from '../common/query.dto';
 import { VehicleDto } from '../drivers/drivers.dto';
 import { AdminVehiclesService } from './admin-vehicles.service';
-import { AddVehiclePhotosDto, UpdateVehicleDto, VehiclePhotoUploadDto, VerifyVehicleDto } from './vehicles.dto';
+import { AddVehiclePhotosDto, UpdateVehicleDto, VehiclePhotoUploadDto, VerifyVehicleDto, ReviewVehicleDocumentDto } from './vehicles.dto';
 import { VehiclesService } from './vehicles.service';
 
 @ApiTags('vehicles')
@@ -89,6 +89,17 @@ export class AdminVehiclesController {
   @Get('admin/vehicles/:id')
   detail(@CurrentUser() a: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.admin.detail(a.id, id);
+  }
+
+  @Post('admin/vehicles/:id/documents/:documentId/review')
+  @HttpCode(200)
+  reviewDocument(
+    @CurrentUser() a: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('documentId', ParseUUIDPipe) documentId: string,
+    @Body() dto: ReviewVehicleDocumentDto,
+  ) {
+    return this.admin.reviewDocument(a.id, id, documentId, dto);
   }
 
   @Post('vehicles/:id/verify')

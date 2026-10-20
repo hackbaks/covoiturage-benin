@@ -1,11 +1,14 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { VerificationStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
 import { VEHICLE_DOCUMENT_TYPES, normalizePlate } from '../vehicles/vehicles.rules';
 import { RegisterDocumentDto } from './drivers.dto';
-import { evaluateEligibility } from './eligibility';
+import { driverStatusOf } from './driver-status';
+import { DEFAULT_DOCUMENT_REQUIREMENTS } from './document-requirements';
+import { evaluateEligibility, evaluateVehicles, withVehicles } from './eligibility';
 
 const EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' };
 
@@ -14,6 +17,7 @@ export class DriversService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    @Optional() private readonly settings?: SettingsService,
   ) {}
 
   /** Passage en mode conducteur. Idempotent. */
@@ -32,18 +36,25 @@ export class DriversService {
       where: { userId },
       include: {
         // La clé de stockage n'est jamais renvoyée au mobile.
-        documents: { select: { id: true, type: true, status: true, expiresAt: true, reviewNote: true, createdAt: true } },
+        documents: { select: { id: true, type: true, status: true, expiresAt: true, reviewNote: true, createdAt: true, vehicleId: true } },
         vehicles: true,
+        user: { select: { countryId: true } },
       },
     });
     if (!driver) throw new NotFoundException();
-    const eligibility = evaluateEligibility({
-      verificationStatus: driver.verificationStatus,
-      suspended: driver.suspended,
-      vehicleCount: driver.vehicles.length,
-      documents: driver.documents,
-    });
-    return { ...driver, eligibility };
+    const { user, ...rest } = driver;
+    // Pièces exigées dans le pays : celles du conducteur et celles de chaque véhicule (au moins un véhicule en règle).
+    const requirements = this.settings ? await this.settings.documentRequirements(user.countryId) : DEFAULT_DOCUMENT_REQUIREMENTS;
+    const eligibility = withVehicles(
+      evaluateEligibility(
+        { verificationStatus: driver.verificationStatus, suspended: driver.suspended, vehicleCount: driver.vehicles.length, documents: driver.documents },
+        new Date(),
+        requirements.driver,
+      ),
+      evaluateVehicles(driver.vehicles, driver.documents, requirements),
+    );
+    const personalDocumentCount = driver.documents.filter((d) => !d.vehicleId).length;
+    return { ...rest, ...driverStatusOf({ ...driver, personalDocumentCount }), requiredDocuments: requirements, eligibility };
   }
 
   async createUploadUrl(userId: string, contentType: string) {

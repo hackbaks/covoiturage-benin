@@ -50,7 +50,7 @@ async function main() {
     await prisma.adminRole.upsert({ where: { userId: adminId }, update: { role: 'SUPER_ADMIN' }, create: { userId: adminId, role: 'SUPER_ADMIN' } });
 
     // Dossier conducteur vérifié (pièces fictives : aucun fichier réel n'est stocké).
-    await prisma.driver.upsert({ where: { userId: driverId }, update: { verificationStatus: 'VERIFIED', suspended: false }, create: { userId: driverId, verificationStatus: 'VERIFIED', verifiedAt: new Date() } });
+    await prisma.driver.upsert({ where: { userId: driverId }, update: { verificationStatus: 'VERIFIED', suspended: false, suspendedFor: null }, create: { userId: driverId, verificationStatus: 'VERIFIED', verifiedAt: new Date(), verifiedPolicyVersion: 1 } });
     if ((await prisma.driverDocument.count({ where: { driverId } })) === 0) {
       const expiresAt = new Date(Date.now() + 2 * 365 * 86_400_000);
       await prisma.driverDocument.createMany({
@@ -60,6 +60,17 @@ async function main() {
     const vehicle =
       (await prisma.vehicle.findFirst({ where: { driverId } })) ??
       (await prisma.vehicle.create({ data: { driverId, plate: 'DEMO 0001', brand: 'Toyota', model: 'Corolla', color: 'Gris', seats: 3 } }));
+
+    // Pièces du véhicule exigées pour publier (carte grise, assurance), fictives elles aussi.
+    if ((await prisma.driverDocument.count({ where: { vehicleId: vehicle.id } })) === 0) {
+      const expiresAt = new Date(Date.now() + 365 * 86_400_000);
+      await prisma.driverDocument.createMany({
+        data: [
+          { driverId, vehicleId: vehicle.id, type: 'VEHICLE_REGISTRATION' as const, storageKey: `demo/${driverId}/registration`, expiresAt: null, status: 'VERIFIED' as const },
+          { driverId, vehicleId: vehicle.id, type: 'INSURANCE' as const, storageKey: `demo/${driverId}/insurance`, expiresAt, status: 'VERIFIED' as const },
+        ],
+      });
+    }
 
     const departureAt = tomorrowMorning();
     const exists = await prisma.trip.count({ where: { driverId, status: 'SCHEDULED', departureAt: { gte: new Date(departureAt.getTime() - 3_600_000) } } });

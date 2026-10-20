@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { AdminRoleType } from '@prisma/client';
+import { AdminRoleType, DocumentType } from '@prisma/client';
+import { DRIVER_REQUIREMENT_TYPES, VEHICLE_REQUIREMENT_TYPES } from '../drivers/document-requirements';
 import { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
@@ -17,6 +18,12 @@ export const SETTING_SCHEMAS = {
     enabled: z.boolean(),
     perKmXof: z.number().int().min(1).max(10_000).nullable(),
     marginPct: z.number().int().min(0).max(200),
+  }),
+  'drivers.documents': z.object({
+    version: z.number().int().min(1).max(10_000),
+    driver: z.array(z.nativeEnum(DocumentType)).min(1).refine((a) => a.every((t) => DRIVER_REQUIREMENT_TYPES.includes(t)), 'Type de pièce non admis pour un conducteur').refine((a) => new Set(a).size === a.length, 'Types en double'),
+    vehicle: z.array(z.nativeEnum(DocumentType)).refine((a) => a.every((t) => VEHICLE_REQUIREMENT_TYPES.includes(t)), 'Type de pièce non admis pour un véhicule').refine((a) => new Set(a).size === a.length, 'Types en double'),
+    expiryRequired: z.array(z.nativeEnum(DocumentType)),
   }),
   'limits.tripsPer24h': z.number().int().min(1).max(50),
   'booking.responseHours': z.number().int().min(1).max(72),
@@ -60,6 +67,7 @@ export class AdminSettingsService {
     return {
       fare: byKey.get('fare')?.value ?? (await this.settings.fare()),
       'fare.cap': byKey.get('fare.cap')?.value ?? (await this.settings.fareCap()),
+      'drivers.documents': byKey.get('drivers.documents')?.value ?? (await this.settings.documentRequirements()),
       'limits.tripsPer24h': byKey.get('limits.tripsPer24h')?.value ?? (await this.settings.maxTripsPer24h()),
       'booking.responseHours': byKey.get('booking.responseHours')?.value ?? (await this.settings.bookingResponseHours()),
       'trips.archiveAfterDays': byKey.get('trips.archiveAfterDays')?.value ?? (await this.settings.tripArchiveAfterDays()),

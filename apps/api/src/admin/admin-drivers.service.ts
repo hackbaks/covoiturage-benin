@@ -1,8 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { VerificationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
+import { driverStatusOf } from '../drivers/driver-status';
 import { evaluateEligibility } from '../drivers/eligibility';
+import { SettingsService } from '../settings/settings.service';
 import { ReviewDriverDto } from '../drivers/drivers.dto';
 import { AuditService } from './audit.service';
 
@@ -12,12 +14,13 @@ export class AdminDriversService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly audit: AuditService,
+    @Optional() private readonly settings?: SettingsService,
   ) {}
 
-  list(status: VerificationStatus | undefined, take = 50, skip = 0) {
+  async list(status: VerificationStatus | undefined, take = 50, skip = 0) {
     take = Math.min(Math.max(take, 1), 100);
     skip = Math.max(skip, 0);
-    return this.prisma.driver.findMany({
+    const rows = await this.prisma.driver.findMany({
       where: status ? { verificationStatus: status } : undefined,
       orderBy: { createdAt: 'asc' },
       take,
@@ -26,10 +29,13 @@ export class AdminDriversService {
         userId: true,
         verificationStatus: true,
         suspended: true,
+        suspendedFor: true,
         createdAt: true,
         user: { select: { firstName: true, lastName: true, phone: true } },
+        _count: { select: { documents: { where: { vehicleId: null } } } },
       },
     });
+    return rows.map(({ _count, ...d }) => ({ ...d, ...driverStatusOf({ ...d, personalDocumentCount: _count.documents }) }));
   }
 
   /** Détail d'un dossier avec liens de lecture temporaires ; chaque consultation est journalisée. */
@@ -39,12 +45,13 @@ export class AdminDriversService {
       include: { documents: true, vehicles: true, user: { select: { firstName: true, lastName: true, phone: true } } },
     });
     if (!driver) throw new NotFoundException();
+    const statusView = driverStatusOf({ ...driver, personalDocumentCount: driver.documents.filter((d) => !d.vehicleId).length });
 
     const documents = await Promise.all(
       driver.documents.map(async ({ storageKey, ...doc }) => ({ ...doc, url: await this.storage.downloadUrl(storageKey) })),
     );
     await this.audit.record(adminId, 'DRIVER_DOCUMENTS_VIEWED', { type: 'Driver', id: driverId });
-    return { ...driver, documents };
+    return { ...driver, ...statusView, documents };
   }
 
   async review(adminId: string, driverId: string, dto: ReviewDriverDto) {
@@ -53,18 +60,24 @@ export class AdminDriversService {
 
     const driver = await this.prisma.driver.findUnique({
       where: { userId: driverId },
-      include: { documents: true, vehicles: { select: { id: true } } },
+      include: { documents: true, vehicles: { select: { id: true } }, user: { select: { countryId: true } } },
     });
     if (!driver) throw new NotFoundException();
+    const requirements = this.settings ? await this.settings.documentRequirements(driver.user.countryId) : undefined;
 
     if (dto.decision === 'VERIFIED') {
-      // La décision est contrôlée par les mêmes règles que la publication.
-      const check = evaluateEligibility({
-        verificationStatus: VerificationStatus.VERIFIED,
-        suspended: false,
-        vehicleCount: driver.vehicles.length,
-        documents: driver.documents,
-      });
+      // La décision est contrôlée par les mêmes règles que la publication (pièces du conducteur ; celles du véhicule se vérifient avec lui).
+      const check = evaluateEligibility(
+        {
+          verificationStatus: VerificationStatus.VERIFIED,
+          suspended: false,
+          vehicleCount: driver.vehicles.length,
+          // Les pièces personnelles seulement : le conducteur est approuvé avant ou indépendamment de ses véhicules.
+          documents: driver.documents.filter((d) => !d.vehicleId),
+        },
+        new Date(),
+        requirements?.driver,
+      );
       if (!check.eligible) throw new BadRequestException(check.reasons);
     }
 
@@ -80,9 +93,12 @@ export class AdminDriversService {
           verificationStatus: dto.decision,
           rejectionReason: verified ? null : dto.note,
           verifiedAt: verified ? new Date() : null,
+          // Version de la politique de vérification appliquée : preuve de ce qui était exigé à l'approbation.
+          verifiedPolicyVersion: verified ? (requirements?.version ?? 1) : null,
           suspended: verified ? false : driver.suspended,
+          suspendedFor: verified ? null : driver.suspendedFor,
         },
-        select: { userId: true, verificationStatus: true, suspended: true },
+        select: { userId: true, verificationStatus: true, suspended: true, verifiedPolicyVersion: true },
       });
     });
     await this.prisma.notification.create({
@@ -103,8 +119,8 @@ export class AdminDriversService {
     if (!exists) throw new NotFoundException();
     const updated = await this.prisma.driver.update({
       where: { userId: driverId },
-      data: { suspended },
-      select: { userId: true, suspended: true },
+      data: { suspended, suspendedFor: suspended ? 'ADMIN' : null },
+      select: { userId: true, suspended: true, suspendedFor: true },
     });
     await this.audit.record(adminId, suspended ? 'DRIVER_SUSPENDED' : 'DRIVER_REACTIVATED', { type: 'Driver', id: driverId }, { reason: reason ?? null });
     return updated;
