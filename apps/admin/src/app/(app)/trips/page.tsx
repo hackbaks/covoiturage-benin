@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { Field, PageHeader, Pager, StatusBadge, Table, intParam, one, oneOf } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { apiOrThrow } from '@/lib/api';
-import { TRIP_STATUS_OPTIONS, displayName, formatDateTime, formatXof } from '@/lib/format';
+import { TRIP_STATUS_OPTIONS, displayName, formatDateTime } from '@/lib/format';
+import { bookingModeLabel, distanceKm, formatTripMoney } from '@/lib/stage8-verif-model';
 import { TRIP_STATUSES, priceLabel, tripDisplayStatus } from '@/lib/trips';
 
 export const metadata: Metadata = { title: 'Trajets' };
@@ -18,6 +19,12 @@ interface Page {
     seatsTotal: number;
     seatsAvailable: number;
     fareXof: number | null;
+    /** Champs de l'étape 8 : affichés quand l'API de liste les renvoie. */
+    bookingMode?: string | null;
+    currencyCode?: string | null;
+    corridorId?: string | null;
+    corridor?: { label?: string | null } | null;
+    distanceM?: number | null;
     /** Statut du paiement le plus récent, si l'API le fournit. */
     paymentStatus?: string | null;
     driver: { userId: string; user: { firstName: string | null } };
@@ -57,14 +64,18 @@ export default async function Trips({ searchParams }: { searchParams: Promise<Re
         <Field label="Au"><input type="date" name="to" defaultValue={to} /></Field>
         <SubmitButton variant="primary" pendingText="Recherche…">Filtrer</SubmitButton>
       </form>
-      <Table head={['Départ', 'Trajet', 'Conducteur', 'Places', 'Prix par place', 'Statut', 'Paiement', '']} empty={items.length === 0}>
+      <Table head={['Départ', 'Trajet', 'Conducteur', 'Places', 'Mode', 'Prix par place', 'Devise', 'Corridor', 'Distance figée', 'Statut', 'Paiement', '']} empty={items.length === 0}>
         {items.map((t) => (
           <tr key={t.id}>
             <td>{formatDateTime(t.departureAt)}</td>
             <td>{t.originLabel} → {t.destinationLabel}</td>
             <td><Link href={`/users/${t.driver.userId}`} prefetch={false}>{displayName(t.driver.user)}</Link></td>
             <td>{t.seatsTotal - t.seatsAvailable}/{t.seatsTotal} · {t._count.bookings} demande{t._count.bookings > 1 ? 's' : ''}</td>
-            <td>{priceLabel(t.fareXof, formatXof)}</td>
+            <td>{bookingModeLabel(t.bookingMode)}</td>
+            <td>{priceLabel(t.fareXof, (n) => formatTripMoney(n, t.currencyCode))}</td>
+            <td>{t.currencyCode ?? '—'}</td>
+            <td>{t.corridor?.label ?? (t.corridorId ? 'Rattaché' : t.corridorId === null ? 'Hors corridor' : '—')}</td>
+            <td>{distanceKm(t.distanceM)}</td>
             <td><StatusBadge status={tripDisplayStatus(t.status, t.seatsAvailable)} /></td>
             <td>{t.paymentStatus ? <StatusBadge status={t.paymentStatus} /> : <span className="muted">—</span>}</td>
             <td className="right"><Link className="btn" prefetch={false} href={`/trips/${t.id}`}>Ouvrir</Link></td>

@@ -3,11 +3,12 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FileViewer } from '@/components/FileViewer';
-import { Card, KeyValue, PageHeader, StatusBadge, Table } from '@/components/ui';
+import { DocumentsTable } from '@/components/Stage8VerifViews';
+import { Card, KeyValue, PageHeader, StatusBadge } from '@/components/ui';
 import { api } from '@/lib/api';
 import { EP } from '@/lib/endpoints';
 import { isUuid } from '@/lib/file-proxy';
-import { DOCUMENT_LABELS, formatDate, formatDateTime, label } from '@/lib/format';
+import { formatDate, formatDateTime } from '@/lib/format';
 import { approveVehicle, rejectVehicle } from '../actions';
 
 export const metadata: Metadata = { title: 'Vérification d’un véhicule' };
@@ -26,7 +27,7 @@ interface VehicleDetail {
   rejectionReason: string | null;
   createdAt: string;
   photos: { id: string; position: number }[];
-  documents: { id: string; type: string; status: string; expiresAt: string | null }[];
+  documents: { id: string; type: string; status: string; expiresAt: string | null; reviewNote?: string | null }[];
 }
 
 export default async function VehicleReview({ params }: { params: Promise<{ id: string }> }) {
@@ -37,7 +38,6 @@ export default async function VehicleReview({ params }: { params: Promise<{ id: 
   if (r.status === 404) notFound();
   if (!r.ok || !r.data) throw new Error(r.error ?? 'Erreur');
   const v = r.data;
-  const expired = (iso: string | null) => !!iso && new Date(iso) < new Date();
   const decided = v.verification !== 'PENDING';
 
   return (
@@ -65,18 +65,12 @@ export default async function VehicleReview({ params }: { params: Promise<{ id: 
         <FileViewer files={v.photos.map((p, i) => ({ src: `/api/files/vehicle/${v.id}/${p.id}`, label: `Photo ${i + 1}` }))} />
       </Card>
 
-      <Card title="Justificatifs">
-        <Table head={['Pièce', 'Statut', 'Expire le', '']} empty={v.documents.length === 0}>
-          {v.documents.map((d) => (
-            <tr key={d.id}>
-              <td>{label(DOCUMENT_LABELS, d.type)}</td>
-              <td><StatusBadge status={d.status} /></td>
-              <td>{formatDate(d.expiresAt)} {expired(d.expiresAt) && <span className="badge bad">Expirée</span>}</td>
-              <td className="right"><a className="btn" href={`/api/files/vehicle/${v.id}/${d.id}`} target="_blank" rel="noopener noreferrer">Ouvrir</a></td>
-            </tr>
-          ))}
-        </Table>
-        <p className="muted small">Carte grise, assurance, contrôle technique : optionnels. Chaque ouverture est enregistrée dans le journal d’audit.</p>
+      <Card title="Pièces">
+        <DocumentsTable docs={v.documents} vehicleId={v.id} canReview />
+        <p className="muted small">
+          Chaque pièce se décide séparément (« Examiner »). Une expiration à moins de 30 jours est signalée. Chaque ouverture est enregistrée dans le journal d’audit.
+          Le motif d’un refus de pièce s’affiche quand l’API le fournit ; le motif de refus du véhicule figure dans le bloc « Véhicule ».
+        </p>
       </Card>
 
       <Card title="Décision">

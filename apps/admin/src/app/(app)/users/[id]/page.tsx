@@ -2,7 +2,10 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { Card, Field, KeyValue, PageHeader, StatusBadge, Table } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
-import { apiOrThrow } from '@/lib/api';
+import { LoadError, SuspensionTripsSummary } from '@/components/Stage8VerifViews';
+import { api, apiOrThrow } from '@/lib/api';
+import { EP8 } from '@/lib/stage8-verif-endpoints';
+import { asPage, type SuspensionCancelledTrip } from '@/lib/stage8-verif-model';
 import { displayName, FLAG_LABELS, formatDate, formatDateTime, label, REASON_LABELS } from '@/lib/format';
 import { suspendUser } from '../actions';
 
@@ -31,6 +34,10 @@ interface Detail {
 export default async function UserDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const u = await apiOrThrow<Detail>(`/admin/users/${id}`); // la consultation est journalisée par l'API
+  // Bilan des trajets annulés à la suspension (contrat M7) : réservé aux rôles autorisés (un 403 masque simplement le bloc).
+  // L'API n'a pas de filtre par conducteur : on lit la liste (100 plus récents) et on garde ceux de cette personne.
+  const cancelled = u.driver ? await api<unknown>(EP8.tripsSuspensionCancelled, { query: { take: 100 } }) : null;
+  const cancelledTrips = cancelled?.ok ? asPage<SuspensionCancelledTrip>(cancelled.data).items.filter((t) => t.driverId === u.id) : [];
 
   return (
     <>
@@ -105,6 +112,12 @@ export default async function UserDetail({ params }: { params: Promise<{ id: str
               </SubmitButton>
             </div>
           </form>
+        </Card>
+      )}
+
+      {cancelled && cancelled.status !== 403 && (
+        <Card title="Bilan des trajets annulés à la suspension">
+          {cancelled.ok ? <SuspensionTripsSummary items={cancelledTrips} /> : <LoadError message={cancelled.error ?? 'Le bilan est indisponible.'} />}
         </Card>
       )}
     </>
