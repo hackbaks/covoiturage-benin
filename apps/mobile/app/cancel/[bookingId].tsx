@@ -2,12 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { apiErrorMessage, cancelReservation, getCancellationPolicy, getQuote, reservationDetail } from '../../src/api';
+import type { ReservationDetailV2 } from '../../src/api/stage8-passenger-a';
 import type { CancelResult } from '../../src/api/types';
+import { buildTierRows } from '../../src/booking/cancellation';
 import { formatDateTime } from '../../src/lib/datetime';
 import { formatXof } from '../../src/lib/format';
-import { describeCancellationPolicy, hoursUntil, refundOnCancel } from '../../src/lib/money';
+import { hoursUntil, refundOnCancel } from '../../src/lib/money';
+import { StatusPill } from '../../src/ui/components';
 import { KeyValue } from '../../src/ui/extras';
-import { Banner, Body, Button, Card, H1, H2, Screen } from '../../src/ui/kit';
+import { Banner, Body, Button, Card, H1, H2, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 
 /** « 3 h 20 » ou « 45 min » avant le départ. */
@@ -21,7 +24,7 @@ export function hoursLabel(h: number): string {
 export default function CancelBooking() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const qc = useQueryClient();
-  const booking = useQuery({ queryKey: ['reservation', bookingId], queryFn: () => reservationDetail(bookingId) });
+  const booking = useQuery({ queryKey: ['reservation', bookingId], queryFn: () => reservationDetail(bookingId) as Promise<ReservationDetailV2> });
   const policy = useQuery({ queryKey: ['cancellation-policy'], queryFn: getCancellationPolicy, staleTime: 5 * 60_000 });
   const quote = useQuery({ queryKey: ['quote', booking.data?.tripId, booking.data?.seats], queryFn: () => getQuote(booking.data!.tripId, booking.data!.seats), enabled: !!booking.data });
   const [result, setResult] = useState<CancelResult | null>(null);
@@ -57,11 +60,14 @@ export default function CancelBooking() {
       <QueryView query={booking}>
         {(b) => {
           const hours = hoursUntil(b.trip.departureAt);
-          const paid = quote.data?.paymentRequired && b.status !== 'AWAITING_PAYMENT' ? quote.data.passengerPaysXof : 0;
+          // Montant réellement payé quand l'API le donne (détail de la réservation) ; sinon celui du devis.
+          const quoted = quote.data?.paymentRequired && b.status !== 'AWAITING_PAYMENT' ? quote.data.passengerPaysXof : 0;
+          const paid = b.payment !== undefined ? (b.payment?.paidXof ?? 0) : quoted;
+          const awaitingDriver = b.status === 'PENDING';
           const outcome = policy.data ? refundOnCancel({ status: b.status, paidXof: paid, hoursBefore: hours, policy: policy.data }) : null;
           return (
             <>
-              <H1>Annuler la réservation ?</H1>
+              <H1>{awaitingDriver ? 'Annuler ma demande ?' : 'Annuler la réservation ?'}</H1>
               <Body>{b.trip.originLabel} → {b.trip.destinationLabel}</Body>
               <Body muted>{formatDateTime(b.trip.departureAt)} · il reste {hoursLabel(hours)}</Body>
 
@@ -84,9 +90,19 @@ export default function CancelBooking() {
               </Card>
 
               {policy.data && b.status === 'ACCEPTED' && (
-                <Card>
-                  <H2>Barème d’annulation</H2>
-                  {describeCancellationPolicy(policy.data).map((l) => <Body key={l} small>• {l}</Body>)}
+                <Card accessibilityLabel="Barème d’annulation en vigueur">
+                  <H2>Barème d’annulation en vigueur</H2>
+                  <Body small muted>Montants calculés sur le barème actuellement publié. Le montant définitif est fixé par le serveur selon les règles enregistrées pour cette réservation.</Body>
+                  {buildTierRows(policy.data, { departureAt: b.trip.departureAt, hoursBefore: hours, paidXof: paid > 0 ? paid : null }).map((row) => (
+                    <Card key={row.key} accessibilityLabel={`${row.label}${row.active ? ', palier actuel' : ''}`}>
+                      <Row wrap>
+                        <Body>{row.label}</Body>
+                        {row.active && <StatusPill text="Palier actuel" tone="warn" dot />}
+                      </Row>
+                      <Body small muted>{row.window}</Body>
+                      <Body small>{row.penaltyPct === 0 ? 'Aucune retenue' : `${row.penaltyPct} % retenus`}{row.refundXof !== null ? ` · remboursé : ${formatXof(row.refundXof)}` : ''}</Body>
+                    </Card>
+                  ))}
                 </Card>
               )}
 

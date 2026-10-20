@@ -53,6 +53,7 @@ export default function Profile() {
       <Button title="Notifications" variant="secondary" onPress={() => router.push('/notifications')} />
       <Button title="Transactions" variant="secondary" onPress={() => router.push('/transactions')} />
       <Button title="Mes signalements" variant="secondary" onPress={() => router.push('/incident')} />
+      <Button title="Mon pays" variant="secondary" onPress={() => router.push('/country')} />
       <Button title="Modifier mon profil" variant="secondary" onPress={() => router.push('/edit-profile')} />
       <Button title="Personnes bloquées" variant="secondary" onPress={() => router.push('/blocked')} />
       <Button title="Conditions d’utilisation" variant="secondary" onPress={() => router.push('/legal/TERMS')} />

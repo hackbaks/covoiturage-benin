@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { apiErrorMessage, requestReplacementRefund, searchAlternatives, transferReservation } from '../../src/api';
+import { apiErrorMessage, requestReplacementRefund, reservationDetail, searchAlternatives, transferReservation } from '../../src/api';
+import type { ReservationDetailV2 } from '../../src/api/stage8-passenger-a';
+import { refundableXof } from '../../src/booking/request';
 import type { ReplacementOffer } from '../../src/api/types';
 import { formatDateTime } from '../../src/lib/datetime';
 import { formatRating, formatXof } from '../../src/lib/format';
@@ -28,6 +30,9 @@ export default function Replacement() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const qc = useQueryClient();
   const query = useQuery({ queryKey: ['alternatives', bookingId], queryFn: () => searchAlternatives(bookingId) });
+  // Montant remboursable connu de l'API (facultatif : l'écran fonctionne sans).
+  const detail = useQuery({ queryKey: ['reservation', bookingId], queryFn: () => reservationDetail(bookingId) as Promise<ReservationDetailV2> });
+  const refundXof = detail.data ? refundableXof(detail.data) : null;
   const [done, setDone] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
 
   const after = async (text: string) => {
@@ -79,6 +84,7 @@ export default function Replacement() {
           )
         }
       </QueryView>
+      {refundXof !== null && <Body muted>Remboursement intégral : {formatXof(refundXof)}.</Body>}
       <Button title="Demander le remboursement" variant="secondary" onPress={confirmRefund} loading={refund.isPending} />
       <Button title="Contacter le support" variant="quiet" onPress={() => router.push({ pathname: '/incident/new', params: { bookingId, category: 'BOOKING_DISPUTE' } })} />
     </Screen>

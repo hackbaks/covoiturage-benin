@@ -90,6 +90,7 @@ export default function RootLayout() {
             <Stack.Screen name="search" options={{ title: 'Chercher un trajet' }} />
             <Stack.Screen name="results" options={{ title: 'Trajets proposés' }} />
             <Stack.Screen name="trip/[id]" options={{ title: 'Trajet' }} />
+            <Stack.Screen name="reserver/[tripId]" options={{ title: 'Réservation', headerBackVisible: false }} />
             <Stack.Screen name="booking/[id]" options={{ title: 'Ma réservation' }} />
             <Stack.Screen name="chat/[bookingId]" options={{ title: 'Messages' }} />
             <Stack.Screen name="review/[bookingId]" options={{ title: 'Évaluer le trajet', presentation: 'modal' }} />
@@ -100,6 +101,7 @@ export default function RootLayout() {
             <Stack.Screen name="sos" options={{ title: 'Urgence', presentation: 'modal' }} />
             <Stack.Screen name="report" options={{ title: 'Signaler', presentation: 'modal' }} />
             <Stack.Screen name="edit-profile" options={{ title: 'Mon profil' }} />
+            <Stack.Screen name="country" options={{ title: 'Mon pays' }} />
             <Stack.Screen name="blocked" options={{ title: 'Personnes bloquées' }} />
             <Stack.Screen name="payment/[bookingId]" options={{ title: 'Paiement', headerBackVisible: false, gestureEnabled: false }} />
             <Stack.Screen name="receipt/[paymentId]" options={{ title: 'Reçu' }} />
