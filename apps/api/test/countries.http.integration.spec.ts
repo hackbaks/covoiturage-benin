@@ -1,7 +1,7 @@
 /** Pays, villes, corridors par HTTP : lecture publique, écriture réservée au super-administrateur, validation des entrées. */
 import { DEFAULT_COUNTRY_ID } from '../src/countries/countries.constants';
 import { bootApp } from './http-kit';
-import { Fixture, buildServices } from './helpers';
+import { deleteTestCountries, Fixture, buildServices } from './helpers';
 
 const run = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip;
 
@@ -23,12 +23,15 @@ run('Pays et corridors (HTTP)', () => {
     member = await kit.auth((await fx.user()).id);
   });
   afterAll(async () => {
-    await fx.cleanup();
-    await s.prisma.corridor.deleteMany({ where: { countryId: { in: created.countries } } });
-    await s.prisma.city.deleteMany({ where: { countryId: { in: created.countries } } });
-    await s.prisma.country.deleteMany({ where: { id: { in: created.countries } } });
-    await kit.app.close();
-    await s.prisma.$disconnect();
+    try {
+      await fx.cleanup();
+      await s.prisma.corridor.deleteMany({ where: { countryId: { in: created.countries } } });
+      await s.prisma.city.deleteMany({ where: { countryId: { in: created.countries } } });
+      await deleteTestCountries(s.prisma, created.countries);
+    } finally {
+      await kit.app.close();
+      await s.prisma.$disconnect();
+    }
   });
 
   it('la liste des pays ouverts est publique et ne montre que l’utile', async () => {

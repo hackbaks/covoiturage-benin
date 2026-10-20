@@ -12,7 +12,7 @@ process.env.JOBS_ENABLED = 'false';
 
 import { AppModule } from '../src/app.module';
 import { DEFAULT_CANCELLATION, DEFAULT_COMMISSION } from '../src/payments/money';
-import { Fixture, buildServices } from './helpers';
+import { Fixture, buildServices, resetPolicyVersions } from './helpers';
 import { GOOD_PHONE, paymentKit } from './payments.helpers';
 
 const run = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip;
@@ -34,6 +34,7 @@ run('Paiements (HTTP, PostGIS)', () => {
 
   beforeAll(async () => {
     await s.prisma.$connect();
+    await resetPolicyVersions(s.prisma); // les assertions comptent les versions : on part de la version 1
     app = (await Test.createTestingModule({ imports: [AppModule] }).compile()).createNestApplication();
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
@@ -42,12 +43,11 @@ run('Paiements (HTTP, PostGIS)', () => {
   }, 90_000);
 
   afterAll(async () => {
-    await s.settings.set('commission', DEFAULT_COMMISSION);
-    await s.settings.set('cancellation', DEFAULT_CANCELLATION);
     await s.settings.set('payouts.delayHours', 24);
-    await s.prisma.setting.deleteMany({ where: { key: { in: ['commission', 'cancellation', 'payouts.delayHours'] } } });
+    await s.prisma.setting.deleteMany({ where: { key: { in: ['payouts.delayHours'] } } });
     await app.close();
     await fx.cleanup();
+    await resetPolicyVersions(s.prisma);
     await s.prisma.$disconnect();
   });
 
@@ -75,13 +75,13 @@ run('Paiements (HTTP, PostGIS)', () => {
       await put('commission', token, { mode: 'AUTRE', value: 5, chargedTo: 'DRIVER' }).expect(400);
       await put('commission', token, { mode: 'PERCENT', value: 12, chargedTo: 'DRIVER', extra: 1 }).expect(400);
       const ok = await put('commission', token, { mode: 'PERCENT', value: 12, chargedTo: 'PASSENGER' }).expect(200);
-      expect(ok.body).toEqual({ key: 'commission', value: { mode: 'PERCENT', value: 12, chargedTo: 'PASSENGER' } });
-      expect((await api().get('/api/v1/commissions/config')).body.commission).toMatchObject({ value: 12, chargedTo: 'PASSENGER' });
+      expect(ok.body).toMatchObject({ key: 'commission', value: { mode: 'PERCENT', value: 12, chargedTo: 'PASSENGER' }, version: 2 });
+      expect((await api().get('/api/v1/commissions/config')).body).toMatchObject({ commission: { value: 12, chargedTo: 'PASSENGER' }, version: 2 });
 
       await put('cancellation', token, { tiers: [] }).expect(400);
       await put('cancellation', token, { tiers: [{ minHours: 5, penaltyPct: 10 }] }).expect(400); // dernier palier ≠ 0 h
       await put('cancellation', token, { tiers: [{ minHours: 12, penaltyPct: 0 }, { minHours: 0, penaltyPct: 30 }] }).expect(200);
-      expect((await api().get('/api/v1/cancellation-policy')).body.tiers).toHaveLength(2);
+      expect((await api().get('/api/v1/cancellation-policy')).body).toMatchObject({ version: 2, tiers: expect.arrayContaining([expect.objectContaining({ minHours: 12 })]) });
 
       await api().post('/api/v1/payouts/schedule').set('Authorization', token).send({ delayHours: -1 }).expect(400);
       await api().post('/api/v1/payouts/schedule').set('Authorization', await auth(moderator.id)).send({ delayHours: 48 }).expect(403);
@@ -93,6 +93,38 @@ run('Paiements (HTTP, PostGIS)', () => {
       // Le paramètre générique reste servi par l'autre contrôleur pour les autres clés.
       await api().put('/api/v1/admin/settings/booking.responseHours').set('Authorization', await auth((await fx.admin('SUPER_ADMIN')).id)).send({ value: 12, reason: 'Ajustement de test' }).expect(200);
       await api().put('/api/v1/admin/settings/booking.responseHours').set('Authorization', await auth((await fx.admin('SUPER_ADMIN')).id)).send({ value: 12 }).expect(400); // motif obligatoire
+    });
+  });
+
+  describe('versions des règles financières', () => {
+    it('chaque modification ajoute une version datée et motivée ; l’historique est réservé à la finance', async () => {
+      const finance = await fx.admin('FINANCE');
+      const moderator = await fx.admin('MODERATION');
+      const token = await auth(finance.id);
+      const put = (body: unknown) => api().put('/api/v1/admin/settings/commission').set('Authorization', token).send(body as object);
+      const base = { mode: 'FIXED', value: 200, chargedTo: 'DRIVER' };
+
+      await put({ ...base, reason: 'abc' }).expect(400); // motif trop court
+      await put({ ...base, effectiveFrom: 'pas une date' }).expect(400);
+      await put({ ...base, effectiveFrom: new Date(Date.now() - 86_400_000).toISOString() }).expect(400); // dans le passé
+      await put({ ...base, countryId: 'pas-un-uuid' }).expect(400);
+
+      const before = (await api().get('/api/v1/commissions/config')).body.version;
+      const later = new Date(Date.now() + 2 * 3_600_000).toISOString();
+      const res = await put({ ...base, reason: 'Nouvelle grille tarifaire', effectiveFrom: later }).expect(200);
+      expect(res.body.version).toBe(before + 1);
+      // Programmée : la version publique en vigueur ne change pas encore.
+      expect((await api().get('/api/v1/commissions/config')).body.version).toBe(before);
+
+      await api().get('/api/v1/admin/settings/commission/versions').set('Authorization', await auth(moderator.id)).expect(403);
+      await api().get('/api/v1/admin/settings/commission/versions').expect(401);
+      const history = await api().get('/api/v1/admin/settings/commission/versions').set('Authorization', token).expect(200);
+      expect(history.body[0]).toMatchObject({ version: before + 1, createdBy: finance.id, reason: 'Nouvelle grille tarifaire', mode: 'FIXED', value: 200 });
+      expect(history.body.at(-1)).toMatchObject({ version: 1 });
+      await api().get('/api/v1/admin/settings/cancellation/versions').set('Authorization', token).expect(200);
+
+      const audit = await s.prisma.auditLog.findFirstOrThrow({ where: { actorId: finance.id, action: 'FINANCE_SETTING_CHANGED', targetId: 'commission' }, orderBy: { createdAt: 'desc' } });
+      expect(audit.metadata).toMatchObject({ version: before + 1, reason: 'Nouvelle grille tarifaire' });
     });
   });
 

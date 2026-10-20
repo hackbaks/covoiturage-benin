@@ -144,6 +144,11 @@ export class CountriesService {
     try {
       // Un nouveau pays naît inactif : il faut d'abord y configurer villes, corridors et réglages.
       const country = await this.prisma.country.create({ data: { ...input, name: input.name.trim(), status: 'INACTIVE' } });
+      // Version 1 des règles financières : copie de celles du pays par défaut, à ajuster avant d'ouvrir le pays.
+      const [commission, cancellation] = await Promise.all([this.settings.commissionVersion(), this.settings.cancellationVersion()]);
+      const why = { adminId, reason: 'Copie des règles du pays par défaut à la création du pays' };
+      await this.settings.publishCommission(country.id, commission.policy, why);
+      await this.settings.publishCancellation(country.id, cancellation.policy, why);
       await this.audit.record(adminId, 'COUNTRY_CREATED', { type: 'Country', id: country.id }, { isoCode: country.isoCode });
       return country;
     } catch (e) {

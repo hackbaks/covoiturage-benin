@@ -1,6 +1,7 @@
 /** Multi-pays : pays, villes, corridors, réglages par pays, devise, fuseau — PostGIS réel. */
 import { BadRequestException, ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { DEFAULT_COUNTRY_ID } from '../src/countries/countries.constants';
+import { deleteTestCountries } from './helpers';
 import { COTONOU, Fixture, PORTO_NOVO, buildTripServices, hours, makeTrip } from './trips-helpers';
 import { paymentKit } from './payments.helpers';
 
@@ -23,14 +24,17 @@ run('Multi-pays (PostGIS)', () => {
     admin = await fx.admin('SUPER_ADMIN');
   });
   afterAll(async () => {
-    await s.prisma.countrySetting.deleteMany({ where: { countryId: DEFAULT_COUNTRY_ID } });
-    await s.prisma.setting.deleteMany({ where: { key: { in: ['limits.tripsPer24h'] } } });
-    await fx.cleanup();
-    await s.prisma.recurringTrip.deleteMany({ where: { corridorId: { in: [aller, retour].filter(Boolean) } } });
-    await s.prisma.corridor.deleteMany({ where: { countryId: DEFAULT_COUNTRY_ID } });
-    await s.prisma.city.deleteMany({ where: { countryId: DEFAULT_COUNTRY_ID } });
-    await s.prisma.country.deleteMany({ where: { id: { in: made.countries } } });
-    await s.prisma.$disconnect();
+    try {
+      await s.prisma.countrySetting.deleteMany({ where: { countryId: DEFAULT_COUNTRY_ID } });
+      await s.prisma.setting.deleteMany({ where: { key: { in: ['limits.tripsPer24h'] } } });
+      await fx.cleanup();
+      await s.prisma.recurringTrip.deleteMany({ where: { corridorId: { in: [aller, retour].filter(Boolean) } } });
+      await s.prisma.corridor.deleteMany({ where: { countryId: DEFAULT_COUNTRY_ID } });
+      await s.prisma.city.deleteMany({ where: { countryId: DEFAULT_COUNTRY_ID } });
+      await deleteTestCountries(s.prisma, made.countries);
+    } finally {
+      await s.prisma.$disconnect(); // sans cela, Jest ne rend pas la main si le nettoyage échoue
+    }
   });
 
   describe('le Bénin par défaut', () => {

@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsArray, IsDate, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { PAYMENT_METHODS, PaymentMethod } from './constants';
 
 export class ProcessPaymentDto {
@@ -21,7 +21,20 @@ export class DisputeDto {
   @ApiProperty() @IsString() @MinLength(3) @MaxLength(500) reason: string;
 }
 
-export class CommissionDto {
+/** Champs communs à toute nouvelle version d'une règle financière. */
+export class PolicyVersionDto {
+  @ApiProperty({ required: false, description: 'Pays concerné ; le Bénin par défaut' }) @IsOptional() @IsUUID() countryId?: string;
+  @ApiProperty({ required: false, description: 'Motif de la modification (5 à 300 caractères), conservé avec la version' })
+  @IsOptional() @IsString() @MinLength(5) @MaxLength(300) reason?: string;
+  @ApiProperty({ required: false, description: "Entrée en vigueur (maintenant par défaut, au plus un an plus tard). Les réservations déjà créées gardent leur version." })
+  @IsOptional() @Type(() => Date) @IsDate() effectiveFrom?: Date;
+}
+
+export class CountryQuery {
+  @IsOptional() @IsUUID() countryId?: string;
+}
+
+export class CommissionDto extends PolicyVersionDto {
   @ApiProperty({ enum: ['PERCENT', 'FIXED'] }) @IsIn(['PERCENT', 'FIXED']) mode: 'PERCENT' | 'FIXED';
   @ApiProperty() @IsNumber() value: number;
   @ApiProperty({ enum: ['DRIVER', 'PASSENGER'] }) @IsIn(['DRIVER', 'PASSENGER']) chargedTo: 'DRIVER' | 'PASSENGER';
@@ -32,7 +45,7 @@ export class CancellationTierDto {
   @ApiProperty() @IsNumber() penaltyPct: number;
 }
 
-export class CancellationDto {
+export class CancellationDto extends PolicyVersionDto {
   @ApiProperty({ type: [CancellationTierDto] }) @IsArray() @ValidateNested({ each: true }) @Type(() => CancellationTierDto) tiers: CancellationTierDto[];
 }
 

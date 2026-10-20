@@ -1,6 +1,7 @@
 /** Remplacement automatique (spécification 10) : recherche, propositions, transfert atomique, paiement, remboursement. */
+import { DEFAULT_COUNTRY_ID } from '../src/countries/countries.constants';
 import { ConflictException } from '@nestjs/common';
-import { Fixture, buildServices } from './helpers';
+import { Fixture, buildServices, resetPolicyVersions } from './helpers';
 import { bootApp } from './http-kit';
 import { BAD_PHONE, GOOD_PHONE, paymentKit } from './payments.helpers';
 
@@ -181,6 +182,25 @@ run('Remplacement automatique (PostGIS)', () => {
       const offer = (await offers(ctx.booking.id)).find((o) => o.tripId === trip2.id)!;
       return { ...ctx, d2, trip2, offer };
     }
+
+    it('reprend les règles figées de l’ancienne réservation, même si la commission a changé entre-temps', async () => {
+      const x = await withOffer({ day: 21 });
+      try {
+        await s.settings.publishCommission(DEFAULT_COUNTRY_ID, { mode: 'FIXED', value: 500, chargedTo: 'PASSENGER' }, { reason: 'Test de transfert' });
+        // Avec la commission du jour (500 FCFA en plus), le transfert exigerait un complément : il n'y en a aucun.
+        const res = await s.replacementTransfer.transfer(x.pax.id, x.booking.id, x.offer.id);
+        expect(res).toMatchObject({ transferred: true, paymentAction: 'MOVED', refundXof: 0, chargedXof: 0 });
+        const [before, after] = await Promise.all([
+          s.prisma.booking.findUniqueOrThrow({ where: { id: x.booking.id } }),
+          s.prisma.booking.findUniqueOrThrow({ where: { id: res.bookingId } }),
+        ]);
+        expect(after.commissionVersionId).toBe(before.commissionVersionId);
+        expect(after.cancellationVersionId).toBe(before.cancellationVersionId);
+        expect(await payment(res.bookingId)).toMatchObject({ passengerPaysXof: 2000, commissionXof: 200 });
+      } finally {
+        await resetPolicyVersions(s.prisma);
+      }
+    });
 
     it('même prix : nouvelle réservation acceptée, places décrémentées, paiement transféré sans nouveau débit, trois notifications', async () => {
       const x = await withOffer({ day: 5 });

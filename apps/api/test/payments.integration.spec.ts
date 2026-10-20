@@ -1,7 +1,7 @@
 /** Paiement Mobile Money avec séquestre : idempotence, concurrence, libération et reversements — sur PostGIS réel. */
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { DEFAULT_COMMISSION } from '../src/payments/money';
-import { Fixture, buildServices } from './helpers';
+import { Fixture, buildServices, resetPolicyVersions } from './helpers';
 import { BAD_PHONE, GOOD_PHONE, paymentKit } from './payments.helpers';
 
 const run = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip;
@@ -11,14 +11,18 @@ run('Paiement et séquestre (PostGIS)', () => {
   const fx = new Fixture(s);
   const k = paymentKit(s, fx);
 
-  beforeAll(() => s.prisma.$connect());
+  beforeAll(async () => {
+    await s.prisma.$connect();
+    await resetPolicyVersions(s.prisma);
+  });
   afterAll(async () => {
-    await s.prisma.setting.deleteMany({ where: { key: { in: ['commission', 'cancellation', 'payouts.delayHours', 'payments.enabled'] } } });
+    await s.prisma.setting.deleteMany({ where: { key: { in: ['payouts.delayHours', 'payments.enabled'] } } });
     await fx.cleanup();
+    await resetPolicyVersions(s.prisma);
     await s.prisma.$disconnect();
   });
   afterEach(async () => {
-    await s.settings.set('commission', DEFAULT_COMMISSION);
+    await resetPolicyVersions(s.prisma);
     await s.settings.set('payments.enabled', true);
   });
 

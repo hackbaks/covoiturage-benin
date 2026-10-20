@@ -357,6 +357,11 @@ model Booking {
   decidedAt    DateTime?
   cancelledBy  String?
   completedAt  DateTime?
+  /// Règles financières acceptées au moment de la demande : une modification ultérieure ne les change jamais (RM-008).
+  commissionVersionId   String?
+  commissionVersion     CommissionPolicyVersion?   @relation(fields: [commissionVersionId], references: [id])
+  cancellationVersionId String?
+  cancellationVersion   CancellationPolicyVersion? @relation(fields: [cancellationVersionId], references: [id])
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -852,6 +857,9 @@ model Country {
   settings  CountrySetting[]
   trips     Trip[]
   users     User[]
+
+  commissionVersions   CommissionPolicyVersion[]
+  cancellationVersions CancellationPolicyVersion[]
 }
 
 model City {
@@ -901,4 +909,48 @@ model CountrySetting {
   updatedAt DateTime @updatedAt
 
   @@id([countryId, key])
+}
+
+// ------------------------------------------------------------------ règles financières versionnées
+
+/// Version d'une politique de commission d'un pays. Écriture seule : on ajoute une version, on n'en modifie jamais une.
+/// La version en vigueur est la plus récente dont `effectiveFrom` est passé ; chaque réservation fige celle qu'elle a acceptée.
+model CommissionPolicyVersion {
+  id            String   @id @default(uuid())
+  countryId     String
+  country       Country  @relation(fields: [countryId], references: [id])
+  version       Int
+  /// PERCENT ou FIXED.
+  mode          String
+  value         Float
+  /// DRIVER ou PASSENGER.
+  chargedTo     String
+  effectiveFrom DateTime
+  createdBy     String?
+  reason        String?
+  createdAt     DateTime @default(now())
+
+  bookings Booking[]
+
+  @@unique([countryId, version])
+  @@index([countryId, effectiveFrom])
+}
+
+/// Version du barème d'annulation par le passager (paliers selon les heures restantes). Même principe que la commission.
+model CancellationPolicyVersion {
+  id            String   @id @default(uuid())
+  countryId     String
+  country       Country  @relation(fields: [countryId], references: [id])
+  version       Int
+  /// [{ minHours, penaltyPct }] classés du plus long au plus court délai.
+  tiers         Json
+  effectiveFrom DateTime
+  createdBy     String?
+  reason        String?
+  createdAt     DateTime @default(now())
+
+  bookings Booking[]
+
+  @@unique([countryId, version])
+  @@index([countryId, effectiveFrom])
 }

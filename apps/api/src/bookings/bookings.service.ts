@@ -47,19 +47,22 @@ export class BookingsService {
       ? new Date(Math.min(now.getTime() + PAYMENT_WINDOW_MS, trip.departureAt.getTime()))
       : responseDeadline(now, trip.departureAt, delay);
     const status = needsPayment ? 'AWAITING_PAYMENT' : 'PENDING';
+    // Les règles en vigueur à cet instant sont celles que le passager voit et accepte : elles sont figées sur la réservation.
+    const [commissionV, cancellationV] = await Promise.all([this.settings.commissionVersion(trip.countryId, now), this.settings.cancellationVersion(trip.countryId, now)]);
+    const frozen = { commissionVersionId: commissionV.id || null, cancellationVersionId: cancellationV.id || null };
     const existing = await this.prisma.booking.findUnique({ where: { tripId_passengerId: { tripId: trip.id, passengerId: userId } } });
 
     let booking;
     try {
       if (!existing) {
         booking = await this.prisma.booking.create({
-          data: { tripId: trip.id, passengerId: userId, seats, status, pickupLabel: dto.pickupLabel, dropoffLabel: dto.dropoffLabel, expiresAt },
+          data: { tripId: trip.id, passengerId: userId, seats, status, pickupLabel: dto.pickupLabel, dropoffLabel: dto.dropoffLabel, expiresAt, ...frozen },
         });
       } else if (existing.status === 'CANCELLED' || existing.status === 'EXPIRED') {
         // Nouvelle demande après annulation ou expiration : garde atomique sur l'état terminal.
         const res = await this.prisma.booking.updateMany({
           where: { id: existing.id, status: existing.status },
-          data: { status, seats, pickupLabel: dto.pickupLabel, dropoffLabel: dto.dropoffLabel, expiresAt, decidedAt: null, cancelledBy: null },
+          data: { status, seats, pickupLabel: dto.pickupLabel, dropoffLabel: dto.dropoffLabel, expiresAt, decidedAt: null, cancelledBy: null, ...frozen },
         });
         if (res.count !== 1) throw new ConflictException('Une demande est déjà en cours');
         booking = await this.prisma.booking.findUniqueOrThrow({ where: { id: existing.id } });
@@ -168,9 +171,9 @@ export class BookingsService {
     const wasAccepted = booking.status === 'ACCEPTED';
     // Barème : seul le passager qui annule une réservation déjà acceptée subit une pénalité éventuelle ;
     // tout autre cas (demande pas encore acceptée, annulation par le conducteur) est remboursé intégralement.
-    const money = { now, commission: await this.settings.commission(), payoutDelayHours: await this.settings.payoutDelayHours() };
+    const money = { now, commission: (await this.settings.commissionForBooking(bookingId)).policy, payoutDelayHours: await this.settings.payoutDelayHours() };
     const policy = isPassenger && wasAccepted
-      ? { cancellation: await this.settings.cancellationPolicy(), hoursBeforeDeparture: (booking.trip.departureAt.getTime() - now.getTime()) / 3_600_000 }
+      ? { cancellation: (await this.settings.cancellationForBooking(bookingId)).policy, hoursBeforeDeparture: (booking.trip.departureAt.getTime() - now.getTime()) / 3_600_000 }
       : undefined;
     const outcome: { refund?: { refundXof: number; penaltyXof: number } } = {};
 

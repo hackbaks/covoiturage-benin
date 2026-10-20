@@ -1,11 +1,33 @@
-import { Global, Injectable, Module } from '@nestjs/common';
+import { BadRequestException, ConflictException, Global, Injectable, Module } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AbuseThresholds, DEFAULT_THRESHOLDS } from '../abuse/abuse.rules';
 import { DEFAULT_FARE_SETTINGS, FareSettings } from '../trips/fare';
-import { DEFAULT_CORRIDOR_RADIUS_KM } from '../countries/countries.constants';
-import { CancellationPolicy, CommissionPolicy, DEFAULT_CANCELLATION, DEFAULT_COMMISSION } from '../payments/money';
+import { DEFAULT_CORRIDOR_RADIUS_KM, DEFAULT_COUNTRY_ID } from '../countries/countries.constants';
+import {
+  CancellationPolicy, CancellationTier, CommissionPayer, CommissionMode, CommissionPolicy, DEFAULT_CANCELLATION, DEFAULT_COMMISSION,
+  validateCancellationPolicy, validateCommissionPolicy,
+} from '../payments/money';
 
 const TTL_MS = 60_000;
+const EPOCH = new Date(0);
+/** Une version peut être programmée au plus un an à l'avance. */
+const MAX_SCHEDULE_AHEAD_MS = 366 * 86_400_000;
+
+/** Une politique avec son numéro de version et sa date d'effet. `id` est vide pour la valeur par défaut du code (aucune version enregistrée). */
+export interface VersionedPolicy<T> {
+  id: string;
+  version: number;
+  effectiveFrom: Date;
+  policy: T;
+}
+
+export interface PublishOptions {
+  adminId?: string | null;
+  reason?: string | null;
+  /** Date d'entrée en vigueur : maintenant par défaut, au plus un an plus tard. */
+  effectiveFrom?: Date;
+}
 
 /** Paramètres métier modifiables depuis le back-office (table `Setting`), avec valeurs par défaut. */
 @Injectable()
@@ -127,15 +149,120 @@ export class SettingsService {
     return Number(await this.raw<number>('corridors.radiusKm', DEFAULT_CORRIDOR_RADIUS_KM, countryId));
   }
 
-  /** Commission de la plateforme (pourcentage ou montant fixe, à la charge du conducteur ou du passager). */
-  async commission(): Promise<CommissionPolicy> {
-    return { ...DEFAULT_COMMISSION, ...(await this.raw<Partial<CommissionPolicy>>('commission', {})) };
+  // ------------------------------------------------- règles financières versionnées
+
+  private commissionOf(r: { mode: string; value: number; chargedTo: string }): CommissionPolicy {
+    return { mode: r.mode as CommissionMode, value: r.value, chargedTo: r.chargedTo as CommissionPayer };
   }
 
-  /** Barème d'annulation par le passager (paliers selon les heures restantes avant le départ). */
-  async cancellationPolicy(): Promise<CancellationPolicy> {
-    const stored = await this.raw<Partial<CancellationPolicy>>('cancellation', {});
-    return { tiers: stored.tiers?.length ? stored.tiers : DEFAULT_CANCELLATION.tiers };
+  private tiersOf(tiers: unknown): CancellationPolicy {
+    const list = Array.isArray(tiers) ? (tiers as CancellationTier[]) : [];
+    return { tiers: list.length ? list : DEFAULT_CANCELLATION.tiers };
+  }
+
+  /** Commission en vigueur dans le pays (celle d'une réservation créée maintenant). */
+  async commissionVersion(countryId: string = DEFAULT_COUNTRY_ID, now = new Date()): Promise<VersionedPolicy<CommissionPolicy>> {
+    const row = await this.prisma.commissionPolicyVersion.findFirst({ where: { countryId, effectiveFrom: { lte: now } }, orderBy: { version: 'desc' } });
+    if (!row) return { id: '', version: 0, effectiveFrom: EPOCH, policy: DEFAULT_COMMISSION };
+    return { id: row.id, version: row.version, effectiveFrom: row.effectiveFrom, policy: this.commissionOf(row) };
+  }
+
+  async cancellationVersion(countryId: string = DEFAULT_COUNTRY_ID, now = new Date()): Promise<VersionedPolicy<CancellationPolicy>> {
+    const row = await this.prisma.cancellationPolicyVersion.findFirst({ where: { countryId, effectiveFrom: { lte: now } }, orderBy: { version: 'desc' } });
+    if (!row) return { id: '', version: 0, effectiveFrom: EPOCH, policy: DEFAULT_CANCELLATION };
+    return { id: row.id, version: row.version, effectiveFrom: row.effectiveFrom, policy: this.tiersOf(row.tiers) };
+  }
+
+  /** Commission en vigueur (sans le numéro de version). */
+  async commission(countryId?: string): Promise<CommissionPolicy> {
+    return (await this.commissionVersion(countryId)).policy;
+  }
+
+  /** Barème d'annulation par le passager en vigueur (paliers selon les heures restantes avant le départ). */
+  async cancellationPolicy(countryId?: string): Promise<CancellationPolicy> {
+    return (await this.cancellationVersion(countryId)).policy;
+  }
+
+  /**
+   * Règles figées par une réservation. Une réservation d'avant le versionnement n'a pas d'identifiant :
+   * on prend alors la version qui était en vigueur à sa création, jamais celle du jour.
+   */
+  async commissionForBooking(bookingId: string): Promise<VersionedPolicy<CommissionPolicy>> {
+    const b = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: { createdAt: true, commissionVersion: true, trip: { select: { countryId: true } } },
+    });
+    if (!b) return this.commissionVersion();
+    if (b.commissionVersion) return { id: b.commissionVersion.id, version: b.commissionVersion.version, effectiveFrom: b.commissionVersion.effectiveFrom, policy: this.commissionOf(b.commissionVersion) };
+    return this.commissionVersion(b.trip.countryId, b.createdAt);
+  }
+
+  async cancellationForBooking(bookingId: string): Promise<VersionedPolicy<CancellationPolicy>> {
+    const b = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: { createdAt: true, cancellationVersion: true, trip: { select: { countryId: true } } },
+    });
+    if (!b) return this.cancellationVersion();
+    if (b.cancellationVersion) return { id: b.cancellationVersion.id, version: b.cancellationVersion.version, effectiveFrom: b.cancellationVersion.effectiveFrom, policy: this.tiersOf(b.cancellationVersion.tiers) };
+    return this.cancellationVersion(b.trip.countryId, b.createdAt);
+  }
+
+  /** Historique des versions d'un pays, de la plus récente à la plus ancienne. */
+  commissionVersions(countryId: string = DEFAULT_COUNTRY_ID) {
+    return this.prisma.commissionPolicyVersion.findMany({ where: { countryId }, orderBy: { version: 'desc' } });
+  }
+
+  cancellationVersions(countryId: string = DEFAULT_COUNTRY_ID) {
+    return this.prisma.cancellationPolicyVersion.findMany({ where: { countryId }, orderBy: { version: 'desc' } });
+  }
+
+  /** Date d'effet d'une nouvelle version : jamais dans le passé, jamais avant une version déjà programmée. */
+  private effectiveDate(requested: Date | undefined, latest: Date | undefined, now: Date): Date {
+    const at = requested ?? now;
+    if (Number.isNaN(at.getTime())) throw new BadRequestException("Date d'entrée en vigueur invalide");
+    if (at.getTime() < now.getTime() - 60_000) throw new BadRequestException("La date d'entrée en vigueur ne peut pas être dans le passé");
+    if (at.getTime() > now.getTime() + MAX_SCHEDULE_AHEAD_MS) throw new BadRequestException("La date d'entrée en vigueur ne peut pas dépasser un an");
+    const effective = at.getTime() < now.getTime() ? now : at;
+    if (latest && effective.getTime() < latest.getTime()) {
+      throw new ConflictException(`Une version plus récente prend effet le ${latest.toISOString()} : la nouvelle ne peut pas la précéder`);
+    }
+    return effective;
+  }
+
+  /** Publie une nouvelle version de la commission : l'ancienne reste consultable et continue de s'appliquer aux réservations qui l'ont acceptée. */
+  async publishCommission(countryId: string, policy: CommissionPolicy, o: PublishOptions = {}, now = new Date()) {
+    const error = validateCommissionPolicy(policy);
+    if (error) throw new BadRequestException(error);
+    for (let attempt = 0; ; attempt++) {
+      const latest = await this.prisma.commissionPolicyVersion.findFirst({ where: { countryId }, orderBy: { version: 'desc' } });
+      const effectiveFrom = this.effectiveDate(o.effectiveFrom, latest?.effectiveFrom, now);
+      try {
+        return await this.prisma.commissionPolicyVersion.create({
+          data: { countryId, version: (latest?.version ?? 0) + 1, mode: policy.mode, value: policy.value, chargedTo: policy.chargedTo, effectiveFrom, createdBy: o.adminId ?? null, reason: o.reason ?? null },
+        });
+      } catch (e) {
+        // Deux publications simultanées visent le même numéro : la seconde reprend avec le suivant.
+        if (attempt < 2 && e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') continue;
+        throw e;
+      }
+    }
+  }
+
+  async publishCancellation(countryId: string, policy: CancellationPolicy, o: PublishOptions = {}, now = new Date()) {
+    const error = validateCancellationPolicy(policy);
+    if (error) throw new BadRequestException(error);
+    for (let attempt = 0; ; attempt++) {
+      const latest = await this.prisma.cancellationPolicyVersion.findFirst({ where: { countryId }, orderBy: { version: 'desc' } });
+      const effectiveFrom = this.effectiveDate(o.effectiveFrom, latest?.effectiveFrom, now);
+      try {
+        return await this.prisma.cancellationPolicyVersion.create({
+          data: { countryId, version: (latest?.version ?? 0) + 1, tiers: policy.tiers as unknown as Prisma.InputJsonValue, effectiveFrom, createdBy: o.adminId ?? null, reason: o.reason ?? null },
+        });
+      } catch (e) {
+        if (attempt < 2 && e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') continue;
+        throw e;
+      }
+    }
   }
 
   /** Délai (heures) entre la fin du trajet et le reversement au conducteur. */
@@ -150,6 +277,15 @@ export class SettingsService {
 
   /** Enregistre un réglage global, ou propre à un pays quand `countryId` est donné. */
   async set(key: string, value: unknown, countryId?: string) {
+    // La commission et l'annulation ne s'écrasent pas : chaque changement ajoute une version.
+    if (key === 'commission') {
+      await this.publishCommission(countryId ?? DEFAULT_COUNTRY_ID, value as CommissionPolicy, { reason: 'Réglage direct' });
+      return;
+    }
+    if (key === 'cancellation') {
+      await this.publishCancellation(countryId ?? DEFAULT_COUNTRY_ID, value as CancellationPolicy, { reason: 'Réglage direct' });
+      return;
+    }
     if (countryId) {
       await this.prisma.countrySetting.upsert({
         where: { countryId_key: { countryId, key } },

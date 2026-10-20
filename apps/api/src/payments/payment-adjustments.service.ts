@@ -138,7 +138,7 @@ export class PaymentAdjustmentsService implements OnModuleInit {
     if (payment.status === 'DISPUTED') throw new ConflictException('Ce paiement est en litige : la réservation ne peut pas être modifiée');
     if (payment.status !== 'HELD') throw new ConflictException('Le paiement n’est pas encore confirmé : réessayez dans un instant');
 
-    const target = computeAmounts(change.fareXof ?? 0, change.toSeats, await this.settings.commission());
+    const target = computeAmounts(change.fareXof ?? 0, change.toSeats, (await this.settings.commissionForBooking(payment.bookingId)).policy);
     const plan = planSeatChange(payment, target, change.fromSeats, change.toSeats);
     const reason = `SEATS_CHANGED:${change.fromSeats}->${change.toSeats}`;
 

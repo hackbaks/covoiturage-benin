@@ -7,7 +7,7 @@ Le volet juridique et financier (agrément, fiscalité, textes) relève de profe
 
 - **Prix libre** : le conducteur fixe le prix par passager, entier de FCFA supérieur ou égal à 0. Aucun minimum, aucun maximum. `suggestFare` n'est qu'une aide facultative. Un trajet à 0 FCFA est autorisé : aucune étape de paiement.
 - **Montants en FCFA entiers**, calculés par `money.ts` (`computeAmounts`) et **figés** dans le paiement au moment du débit (une modification ultérieure de la commission ne touche pas un paiement existant).
-- **Commission** : pourcentage (0 à 50 %) ou montant fixe par réservation, à la charge du conducteur (défaut) ou du passager. Paramètre `commission`, modifiable par la finance. Invariant : `payé = net conducteur + commission` (DRIVER) ou `payé = prix + commission` (PASSENGER).
+- **Commission** : pourcentage (0 à 50 %) ou montant fixe par réservation, à la charge du conducteur (défaut) ou du passager. Paramètre `commission`, modifiable par la finance : chaque modification crée une **version** que les nouvelles réservations figent (voir `REGLES_FINANCIERES_VERSIONNEES.md`). Invariant : `payé = net conducteur + commission` (DRIVER) ou `payé = prix + commission` (PASSENGER).
 - **Séquestre** : le paiement est collecté à la réservation et reste en séquestre (`HELD`) jusqu'à la fin du trajet.
 - **Doubles paiements impossibles** : clé d'idempotence obligatoire (`Idempotency-Key`), `Payment.idempotencyKey` unique, `IdempotencyRecord`, et un index unique partiel : un seul paiement actif (`PENDING`, `HELD`, `RELEASED`, `DISPUTED`) par réservation, même avec une clé différente.
 
@@ -54,7 +54,7 @@ Un passager absent (signalé `NO_SHOW`) a payé sa place : ses fonds sont libér
 | `POST /payments/:id/refund`, `POST /disputes/:paymentId/freeze-payout`, `POST /disputes/:paymentId/release` | FINANCE ou SUPER_ADMIN, audités |
 | `GET /transactions/audit` (grand livre + journal d'audit financier), `GET /admin/finance/summary` | FINANCE ou SUPER_ADMIN |
 
-Paramètres (table `Setting`) : `commission`, `cancellation`, `payouts.delayHours` (24), `payments.enabled` (true).
+Paramètres : `commission` et `cancellation` (versionnés par pays, tables `CommissionPolicyVersion` et `CancellationPolicyVersion`), puis `payouts.delayHours` (24) et `payments.enabled` (true) dans la table `Setting`.
 
 ## 4. Fournisseur de paiement
 

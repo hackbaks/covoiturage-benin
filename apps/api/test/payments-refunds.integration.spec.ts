@@ -1,7 +1,7 @@
 /** Remboursements, annulations, grand livre en écriture seule, historique, reçus et synthèse financière — sur PostGIS réel. */
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { DEFAULT_COMMISSION } from '../src/payments/money';
-import { Fixture, buildServices } from './helpers';
+import { Fixture, buildServices, resetPolicyVersions } from './helpers';
 import { BAD_PHONE, paymentKit } from './payments.helpers';
 
 const run = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip;
@@ -12,13 +12,16 @@ run('Remboursements, annulations et historique (PostGIS)', () => {
   const k = paymentKit(s, fx);
   const only = (paymentId: string) => ({ paymentIds: [paymentId] });
 
-  beforeAll(() => s.prisma.$connect());
+  beforeAll(async () => {
+    await s.prisma.$connect();
+    await resetPolicyVersions(s.prisma);
+  });
   afterAll(async () => {
-    await s.prisma.setting.deleteMany({ where: { key: { in: ['commission', 'cancellation'] } } });
     await fx.cleanup();
+    await resetPolicyVersions(s.prisma);
     await s.prisma.$disconnect();
   });
-  afterEach(() => s.settings.set('commission', DEFAULT_COMMISSION));
+  afterEach(() => resetPolicyVersions(s.prisma));
 
   describe('remboursement intégral', () => {
     it('refus du conducteur : remboursement mis en file, puis versé une seule fois, avec écriture au grand livre', async () => {

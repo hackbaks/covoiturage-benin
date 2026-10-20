@@ -84,7 +84,8 @@ export class PaymentsService {
     if (booking.expiresAt && booking.expiresAt <= now) throw new ConflictException('Le délai de paiement est dépassé : refaites votre demande');
     if (booking.trip.status !== 'SCHEDULED') throw new ConflictException("Ce trajet n'est plus ouvert aux réservations");
 
-    const amounts = computeAmounts(booking.trip.fareXof ?? 0, booking.seats, await this.settings.commission());
+    // Les montants suivent la commission que la réservation a figée à sa création, pas celle du jour (RM-008).
+    const amounts = computeAmounts(booking.trip.fareXof ?? 0, booking.seats, (await this.settings.commissionForBooking(booking.id)).policy);
     if (amounts.passengerPaysXof <= 0) throw new ConflictException('Aucun paiement requis pour ce trajet');
 
     const claimed = await this.claim(userId, key, booking.id, booking.trip.driverId, dto, amounts, booking.trip.currencyCode);
@@ -236,8 +237,8 @@ export class PaymentsService {
   async quote(tripId: string, seats: number) {
     const trip = await this.prisma.trip.findUnique({ where: { id: tripId }, select: { id: true, fareXof: true, status: true, seatsAvailable: true, countryId: true, currencyCode: true } });
     if (!trip || trip.status === 'DRAFT') throw new NotFoundException('Trajet introuvable');
-    const [commission, cancellation, enabled] = await Promise.all([this.settings.commission(), this.settings.cancellationPolicy(), this.settings.paymentsEnabled(trip.countryId)]);
-    return { tripId: trip.id, seatsAvailable: trip.seatsAvailable, currencyCode: trip.currencyCode, ...buildQuote({ priceXof: trip.fareXof, seats, paymentsEnabled: enabled }, commission, cancellation) };
+    const [commission, cancellation, enabled] = await Promise.all([this.settings.commissionVersion(trip.countryId), this.settings.cancellationVersion(trip.countryId), this.settings.paymentsEnabled(trip.countryId)]);
+    return { tripId: trip.id, seatsAvailable: trip.seatsAvailable, currencyCode: trip.currencyCode, commissionVersion: commission.version, cancellationVersion: cancellation.version, ...buildQuote({ priceXof: trip.fareXof, seats, paymentsEnabled: enabled }, commission.policy, cancellation.policy) };
   }
 
   // -------------------------------------------------------- actions financières
@@ -253,7 +254,7 @@ export class PaymentsService {
     const amountXof = dto.amountXof ?? remaining;
     if (amountXof > remaining) throw new BadRequestException(`Le remboursement ne peut pas dépasser ${remaining} FCFA`);
 
-    const money = { now, commission: await this.settings.commission(), payoutDelayHours: await this.settings.payoutDelayHours() };
+    const money = { now, commission: (await this.settings.commissionForBooking(payment.bookingId)).policy, payoutDelayHours: await this.settings.payoutDelayHours() };
     const queued = await this.prisma.$transaction((tx) => queueRefund(tx, { paymentId, amountXof, reason: `ADMIN: ${dto.reason}` }, money));
     if (!queued) throw new ConflictException('Ce paiement vient d’être modifié : réessayez');
     await this.audit.record(adminId, 'FINANCE_REFUND_MANUAL', { type: 'Payment', id: paymentId }, { amountXof, reason: dto.reason });

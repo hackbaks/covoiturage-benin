@@ -228,8 +228,8 @@ export class TripsService {
     // Prix, commission et total à payer pour une place : le passager voit tout avant de réserver (spécification 1.3).
     const pricing = buildQuote(
       { priceXof: trip.fareXof, seats: 1, paymentsEnabled: await this.settings.paymentsEnabled(trip.countryId) },
-      await this.settings.commission(),
-      await this.settings.cancellationPolicy(),
+      await this.settings.commission(trip.countryId),
+      await this.settings.cancellationPolicy(trip.countryId),
     );
     const { vehicle, driver, ...rest } = trip;
     return {

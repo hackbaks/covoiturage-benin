@@ -111,12 +111,18 @@ export class ReplacementTransferService {
     const needsPayment =
       (trip.fareXof ?? 0) * old.seats > 0 &&
       (await this.settings.paymentsEnabled(trip.countryId));
+    // Le passager n'a pas accepté de nouvelles conditions : le nouveau trajet est facturé selon les règles
+    // figées par sa réservation d'origine, et la nouvelle réservation les reprend.
+    const [commissionV, cancellationV] = await Promise.all([
+      this.settings.commissionForBooking(bookingId),
+      this.settings.cancellationForBooking(bookingId),
+    ]);
+    const frozen = {
+      commissionVersionId: commissionV.id || null,
+      cancellationVersionId: cancellationV.id || null,
+    };
     const target = needsPayment
-      ? computeAmounts(
-          trip.fareXof ?? 0,
-          old.seats,
-          await this.settings.commission(),
-        )
+      ? computeAmounts(trip.fareXof ?? 0, old.seats, commissionV.policy)
       : null;
     const plan = planTransfer(payment ? amountsOf(payment) : null, target);
     if (plan.kind === "NOT_ALLOWED") throw new ConflictException(plan.reason);
@@ -138,7 +144,7 @@ export class ReplacementTransferService {
     }
 
     const result = await this.prisma.$transaction(async (tx) =>
-      this.apply(tx, { old, offerId, trip, payment, target, now, userId }),
+      this.apply(tx, { old, offerId, trip, payment, target, now, userId, frozen }),
     );
     await this.announce(
       old.trip.driverId,
@@ -172,6 +178,7 @@ export class ReplacementTransferService {
       target: Amounts | null;
       now: Date;
       userId: string;
+      frozen: { commissionVersionId: string | null; cancellationVersionId: string | null };
     },
   ) {
     // 1. Verrou : un seul transfert (ou remboursement) peut clore ce dossier.
@@ -234,9 +241,11 @@ export class ReplacementTransferService {
       trip: { id: string };
       userId: string;
       now: Date;
+      frozen: { commissionVersionId: string | null; cancellationVersionId: string | null };
     },
   ) {
     const data = {
+      ...c.frozen,
       seats: c.old.seats,
       status: "ACCEPTED" as const,
       pickupLabel: c.old.pickupLabel,

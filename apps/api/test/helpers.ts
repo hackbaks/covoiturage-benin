@@ -7,6 +7,7 @@ import { AuditService } from '../src/admin/audit.service';
 import { BookingChangesService } from '../src/bookings/booking-changes.service';
 import { BookingJobs } from '../src/bookings/bookings.jobs';
 import { BookingsService } from '../src/bookings/bookings.service';
+import { DEFAULT_COUNTRY_ID } from '../src/countries/countries.constants';
 import { CountriesService } from '../src/countries/countries.service';
 import { MapsService } from '../src/maps/maps.service';
 import { StubMapsProvider } from '../src/maps/stub.provider';
@@ -220,4 +221,28 @@ export class Fixture {
     await p.userPreference.deleteMany({ where: { userId: { in: ids } } });
     await p.user.deleteMany({ where: { id: { in: ids } } });
   }
+}
+
+/**
+ * Nettoyage de test des règles financières versionnées. Les tables de versions sont en écriture seule en production
+ * (déclencheur) : seul ce nettoyage les suspend, le temps d'une transaction. On garde la version 1 du Bénin
+ * (valeurs par défaut) pour que chaque fichier de test reparte du même état.
+ */
+export async function resetPolicyVersions(p: PrismaService, opts: { countryIds?: string[] } = {}) {
+  const only = opts.countryIds;
+  await p.$transaction([
+    p.$executeRawUnsafe('ALTER TABLE "CommissionPolicyVersion" DISABLE TRIGGER "CommissionPolicyVersion_append_only"'),
+    p.$executeRawUnsafe('ALTER TABLE "CancellationPolicyVersion" DISABLE TRIGGER "CancellationPolicyVersion_append_only"'),
+    p.commissionPolicyVersion.deleteMany({ where: only ? { countryId: { in: only } } : { countryId: DEFAULT_COUNTRY_ID, version: { gt: 1 } } }),
+    p.cancellationPolicyVersion.deleteMany({ where: only ? { countryId: { in: only } } : { countryId: DEFAULT_COUNTRY_ID, version: { gt: 1 } } }),
+    p.$executeRawUnsafe('ALTER TABLE "CommissionPolicyVersion" ENABLE TRIGGER "CommissionPolicyVersion_append_only"'),
+    p.$executeRawUnsafe('ALTER TABLE "CancellationPolicyVersion" ENABLE TRIGGER "CancellationPolicyVersion_append_only"'),
+  ]);
+}
+
+/** Supprime des pays de test avec leurs versions de règles (voir `resetPolicyVersions`). */
+export async function deleteTestCountries(p: PrismaService, ids: string[]) {
+  if (!ids.length) return;
+  await resetPolicyVersions(p, { countryIds: ids });
+  await p.country.deleteMany({ where: { id: { in: ids } } });
 }
