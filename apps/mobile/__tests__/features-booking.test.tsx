@@ -94,6 +94,17 @@ describe('paiement Mobile Money', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/receipt/[paymentId]', params: { paymentId: 'pay1' } });
   });
 
+  it('après le paiement, « Continuer » mène à l’écran de fin de réservation avec l’état réel et le mode figé', async () => {
+    api.reservationDetail.mockResolvedValue(reservation({ status: 'AWAITING_PAYMENT', bookingModeSnapshot: 'MANUAL' }));
+    api.processPayment.mockResolvedValue(outcome({ bookingStatus: 'PENDING' }));
+    await renderWithClient(<Payment />);
+    await screen.findByLabelText('Moyen de paiement');
+    await fireEvent.press(screen.getByLabelText(/^Payer/));
+    await screen.findByText('Paiement confirmé');
+    await fireEvent.press(screen.getByLabelText('Continuer'));
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/reserver/[tripId]', params: expect.objectContaining({ bookingId: 'b1', status: 'PENDING', mode: 'MANUAL' }) });
+  });
+
   it('un délai dépassé bloque le paiement', async () => {
     api.reservationDetail.mockResolvedValue(reservation({ status: 'AWAITING_PAYMENT', expiresAt: new Date(Date.now() - 1000).toISOString() }));
     await renderWithClient(<Payment />);

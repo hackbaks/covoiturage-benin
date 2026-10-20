@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { apiErrorMessage, getQuote, httpStatus, processPayment, reservationDetail } from '../../src/api';
 import type { PaymentMethod, PaymentOutcome } from '../../src/api/types';
+import type { ReservationDetailV2 } from '../../src/api';
 import { useAuth } from '../../src/auth/store';
 import { formatCountdown } from '../../src/lib/countdown';
 import { formatDateTime } from '../../src/lib/datetime';
@@ -63,13 +64,25 @@ export default function Payment() {
             return (
               <>
                 <H1>Paiement confirmé</H1>
-                <Banner tone="good">Ton paiement de {formatXof(outcome.amounts.passengerPaysXof)} est en sécurité. Le conducteur va répondre à ta demande.</Banner>
+                <Banner tone="good">
+                  {outcome.bookingStatus === 'ACCEPTED'
+                    ? `Ton paiement de ${formatXof(outcome.amounts.passengerPaysXof)} est en sécurité. Ta place est confirmée.`
+                    : `Ton paiement de ${formatXof(outcome.amounts.passengerPaysXof)} est en sécurité. Le conducteur va répondre à ta demande.`}
+                </Banner>
                 <Card>
                   <KeyValue label="Montant" value={formatXof(outcome.amounts.passengerPaysXof)} strong />
                   <KeyValue label="Moyen de paiement" value={`${methodLabel(outcome.method)}${outcome.payerPhoneMasked ? ` · ${outcome.payerPhoneMasked}` : ''}`} />
                 </Card>
                 <Button title="Voir le reçu" variant="secondary" onPress={() => router.push({ pathname: '/receipt/[paymentId]', params: { paymentId: outcome.paymentId } })} />
-                <Button title="Voir ma réservation" onPress={() => router.replace({ pathname: '/booking/[id]', params: { id: b.id } })} />
+                <Button
+                  title="Continuer"
+                  onPress={() =>
+                    router.replace({
+                      pathname: '/reserver/[tripId]',
+                      params: { tripId: b.tripId, bookingId: b.id, status: outcome.bookingStatus, mode: (b as ReservationDetailV2).bookingModeSnapshot ?? '' },
+                    })
+                  }
+                />
               </>
             );
           }
