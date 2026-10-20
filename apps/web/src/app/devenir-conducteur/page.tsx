@@ -1,7 +1,9 @@
 import { Reveal } from '@covoiturage/design-system/web/Reveal';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { DocumentRequirementsList } from '@/components/DocumentRequirements';
 import { Notice, PageHero, Section } from '@/components/layout';
+import { loadDocumentsByCountry } from '@/lib/stage8-api';
 
 export const metadata: Metadata = { title: 'Devenir conducteur' };
 
@@ -12,7 +14,10 @@ const VERIFICATION = [
   { title: 'Validation', text: 'Une personne de l’équipe valide votre profil. Vous pouvez alors publier votre premier trajet.' },
 ] as const;
 
-export default function BecomeDriverPage() {
+export const dynamic = 'force-dynamic';
+
+export default async function BecomeDriverPage() {
+  const documents = await loadDocumentsByCountry();
   return (
     <>
       <PageHero
@@ -33,7 +38,17 @@ export default function BecomeDriverPage() {
         </Reveal>
       </Section>
 
-      <Section titleId="verification" width="editorial">
+      <Section titleId="pieces" width="editorial">
+        <Reveal>
+          <h2 id="pieces">Les pièces exigées dans votre pays</h2>
+          <DocumentRequirementsList result={documents} />
+          <p>
+            <Link href="/pieces-conducteurs">Voir la page dédiée aux pièces demandées</Link>
+          </p>
+        </Reveal>
+      </Section>
+
+      <Section titleId="verification" tone="subtle" width="editorial">
         <Reveal>
           <h2 id="verification">La vérification en 4 étapes</h2>
           <p className="section-intro">Durée indicative : [à confirmer]. Un document manquant ou expiré peut retarder la validation.</p>
@@ -51,7 +66,7 @@ export default function BecomeDriverPage() {
         </ol>
       </Section>
 
-      <Section titleId="prix" tone="subtle" width="editorial">
+      <Section titleId="prix" width="editorial">
         <Reveal>
           <h2 id="prix">Votre prix, la commission, votre paiement</h2>
           <p>

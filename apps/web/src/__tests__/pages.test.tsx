@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import HowItWorksPage from '@/app/comment-ca-marche/page';
 import BecomeDriverPage from '@/app/devenir-conducteur/page';
 import CharterPage from '@/app/charte/page';
@@ -25,6 +25,14 @@ import { LEGAL_NAV, MAIN_NAV } from '@/lib/site';
 
 const render = (el: ReactElement) => renderToStaticMarkup(el);
 const none = Promise.resolve({});
+
+// Les pages de l'étape 8 lisent l'API publique : on la simule (service injoignable) pour garder ces tests hors réseau.
+beforeAll(() => {
+  vi.stubGlobal('fetch', async () => {
+    throw new Error('hors ligne');
+  });
+});
+afterAll(() => vi.unstubAllGlobals());
 
 const pages: Array<[string, () => Promise<ReactElement> | ReactElement]> = [
   ['/', () => HomePage()],

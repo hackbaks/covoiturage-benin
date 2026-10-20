@@ -19,3 +19,11 @@ export const LEGAL_NAV: readonly NavItem[] = [
   { href: '/confidentialite', label: 'Confidentialité' },
   { href: '/charte', label: 'Charte du conducteur' },
 ];
+
+/** Pages d'information de l'étape 8 (pied de page). */
+export const INFO_NAV: readonly NavItem[] = [
+  { href: '/ou-nous-roulons', label: 'Où nous roulons' },
+  { href: '/mode-reservation', label: 'Mode de réservation' },
+  { href: '/regles-annulation', label: 'Règles d’annulation' },
+  { href: '/pieces-conducteurs', label: 'Pièces demandées aux conducteurs' },
+];

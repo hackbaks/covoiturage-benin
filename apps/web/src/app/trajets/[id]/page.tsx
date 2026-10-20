@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Notice } from '@/components/layout';
-import { DemoBadge, seatsLabel } from '@/components/TripCard';
-import { DEMO_COMMISSION_RATE, DEMO_TRIPS, demoCommission, findDemoTrip, formatFcfa } from '@/data/demo-trips';
+import { BookingModeBadge, DemoBadge, seatsLabel } from '@/components/TripCard';
+import { formatMoney } from '@/lib/stage8-format';
+import { DEMO_COMMISSION_RATE, DEMO_TRIPS, demoCommission, findDemoTrip } from '@/data/demo-trips';
 
 export function generateStaticParams() {
   return DEMO_TRIPS.map((t) => ({ id: t.id }));
@@ -40,6 +41,10 @@ export default async function TripDetailPage({ params }: { params: Promise<{ id:
             <dd>environ {trip.durationMinutes} minutes</dd>
             <dt>Rendez-vous</dt>
             <dd>{trip.meetingPoint}</dd>
+            <dt>Réservation</dt>
+            <dd>
+              <BookingModeBadge mode={trip.bookingMode} /> <Link href="/mode-reservation">Ce que cela change</Link>
+            </dd>
             <dt>Places</dt>
             <dd>{seatsLabel(trip.seats)}</dd>
             <dt>Véhicule</dt>
@@ -61,10 +66,10 @@ export default async function TripDetailPage({ params }: { params: Promise<{ id:
           <h2 id="reservation" style={{ fontSize: 'var(--text-h5)' }}>
             Réservation
           </h2>
-          <p className="price-line">{formatFcfa(trip.price)} par place</p>
+          <p className="price-line">{formatMoney(trip.price, trip.currencyCode)} par place</p>
           <p className="small">Prix fixé par le conducteur.</p>
           <p className="small">
-            Commission de la plateforme : affichée avant la réservation (exemple de démonstration à {Math.round(DEMO_COMMISSION_RATE * 100)} %, soit {formatFcfa(commission)}).
+            Commission de la plateforme : affichée avant la réservation (exemple de démonstration à {Math.round(DEMO_COMMISSION_RATE * 100)} %, soit {formatMoney(commission, trip.currencyCode)}).
           </p>
           <p className="small">Paiement sécurisé par Mobile Money, dans l’application.</p>
           <Link href="/telecharger" className="btn btn--primary">

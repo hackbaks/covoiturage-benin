@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { LEGAL_NAV, MAIN_NAV, SITE_NAME } from '@/lib/site';
+import { INFO_NAV, LEGAL_NAV, MAIN_NAV, SITE_NAME } from '@/lib/site';
 
 /** Pied de page sombre (surface-inverse) : liens légaux, contact, mention « Version pilote ». */
 export function Footer() {
@@ -14,6 +14,11 @@ export function Footer() {
           <h2 className="site-footer__title">Le site</h2>
           <ul className="plain-list">
             {MAIN_NAV.map((item) => (
+              <li key={item.href}>
+                <Link href={item.href}>{item.label}</Link>
+              </li>
+            ))}
+            {INFO_NAV.map((item) => (
               <li key={item.href}>
                 <Link href={item.href}>{item.label}</Link>
               </li>
