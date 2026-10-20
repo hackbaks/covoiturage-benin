@@ -2,11 +2,37 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
 import { apiErrorMessage, getDriver, httpStatus, myRecurring, myTrips, stopRecurring } from '../../src/api';
+import type { DriverProfile } from '../../src/api/types';
+import { driverStatusSummary } from '../../src/driver/dossier';
 import { formatDateTime, weekdaysLabel } from '../../src/lib/datetime';
+import { isDriverBlocked, type DriverStatus } from '../../src/lib/driver-status';
 import { TRIP_LABELS, tripTone, VERIFICATION_LABELS, verificationTone } from '../../src/lib/format';
 import { Badge, Banner, Body, Button, Card, Empty, H1, H2, Row } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { useTheme } from '../../src/ui/theme';
+
+/** `GET /drivers/me` renvoie aussi le statut calculé et la demande de complément (types complets : `DriverProfileV2`). */
+type WithStatus = { status?: DriverStatus; complementsRequested?: boolean };
+
+function DossierCard({ d }: { d: DriverProfile }) {
+  const { status, complementsRequested } = d as DriverProfile & WithStatus;
+  const blocked = isDriverBlocked(status);
+  const summary = status ? driverStatusSummary(status, complementsRequested) : null;
+  const badge = summary ? { text: summary.label, tone: summary.tone } : { text: VERIFICATION_LABELS[d.verificationStatus], tone: verificationTone(d.verificationStatus) };
+  return (
+    <>
+      <Card onPress={() => router.push((blocked ? '/driver/suspendu' : '/driver/dossier') as never)} accessibilityLabel={blocked ? 'Voir pourquoi mon compte est bloqué' : 'Voir mon dossier conducteur'}>
+        <Row wrap>
+          <H2>Mon dossier</H2>
+          <Badge text={badge.text} tone={badge.tone} />
+        </Row>
+        {!d.eligibility.eligible && d.eligibility.reasons.map((r) => <Body key={r} muted small>• {r}</Body>)}
+        {d.rejectionReason && <Banner tone="warn">{d.rejectionReason}</Banner>}
+      </Card>
+      {blocked && <Banner>Ta publication est bloquée. Ouvre le détail pour voir ce qui est à régler.</Banner>}
+    </>
+  );
+}
 
 export default function Drive() {
   const t = useTheme();
@@ -42,16 +68,9 @@ export default function Drive() {
             <Empty title="Partage tes trajets" text="Tu fais déjà un trajet régulier ? Propose tes places libres et partage les frais. Ton dossier est vérifié avant ta première publication." action={<Button title="Devenir conducteur" onPress={() => router.push('/driver/apply')} />} />
           ) : (
             <View style={{ gap: 12 }}>
-              <Card onPress={() => router.push('/driver/apply')} accessibilityLabel="Voir mon dossier conducteur">
-                <Row wrap>
-                  <H2>Mon dossier</H2>
-                  <Badge text={d.suspended ? 'Suspendu' : VERIFICATION_LABELS[d.verificationStatus]} tone={d.suspended ? 'bad' : verificationTone(d.verificationStatus)} />
-                </Row>
-                {!d.eligibility.eligible && d.eligibility.reasons.map((r) => <Body key={r} muted small>• {r}</Body>)}
-                {d.rejectionReason && <Banner tone="warn">{d.rejectionReason}</Banner>}
-              </Card>
+              <DossierCard d={d} />
 
-              <Button title="Proposer un trajet" onPress={() => router.push('/driver/trip-new')} disabled={!d.eligibility.eligible} />
+              <Button title="Proposer un trajet" onPress={() => router.push('/driver/trip-new')} disabled={!d.eligibility.eligible || isDriverBlocked((d as DriverProfile & WithStatus).status)} />
               <Button title="Mes trajets et revenus" variant="secondary" onPress={() => router.push('/driver/trips')} />
               <Button title="Mes véhicules" variant="secondary" onPress={() => router.push('/driver/vehicles')} />
               <Button title="Mes reversements" variant="secondary" onPress={() => router.push('/payouts')} />
