@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { activeFilterCount, EMPTY_FILTERS, FilterDraft, filterError, SortKey } from '../lib/search';
+import { filterToMode, MODE_FILTER_OPTIONS, modeToFilter, type ModeFilter } from '../search/mode';
 import { Toggle } from './extras';
 import { Banner, Body, Button, Card, Chips, H2, TextField } from './kit';
 
@@ -30,6 +31,8 @@ export function SearchFilters({ value, onApply }: { value: FilterDraft; onApply:
     <Card accessibilityLabel="Tri et filtres">
       <Body>Trier par</Body>
       <Chips options={SORTS} value={value.sort} onChange={(sort) => onApply({ ...value, sort })} label="Trier par" />
+      <Body>Mode de réservation</Body>
+      <Chips options={MODE_FILTER_OPTIONS} value={modeToFilter(value.bookingMode)} onChange={(m: ModeFilter) => onApply({ ...value, bookingMode: filterToMode(m) })} label="Mode de réservation" />
       <Button title={open ? 'Masquer les filtres' : count ? `Filtres (${count})` : 'Filtres'} variant="secondary" onPress={() => { setDraft(value); setOpen(!open); }} />
       {open && (
         <>

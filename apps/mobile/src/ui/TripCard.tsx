@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Pressable, View } from 'react-native';
 import { getAvailableSeats } from '../api';
+import type { SearchResultB } from '../api/stage8-passenger-b';
 import type { SearchResult } from '../api/types';
 import { formatRelativeDay, formatTime } from '../lib/datetime';
-import { compatibilityLabel, formatRating, formatXof } from '../lib/format';
+import { compatibilityLabel, formatRating } from '../lib/format';
+import { formatMoney } from '../search/money';
+import { modeBadge } from '../search/mode';
 import { VehicleThumb } from './extras';
 import { Badge, Body, Card, H2, Row } from './kit';
 import { space, useTheme } from './theme';
@@ -23,17 +26,18 @@ export function useLiveSeats(tripId: string, fallback: number): { seats: number;
 }
 
 /** Carte d'un trajet proposé : bordure fine, angles carrés, aucune ombre. */
-export function TripCard({ r, onOpen, onWhy, showWhy }: { r: SearchResult; onOpen: () => void; onWhy?: () => void; showWhy?: boolean }) {
+export function TripCard({ r, onOpen, onWhy, showWhy }: { r: SearchResultB; onOpen: () => void; onWhy?: () => void; showWhy?: boolean }) {
   const t = useTheme();
   const label = compatibilityLabel(r.score);
   const total = totalFor(r);
   const { seats, bookable } = useLiveSeats(r.tripId, r.seatsAvailable);
   const seatsRequested = r.seatsRequested ?? 1;
+  const mode = modeBadge(r.bookingMode);
   return (
     <Card>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Trajet à ${formatTime(r.departureAt)} avec ${r.driver.firstName ?? 'un conducteur'}, ${total === null ? 'prix non indiqué' : formatXof(total)}, ${seats} place${seats > 1 ? 's' : ''} restante${seats > 1 ? 's' : ''}`}
+        accessibilityLabel={`Trajet à ${formatTime(r.departureAt)} avec ${r.driver.firstName ?? 'un conducteur'}, ${total === null ? 'prix non indiqué' : formatMoney(total, r.currencyCode)}${mode ? `, ${mode.text}` : ''}, ${seats} place${seats > 1 ? 's' : ''} restante${seats > 1 ? 's' : ''}`}
         onPress={onOpen}
         style={{ gap: space.sm, minHeight: 48 }}
       >
@@ -42,7 +46,7 @@ export function TripCard({ r, onOpen, onWhy, showWhy }: { r: SearchResult; onOpe
           <Body muted>{formatRelativeDay(r.departureAt)}</Body>
           <View style={{ flex: 1 }} />
           <View style={{ alignItems: 'flex-end' }}>
-            <Body style={{ fontWeight: '700' }}>{total === null ? '—' : formatXof(total)}</Body>
+            <Body style={{ fontWeight: '700' }}>{total === null ? '—' : formatMoney(total, r.currencyCode)}</Body>
             <Body muted small>{seatsRequested > 1 ? `total pour ${seatsRequested} places` : 'par personne'}</Body>
           </View>
         </Row>
@@ -62,6 +66,7 @@ export function TripCard({ r, onOpen, onWhy, showWhy }: { r: SearchResult; onOpe
         <Row wrap>
           <Badge text={bookable ? `${seats} place${seats > 1 ? 's' : ''} restante${seats > 1 ? 's' : ''}` : 'Complet'} tone={bookable ? 'good' : 'bad'} />
           <Badge text={`${r.score} % · ${label.text}`} tone={label.tone === 'good' ? 'good' : label.tone === 'ok' ? 'warn' : 'neutral'} />
+          {mode && <Badge text={mode.text} tone={mode.tone} />}
           <Body muted small>détour {r.detourMin} min</Body>
         </Row>
       </Pressable>

@@ -376,6 +376,7 @@ describe('détail du trajet', () => {
     expect(screen.getByText('« Très ponctuelle »')).toBeTruthy();
     expect(screen.getByText('Non-fumeur')).toBeTruthy();
     expect(screen.getByText('Étapes : Calavi')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Règles d’annulation')); // ligne repliable
     expect(screen.getByText(/24 h ou plus avant le départ : annulation gratuite/)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Voir les avis'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/ratings/[userId]', params: { userId: 'd1' } });
@@ -395,7 +396,7 @@ describe('détail du trajet', () => {
     await renderWithClient(<TripDetail />);
     expect(await screen.findByText('Trajet gratuit : aucun paiement.')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Envoyer la demande'));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith({ pathname: '/booking/[id]', params: { id: 'b8' } }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith({ pathname: '/reserver/[tripId]', params: { tripId: 't1', bookingId: 'b8', status: 'PENDING', mode: '' } }));
   });
 
   it('un trajet complet n’est pas réservable (places en direct)', async () => {

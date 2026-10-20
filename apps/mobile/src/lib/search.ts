@@ -1,4 +1,5 @@
 import type { PlaceHint, PlaceSuggestion, SavedSearch } from '../api/types';
+import type { BookingMode } from './booking-mode';
 import { parseXof } from './input';
 
 export type SortKey = 'relevance' | 'price' | 'time';
@@ -12,10 +13,11 @@ export interface FilterDraft {
   vehicleColor: string;
   verifiedOnly: boolean;
   arriveBefore: string;
+  bookingMode: BookingMode | null;
   sort: SortKey;
 }
 
-export const EMPTY_FILTERS: FilterDraft = { minFare: '', maxFare: '', minRating: null, vehicleBrand: '', vehicleColor: '', verifiedOnly: false, arriveBefore: '', sort: 'relevance' };
+export const EMPTY_FILTERS: FilterDraft = { minFare: '', maxFare: '', minRating: null, vehicleBrand: '', vehicleColor: '', verifiedOnly: false, arriveBefore: '', bookingMode: null, sort: 'relevance' };
 
 /** « 08:30 » → minutes depuis minuit, ou null. */
 export function parseHm(input: string): number | null {
@@ -40,6 +42,7 @@ export interface FilterParams {
   vehicleColor?: string;
   verifiedOnly?: boolean;
   arriveBefore?: Date;
+  bookingMode?: BookingMode;
   sort?: SortKey;
 }
 
@@ -62,6 +65,7 @@ export function toFilterParams(d: FilterDraft, departAt: Date): FilterParams {
   if (d.vehicleBrand.trim()) out.vehicleBrand = d.vehicleBrand.trim();
   if (d.vehicleColor.trim()) out.vehicleColor = d.vehicleColor.trim();
   if (d.verifiedOnly) out.verifiedOnly = true;
+  if (d.bookingMode) out.bookingMode = d.bookingMode;
   const iso = d.arriveBefore.trim() ? arriveBeforeIso(d.arriveBefore, departAt) : undefined;
   if (iso) out.arriveBefore = new Date(iso);
   if (d.sort !== 'relevance') out.sort = d.sort;
@@ -69,7 +73,7 @@ export function toFilterParams(d: FilterDraft, departAt: Date): FilterParams {
 }
 
 export function activeFilterCount(d: FilterDraft): number {
-  return [d.minFare.trim(), d.maxFare.trim(), d.minRating, d.vehicleBrand.trim(), d.vehicleColor.trim(), d.verifiedOnly, d.arriveBefore.trim()].filter(Boolean).length;
+  return [d.minFare.trim(), d.maxFare.trim(), d.minRating, d.vehicleBrand.trim(), d.vehicleColor.trim(), d.verifiedOnly, d.arriveBefore.trim(), d.bookingMode].filter(Boolean).length;
 }
 
 /** Filtres enregistrés avec une recherche sauvegardée (valeurs déjà converties). */

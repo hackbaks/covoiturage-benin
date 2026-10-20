@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { apiErrorMessage, createAlert, saveSearch, searchTripsV2 } from '../src/api';
+import { apiErrorMessage, createAlert, saveSearch, searchTripsByBookingMode, searchTripsV2 } from '../src/api';
+import { parseMode } from '../src/search/mode';
 import { EMPTY_FILTERS, FilterDraft, savedFilters, searchHintKey, toFilterParams } from '../src/lib/search';
 import { Banner, Body, Button, Empty, Screen } from '../src/ui/kit';
 import { QueryView } from '../src/ui/QueryView';
@@ -10,10 +11,10 @@ import { SearchFilters } from '../src/ui/SearchFilters';
 import { TripCard } from '../src/ui/TripCard';
 
 export default function Results() {
-  const p = useLocalSearchParams<{ oLabel: string; oLat: string; oLng: string; dLabel: string; dLat: string; dLng: string; at: string; seats: string }>();
+  const p = useLocalSearchParams<{ oLabel: string; oLat: string; oLng: string; dLabel: string; dLat: string; dLng: string; at: string; seats: string; mode?: string }>();
   const qc = useQueryClient();
   const [windowMin, setWindowMin] = useState(60);
-  const [filters, setFilters] = useState<FilterDraft>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<FilterDraft>(() => ({ ...EMPTY_FILTERS, bookingMode: parseMode(p.mode) }));
   const [why, setWhy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
 
@@ -25,7 +26,8 @@ export default function Results() {
   const query = useQuery({
     queryKey: ['search', base, windowMin, filterParams],
     queryFn: async () => {
-      const res = await searchTripsV2({ ...base, windowMin, ...filterParams });
+      // Sans filtre de mode, la recherche existante est appelée telle quelle.
+      const res = filterParams.bookingMode ? await searchTripsByBookingMode({ ...base, windowMin, ...filterParams }) : await searchTripsV2({ ...base, windowMin, ...filterParams });
       for (const r of res.results) qc.setQueryData(searchHintKey(r.tripId), r);
       return res;
     },

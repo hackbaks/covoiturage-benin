@@ -9,6 +9,8 @@ import { savedSearchTitle } from '../src/lib/search';
 import { Body, Button, Card, Chips, H2, Row, Screen } from '../src/ui/kit';
 import { DateTimeField } from '../src/ui/DateTimeField';
 import { PlaceField, PlaceValue } from '../src/ui/PlaceField';
+import { filterToMode, MODE_FILTER_OPTIONS, modeToFilter, parseMode, type ModeFilter } from '../src/search/mode';
+import { BOOKING_MODE_HELP } from '../src/lib/booking-mode';
 
 export default function Search() {
   const qc = useQueryClient();
@@ -16,6 +18,8 @@ export default function Search() {
   const [destination, setDestination] = useState<PlaceValue | null>(null);
   const [departAt, setDepartAt] = useState(() => nextSlot(new Date(), 60));
   const [seats, setSeats] = useState(1);
+  const [modeFilter, setModeFilter] = useState<ModeFilter>('ALL');
+  const mode = filterToMode(modeFilter);
   const saved = useQuery({ queryKey: ['saved-searches'], queryFn: listSavedSearches });
   const remove = useMutation({
     mutationFn: (id: string) => deleteSavedSearch(id),
@@ -32,7 +36,7 @@ export default function Search() {
       params: {
         oLabel: origin.label, oLat: String(origin.location.lat), oLng: String(origin.location.lng),
         dLabel: destination.label, dLat: String(destination.location.lat), dLng: String(destination.location.lng),
-        at: departAt.toISOString(), seats: String(seats),
+        at: departAt.toISOString(), seats: String(seats), ...(mode ? { mode } : {}),
       },
     });
   }
@@ -46,7 +50,7 @@ export default function Search() {
       params: {
         oLabel: c.originLabel ?? 'Départ', oLat: String(c.origin.lat), oLng: String(c.origin.lng),
         dLabel: c.destinationLabel ?? 'Arrivée', dLat: String(c.destination.lat), dLng: String(c.destination.lng),
-        at, seats: String(c.seats),
+        at, seats: String(c.seats), ...(parseMode(c.filters?.bookingMode) ? { mode: parseMode(c.filters?.bookingMode)! } : {}),
       },
     });
   }
@@ -58,6 +62,9 @@ export default function Search() {
       <DateTimeField label="Départ souhaité" value={departAt} onChange={setDepartAt} minimum={new Date()} />
       <Body>Nombre de places</Body>
       <Chips options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))} value={seats} onChange={setSeats} label="Nombre de places" />
+      <Body>Mode de réservation</Body>
+      <Chips options={MODE_FILTER_OPTIONS} value={modeToFilter(mode)} onChange={setModeFilter} label="Mode de réservation" />
+      {mode && <Body small muted>{BOOKING_MODE_HELP[mode]}</Body>}
       <Button title="Chercher" onPress={go} disabled={!ready} />
       {!ready && <Body small muted>Choisis un lieu de départ et une destination dans les suggestions.</Body>}
 

@@ -2,9 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { apiErrorMessage, createReservation, getQuote, getReputation, getTrip } from '../../src/api';
+import type { TripB } from '../../src/api/stage8-passenger-b';
 import type { SearchResult } from '../../src/api/types';
 import { formatDateTime } from '../../src/lib/datetime';
 import { searchHintKey } from '../../src/lib/search';
+import { BookingModeSection } from '../../src/search/BookingModeSection';
+import { CancellationRules } from '../../src/search/CancellationRules';
+import { bookingHint, parseMode } from '../../src/search/mode';
 import { CompatibilityBlock, DriverBlock, PoliciesBlock, QuoteBlock, VehicleBlock } from '../../src/trips/TripDetailBlocks';
 import { Badge, Banner, Body, Button, Card, Chips, H1, H2, Row, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
@@ -29,7 +33,7 @@ export default function TripDetail() {
       await qc.invalidateQueries({ queryKey: ['reservations'] });
       // Un trajet payant attend le paiement avant d'être transmis au conducteur.
       if (b.status === 'AWAITING_PAYMENT') router.replace({ pathname: '/payment/[bookingId]', params: { bookingId: b.id } });
-      else router.replace({ pathname: '/booking/[id]', params: { id: b.id } });
+      else router.replace({ pathname: '/reserver/[tripId]', params: { tripId: id, bookingId: b.id, status: b.status, mode: parseMode((trip.data as TripB | undefined)?.bookingMode) ?? '' } });
     },
     onError: (e) => setError(apiErrorMessage(e)),
   });
@@ -39,6 +43,7 @@ export default function TripDetail() {
       <QueryView query={trip}>
         {(t) => {
           const open = t.status === 'SCHEDULED' && live.seats > 0;
+          const mode = parseMode((t as TripB).bookingMode);
           return (
             <>
               <H1>{t.originLabel} → {t.destinationLabel}</H1>
@@ -48,6 +53,7 @@ export default function TripDetail() {
                 {t.status === 'DRAFT' && <Badge text="Brouillon" tone="neutral" />}
               </Row>
 
+              <BookingModeSection mode={mode} />
               <QuoteBlock quote={quote.data} loading={quote.isPending && quote.fetchStatus !== 'idle'} />
               <CompatibilityBlock hint={hint} />
               <VehicleBlock vehicle={t.vehicle} />
@@ -61,7 +67,8 @@ export default function TripDetail() {
                 }}
               />
               {t.notes && <Card><Body>{t.notes}</Body></Card>}
-              <PoliciesBlock quote={quote.data} trip={t} />
+              <PoliciesBlock quote={undefined} trip={t} />
+              <CancellationRules fallback={quote.data?.cancellationPolicy} />
 
               {open ? (
                 <Card>
@@ -71,15 +78,11 @@ export default function TripDetail() {
                   <TextField label="Où veux-tu être pris(e) en charge ? (facultatif)" value={pickup} onChangeText={setPickup} placeholder="Carrefour, station…" maxLength={120} hint="Choisis un lieu public plutôt que ton domicile." />
                   {error && <Banner>{error}</Banner>}
                   <Button
-                    title={quote.data?.paymentRequired ? 'Continuer vers le paiement' : 'Envoyer la demande'}
+                    title={quote.data?.paymentRequired ? 'Continuer vers le paiement' : mode === 'AUTOMATIC' ? 'Réserver' : 'Envoyer la demande'}
                     onPress={() => { setError(null); book.mutate(); }}
                     loading={book.isPending}
                   />
-                  <Body small muted>
-                    {quote.data?.paymentRequired
-                      ? 'Tu paies par Mobile Money à l’étape suivante. Le montant reste en sécurité tant que le trajet n’a pas eu lieu ; le conducteur répond ensuite à ta demande.'
-                      : 'Le conducteur a un délai pour répondre ; ta place n’est confirmée qu’à son acceptation.'}
-                  </Body>
+                  <Body small muted>{bookingHint(mode, !!quote.data?.paymentRequired)}</Body>
                 </Card>
               ) : (
                 <Banner tone="warn">Ce trajet n’est plus disponible à la réservation.</Banner>
