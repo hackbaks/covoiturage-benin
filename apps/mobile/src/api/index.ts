@@ -6,4 +6,6 @@ export * from './features';
 export * from './pending';
 export * from './stage8-driver';
 export * from './stage8-trips';
-export * from './stage8-passenger';
+export * from './stage8-vehicles';
+export * from './stage8-passenger-a';
+export * from './stage8-passenger-b';
