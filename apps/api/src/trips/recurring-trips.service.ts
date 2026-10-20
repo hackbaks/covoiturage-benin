@@ -8,6 +8,7 @@ import { simplify, toLineStringEwkt } from '../maps/geo';
 import { MapsService } from '../maps/maps.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
+import { resolveBookingMode } from './booking-mode';
 import { ROAD_FACTOR, suggestFare, validateFare } from './fare';
 import { occurrencesBetween } from './recurrence';
 import { CreateRecurringTripDto } from './trips.dto';
@@ -38,6 +39,9 @@ export class RecurringTripsService {
     const country = await this.countries.getActive(owner.countryId);
     const corridorId = await this.countries.resolveCorridor(country.id, dto.origin, dto.destination, { requestedId: dto.corridorId });
 
+    const prefs = dto.bookingMode ? null : await this.prisma.userPreference.findUnique({ where: { userId }, select: { autoAccept: true } });
+    const bookingMode = resolveBookingMode(dto.bookingMode, prefs?.autoAccept);
+
     const route = await this.maps.route(dto.origin, dto.destination);
     const fareSettings = await this.settings.fare(country.id);
     const suggested = suggestFare(route.distanceM, fareSettings);
@@ -49,7 +53,7 @@ export class RecurringTripsService {
     const id = randomUUID();
     await this.prisma.$executeRaw(Prisma.sql`
       INSERT INTO "RecurringTrip" ("id","driverId","vehicleId","originLabel","destinationLabel","origin","destination","route",
-        "weekdays","departureTime","seats","maxDetourMin","active","validFrom","validUntil","suggestedFareXof","fareXof","notes","corridorId","distanceM")
+        "weekdays","departureTime","seats","maxDetourMin","active","validFrom","validUntil","suggestedFareXof","fareXof","notes","corridorId","distanceM","bookingMode")
       VALUES (${id}, ${userId}, ${dto.vehicleId}, ${dto.originLabel}, ${dto.destinationLabel},
         ST_SetSRID(ST_MakePoint(${dto.origin.lng}::float8, ${dto.origin.lat}::float8), 4326)::geography,
         ST_SetSRID(ST_MakePoint(${dto.destination.lng}::float8, ${dto.destination.lat}::float8), 4326)::geography,
@@ -57,7 +61,7 @@ export class RecurringTripsService {
         ${dto.weekdays}::int[], ${dto.departureTime}, ${dto.seats}, ${dto.maxDetourMin ?? 10}, true,
         (now() AT TIME ZONE 'UTC'),
         ${dto.validUntil ? Prisma.sql`(${dto.validUntil.toISOString()}::timestamptz AT TIME ZONE 'UTC')` : Prisma.sql`NULL`},
-        ${suggested}, ${fare}, ${dto.notes ?? null}, ${corridorId}, ${Math.round(route.distanceM)})`);
+        ${suggested}, ${fare}, ${dto.notes ?? null}, ${corridorId}, ${Math.round(route.distanceM)}, ${bookingMode}::"BookingMode")`);
 
     const generated = await this.generateForRule(id);
     return { id, generated };
@@ -118,10 +122,10 @@ export class RecurringTripsService {
       created += await this.prisma.$executeRaw(Prisma.sql`
         INSERT INTO "Trip" ("id","driverId","vehicleId","recurringId","originLabel","destinationLabel","origin","destination","route",
           "departureAt","seatsTotal","seatsAvailable","maxDetourMin","suggestedFareXof","fareXof","notes","status","preexistingDeclared",
-          "countryId","corridorId","currencyCode","distanceM","updatedAt")
+          "countryId","corridorId","currencyCode","distanceM","bookingMode","updatedAt")
         SELECT ${randomUUID()}, r."driverId", r."vehicleId", r.id, r."originLabel", r."destinationLabel", r.origin, r.destination, r.route,
           (${at.toISOString()}::timestamptz AT TIME ZONE 'UTC'), r.seats, r.seats, r."maxDetourMin", r."suggestedFareXof", r."fareXof", r.notes,
-          'SCHEDULED', true, ${country.id}, r."corridorId", ${country.currencyCode}, r."distanceM", now()
+          'SCHEDULED', true, ${country.id}, r."corridorId", ${country.currencyCode}, r."distanceM", r."bookingMode", now()
         FROM "RecurringTrip" r WHERE r.id = ${ruleId}
         ON CONFLICT ("recurringId","departureAt") DO NOTHING`);
     }

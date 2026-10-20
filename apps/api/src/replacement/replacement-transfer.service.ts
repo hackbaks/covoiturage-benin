@@ -120,6 +120,7 @@ export class ReplacementTransferService {
     const frozen = {
       commissionVersionId: commissionV.id || null,
       cancellationVersionId: cancellationV.id || null,
+      bookingModeSnapshot: trip.bookingMode,
     };
     const target = needsPayment
       ? computeAmounts(trip.fareXof ?? 0, old.seats, commissionV.policy)
@@ -178,7 +179,7 @@ export class ReplacementTransferService {
       target: Amounts | null;
       now: Date;
       userId: string;
-      frozen: { commissionVersionId: string | null; cancellationVersionId: string | null };
+      frozen: { commissionVersionId: string | null; cancellationVersionId: string | null; bookingModeSnapshot: "AUTOMATIC" | "MANUAL" };
     },
   ) {
     // 1. Verrou : un seul transfert (ou remboursement) peut clore ce dossier.
@@ -241,7 +242,7 @@ export class ReplacementTransferService {
       trip: { id: string };
       userId: string;
       now: Date;
-      frozen: { commissionVersionId: string | null; cancellationVersionId: string | null };
+      frozen: { commissionVersionId: string | null; cancellationVersionId: string | null; bookingModeSnapshot: "AUTOMATIC" | "MANUAL" };
     },
   ) {
     const data = {

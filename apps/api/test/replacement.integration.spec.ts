@@ -196,6 +196,7 @@ run('Remplacement automatique (PostGIS)', () => {
         ]);
         expect(after.commissionVersionId).toBe(before.commissionVersionId);
         expect(after.cancellationVersionId).toBe(before.cancellationVersionId);
+        expect(after.bookingModeSnapshot).toBe(x.trip2.bookingMode);
         expect(await payment(res.bookingId)).toMatchObject({ passengerPaysXof: 2000, commissionXof: 200 });
       } finally {
         await resetPolicyVersions(s.prisma);

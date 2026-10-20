@@ -8,6 +8,7 @@ import {
   IsArray,
   IsBoolean,
   IsDate,
+  IsIn,
   IsInt,
   IsLatitude,
   IsLongitude,
@@ -22,6 +23,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+import { BOOKING_MODES, BookingModeValue } from './booking-mode';
 import { TripPreferencesDto, WaypointDto, MAX_WAYPOINTS } from './trip-preferences';
 
 export class LatLngDto {
@@ -64,12 +66,16 @@ export class CreateTripDto {
   @ApiProperty({ required: false, description: 'Corridor ouvert visé ; sinon le plus proche est détecté à partir du départ et de l’arrivée' })
   @IsOptional() @IsUUID() corridorId?: string;
 
+  @ApiProperty({ required: false, enum: BOOKING_MODES, description: "Mode de réservation de ce trajet ; par défaut la préférence du conducteur (acceptation automatique ou non)" })
+  @IsOptional() @IsIn([...BOOKING_MODES]) bookingMode?: BookingModeValue;
+
   @ApiProperty({ required: false, type: [WaypointDto], description: `Étapes intermédiaires libres (${MAX_WAYPOINTS} au plus)` })
   @IsOptional() @IsArray() @ArrayMaxSize(MAX_WAYPOINTS) @ValidateNested({ each: true }) @Type(() => WaypointDto)
   waypoints?: WaypointDto[];
 }
 
 export class UpdateTripDto {
+  @IsOptional() @IsIn([...BOOKING_MODES]) bookingMode?: BookingModeValue;
   @IsOptional() @Type(() => Date) @IsDate() departureAt?: Date;
   @IsOptional() @IsInt() @Min(1) @Max(8) seats?: number;
   @IsOptional() @IsInt() @Min(0) fareXof?: number;
@@ -99,6 +105,8 @@ export class CreateRecurringTripDto {
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(300) notes?: string;
   @ApiProperty() @IsUUID() vehicleId: string;
   @ApiProperty({ required: false, description: 'Corridor ouvert visé ; sinon détecté' }) @IsOptional() @IsUUID() corridorId?: string;
+  @ApiProperty({ required: false, enum: BOOKING_MODES, description: 'Mode de réservation des occurrences ; par défaut la préférence du conducteur' })
+  @IsOptional() @IsIn([...BOOKING_MODES]) bookingMode?: BookingModeValue;
   @ApiProperty({ required: false }) @IsOptional() @Type(() => Date) @IsDate() validUntil?: Date;
   @ApiProperty() @Equals(true, { message: 'Vous devez déclarer que ce trajet était déjà prévu' }) preexistingDeclared: boolean;
 }

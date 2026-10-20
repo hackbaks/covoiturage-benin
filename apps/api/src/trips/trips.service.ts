@@ -20,6 +20,7 @@ import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
 import { TRIP_VEHICLE_SELECT, presentTripVehicle } from '../vehicles/vehicle-presenter';
 import { fareCapXof, ROAD_FACTOR, suggestFare, validateFare, validateFareCap } from './fare';
+import { resolveBookingMode } from './booking-mode';
 import { cleanPreferences } from './trip-preferences';
 import { withDerived } from './trip-rules';
 import { CreateTripDto, UpdateTripDto } from './trips.dto';
@@ -129,6 +130,9 @@ export class TripsService {
     // Le pays du conducteur donne la devise, le fuseau et les règles ; il doit être ouvert.
     const owner = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { countryId: true } });
     const country = await this.countries.getActive(owner.countryId);
+    // Mode de réservation : celui demandé pour ce trajet, sinon la préférence du conducteur (valeur par défaut des nouveaux trajets).
+    const prefs = dto.bookingMode ? null : await this.prisma.userPreference.findUnique({ where: { userId }, select: { autoAccept: true } });
+    const bookingMode = resolveBookingMode(dto.bookingMode, prefs?.autoAccept);
 
     // Un brouillon n'est soumis qu'à des validations souples : tout est revérifié à la publication.
     if (!draft) {
@@ -154,7 +158,7 @@ export class TripsService {
       await tx.$executeRaw(Prisma.sql`
       INSERT INTO "Trip" ("id","driverId","vehicleId","originLabel","destinationLabel","origin","destination","route",
         "departureAt","flexibleUntil","seatsTotal","seatsAvailable","maxDetourMin","suggestedFareXof","fareXof","notes",
-        "status","preexistingDeclared","preferences","countryId","corridorId","currencyCode","distanceM","updatedAt")
+        "status","preexistingDeclared","preferences","countryId","corridorId","currencyCode","distanceM","bookingMode","updatedAt")
       VALUES (${id}, ${userId}, ${dto.vehicleId}, ${dto.originLabel}, ${dto.destinationLabel},
         ST_SetSRID(ST_MakePoint(${dto.origin.lng}::float8, ${dto.origin.lat}::float8), 4326)::geography,
         ST_SetSRID(ST_MakePoint(${dto.destination.lng}::float8, ${dto.destination.lat}::float8), 4326)::geography,
@@ -164,7 +168,7 @@ export class TripsService {
         ${dto.seats}, ${dto.seats}, ${dto.maxDetourMin ?? 10}, ${suggested}, ${fare}, ${dto.notes ?? null},
         ${draft ? 'DRAFT' : 'SCHEDULED'}::"TripStatus", true,
         ${preferences ? Prisma.sql`${JSON.stringify(preferences)}::jsonb` : Prisma.sql`NULL`},
-        ${country.id}, ${corridorId}, ${country.currencyCode}, ${Math.round(route.distanceM)}, now())`);
+        ${country.id}, ${corridorId}, ${country.currencyCode}, ${Math.round(route.distanceM)}, ${bookingMode}::"BookingMode", now())`);
       if (dto.waypoints?.length) await this.replaceWaypoints(tx, id, dto.waypoints);
     });
 
@@ -323,6 +327,8 @@ export class TripsService {
       }
       data.fareXof = dto.fareXof;
     }
+    // Le mode se change à tout moment avant le départ : il vaut pour les NOUVELLES demandes, les demandes déjà en attente restent à décider.
+    if (dto.bookingMode !== undefined) data.bookingMode = dto.bookingMode;
     if (dto.notes !== undefined) data.notes = dto.notes;
     if (dto.maxDetourMin !== undefined) data.maxDetourMin = dto.maxDetourMin;
     if (dto.preferences !== undefined) data.preferences = (cleanPreferences(dto.preferences) ?? Prisma.DbNull) as Prisma.InputJsonValue;

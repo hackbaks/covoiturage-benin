@@ -34,7 +34,7 @@ export const hours = (h: number) => new Date(Date.now() + h * 3_600_000);
 export function makeTrip(
   s: TripServices,
   driver: { id: string; vehicleId: string },
-  o: { fare?: number; hours?: number; seats?: number; draft?: boolean; preferences?: object; waypoints?: { label: string; lat: number; lng: number }[]; originLabel?: string } = {},
+  o: { fare?: number; hours?: number; seats?: number; draft?: boolean; bookingMode?: 'AUTOMATIC' | 'MANUAL'; preferences?: object; waypoints?: { label: string; lat: number; lng: number }[]; originLabel?: string } = {},
 ) {
   return s.trips.create(driver.id, {
     originLabel: o.originLabel ?? 'Cotonou',
@@ -47,6 +47,7 @@ export function makeTrip(
     vehicleId: driver.vehicleId,
     preexistingDeclared: true,
     draft: o.draft,
+    bookingMode: o.bookingMode,
     preferences: o.preferences as never,
     waypoints: o.waypoints,
   });

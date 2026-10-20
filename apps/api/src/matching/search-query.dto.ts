@@ -34,6 +34,8 @@ export class TripSearchQueryDto {
   @IsOptional() @IsString() @MaxLength(40) vehicleBrand?: string;
   @IsOptional() @IsString() @MaxLength(40) vehicleColor?: string;
   @IsOptional() @Transform(toBool) @IsBoolean() verifiedOnly?: boolean;
+  @ApiProperty({ required: false, enum: ['AUTOMATIC', 'MANUAL'], description: 'Mode de réservation : AUTOMATIC = confirmation immédiate' })
+  @IsOptional() @IsIn(['AUTOMATIC', 'MANUAL']) bookingMode?: 'AUTOMATIC' | 'MANUAL';
   @ApiProperty({ required: false, description: "Arrivée estimée avant cette heure" })
   @IsOptional() @Type(() => Date) @IsDate() arriveBefore?: Date;
   @IsOptional() @IsIn(['relevance', 'price', 'time']) sort?: 'relevance' | 'price' | 'time';
@@ -73,6 +75,7 @@ export function toSearchParams(q: TripSearchQueryDto): SearchParams {
     vehicleBrand: q.vehicleBrand?.trim() || undefined,
     vehicleColor: q.vehicleColor?.trim() || undefined,
     verifiedOnly: q.verifiedOnly,
+    bookingMode: q.bookingMode,
     arriveBefore: q.arriveBefore,
     sort: q.sort,
   };

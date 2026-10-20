@@ -22,7 +22,7 @@ Le volet juridique, financier et d'agrément relève de professionnels : rien ic
 | 1 | Multi-pays : pays, villes, corridors, devise, fuseau, réglages par pays | **Fait** (voir `MULTI_PAYS.md`) |
 | 2 | Versionnement de la commission et de l'annulation, instantané par réservation | **Fait** (voir `REGLES_FINANCIERES_VERSIONNEES.md`) |
 | 3 | Plafond de prix configurable | **Fait**, inactif par défaut (voir `PLAFOND_DE_PRIX.md`) |
-| 4 | Mode de réservation par trajet (défaut du conducteur) | À faire |
+| 4 | Mode de réservation par trajet (défaut du conducteur) | **Fait** (voir `MODE_DE_RESERVATION.md`) |
 | 5 | Statuts conducteur du cahier ; carte grise et assurance obligatoires | À faire |
 | 6 | Suspension : annulation des trajets futurs | À faire |
 | 7 | Webhooks du prestataire, interrogation du statut, rapprochement | À faire |

@@ -87,9 +87,9 @@ run('Paiement et séquestre (PostGIS)', () => {
       expect(ledger).toMatchObject([{ type: 'PAYMENT', amountXof: 2000 }]);
     });
 
-    it('applique l’acceptation automatique du conducteur une fois payé', async () => {
+    it('applique le mode de réservation automatique du trajet une fois payé', async () => {
       const { driver, trip } = await k.trip();
-      await s.prisma.userPreference.update({ where: { userId: driver.id }, data: { autoAccept: true } });
+      await s.trips.update(driver.id, trip.id, { bookingMode: 'AUTOMATIC' });
       const { pax, booking } = await k.book(trip.id);
       await k.pay(pax, booking.id);
       expect((await s.prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe('ACCEPTED');

@@ -135,6 +135,7 @@ model UserPreference {
   allowPush      Boolean  @default(true)
   allowSms       Boolean  @default(true)
   allowEmail     Boolean  @default(false)
+  /// Valeur par défaut du mode de réservation des NOUVEAUX trajets (automatique si vrai) ; chaque trajet garde son propre mode.
   autoAccept     Boolean  @default(false)
   /// Types de notification que la personne ne souhaite pas recevoir (ex. REVIEW_REQUEST).
   mutedTypes     String[] @default([])
@@ -265,6 +266,8 @@ model RecurringTrip {
   suggestedFareXof Int?
   fareXof          Int?
   distanceM        Int?
+  /// Mode de réservation repris par chaque occurrence générée.
+  bookingMode      BookingMode                                @default(MANUAL)
   notes            String?
   maxDetourMin     Int                                        @default(10)
   active           Boolean                                    @default(true)
@@ -298,6 +301,8 @@ model Trip {
   fareXof             Int?
   /// Distance (m) de l'itinéraire au moment de la création : base unique du plafond de prix, créé, modifié ou publié.
   distanceM           Int?
+  /// Mode de réservation du trajet : AUTOMATIC = chaque demande est acceptée d'office (places permettant), MANUAL = le conducteur décide.
+  bookingMode         BookingMode                                @default(MANUAL)
   /// Devise des montants du trajet (code ISO 4217) : celle du pays à la création. Les colonnes `…Xof` portent l'unité entière de cette devise.
   currencyCode        String                                     @default("XOF")
   countryId           String                                     @default("00000000-0000-4000-8000-000000000229")
@@ -360,6 +365,8 @@ model Booking {
   decidedAt    DateTime?
   cancelledBy  String?
   completedAt  DateTime?
+  /// Mode de réservation du trajet au moment de la demande (vide pour les réservations d'avant le champ).
+  bookingModeSnapshot   BookingMode?
   /// Règles financières acceptées au moment de la demande : une modification ultérieure ne les change jamais (RM-008).
   commissionVersionId   String?
   commissionVersion     CommissionPolicyVersion?   @relation(fields: [commissionVersionId], references: [id])
@@ -959,4 +966,9 @@ model CancellationPolicyVersion {
 
   @@unique([countryId, version])
   @@index([countryId, effectiveFrom])
+}
+
+enum BookingMode {
+  AUTOMATIC
+  MANUAL
 }

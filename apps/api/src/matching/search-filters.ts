@@ -12,6 +12,8 @@ export interface SearchFilters {
   vehicleColor?: string;
   /** Conducteurs dont l'identité est vérifiée. */
   verifiedOnly?: boolean;
+  /** Mode de réservation : AUTOMATIC (confirmation immédiate) ou MANUAL (le conducteur décide). */
+  bookingMode?: 'AUTOMATIC' | 'MANUAL';
   /** Heure d'arrivée estimée au plus tard (distance de l'itinéraire / vitesse moyenne). */
   arriveBefore?: Date;
   sort?: SearchSort;
@@ -33,6 +35,7 @@ export function filterSql(f: SearchFilters): Prisma.Sql {
   if (f.vehicleBrand) parts.push(Prisma.sql`AND lower(v.brand) = lower(${f.vehicleBrand})`);
   if (f.vehicleColor) parts.push(Prisma.sql`AND lower(v.color) = lower(${f.vehicleColor})`);
   if (f.verifiedOnly) parts.push(Prisma.sql`AND u."identityStatus" = 'VERIFIED'`);
+  if (f.bookingMode) parts.push(Prisma.sql`AND t."bookingMode" = ${f.bookingMode}::"BookingMode"`);
   if (f.arriveBefore) {
     parts.push(Prisma.sql`AND (t."departureAt" + (
       ST_Length(COALESCE(t.route, ST_MakeLine(t.origin::geometry, t.destination::geometry)::geography)) / ${ARRIVAL_SPEED_M_PER_MIN}::float8

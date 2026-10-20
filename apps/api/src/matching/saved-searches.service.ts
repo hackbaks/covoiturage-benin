@@ -15,6 +15,7 @@ class SavedFiltersDto {
   @IsOptional() @IsString() @MaxLength(40) vehicleBrand?: string;
   @IsOptional() @IsString() @MaxLength(40) vehicleColor?: string;
   @IsOptional() @IsBoolean() verifiedOnly?: boolean;
+  @IsOptional() @IsIn(['AUTOMATIC', 'MANUAL']) bookingMode?: 'AUTOMATIC' | 'MANUAL';
   @IsOptional() @IsIn(['relevance', 'price', 'time']) sort?: 'relevance' | 'price' | 'time';
 }
 

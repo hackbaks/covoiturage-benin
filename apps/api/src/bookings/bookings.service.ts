@@ -49,7 +49,8 @@ export class BookingsService {
     const status = needsPayment ? 'AWAITING_PAYMENT' : 'PENDING';
     // Les règles en vigueur à cet instant sont celles que le passager voit et accepte : elles sont figées sur la réservation.
     const [commissionV, cancellationV] = await Promise.all([this.settings.commissionVersion(trip.countryId, now), this.settings.cancellationVersion(trip.countryId, now)]);
-    const frozen = { commissionVersionId: commissionV.id || null, cancellationVersionId: cancellationV.id || null };
+    // Le mode du trajet est aussi copié : la demande est traitée selon le mode annoncé au passager à cet instant.
+    const frozen = { commissionVersionId: commissionV.id || null, cancellationVersionId: cancellationV.id || null, bookingModeSnapshot: trip.bookingMode };
     const existing = await this.prisma.booking.findUnique({ where: { tripId_passengerId: { tripId: trip.id, passengerId: userId } } });
 
     let booking;
@@ -92,7 +93,7 @@ export class BookingsService {
     const booking = await this.prisma.booking.findUniqueOrThrow({
       where: { id: bookingId },
       include: {
-        trip: { select: { driverId: true, driver: { select: { user: { select: { preferences: { select: { autoAccept: true } } } } } } } },
+        trip: { select: { driverId: true, bookingMode: true } },
         passenger: { select: { firstName: true } },
       },
     });
@@ -104,7 +105,7 @@ export class BookingsService {
       `booking-requested:${event.id}`,
     );
 
-    if (booking.trip.driver.user.preferences?.autoAccept) {
+    if ((booking.bookingModeSnapshot ?? booking.trip.bookingMode) === 'AUTOMATIC') {
       try {
         return await this.accept(booking.trip.driverId, bookingId, now);
       } catch {
