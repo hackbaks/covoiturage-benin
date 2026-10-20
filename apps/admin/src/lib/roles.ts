@@ -25,6 +25,9 @@ export const NAV: NavItem[] = [
   { href: '/users', label: 'Utilisateurs', roles: ['SUPPORT', 'MODERATION', 'VERIFICATION'] },
   { href: '/identity', label: 'Vérification d’identité', roles: ['VERIFICATION'] },
   { href: '/vehicles', label: 'Véhicules à vérifier', roles: ['VERIFICATION'] },
+  { href: '/documents/pending', label: 'Pièces à examiner', roles: ['VERIFICATION', 'SUPPORT'] },
+  { href: '/vehicles/blocked', label: 'Véhicules bloqués', roles: ['VERIFICATION', 'SUPPORT'] },
+  { href: '/trips/suspension-cancelled', label: 'Trajets annulés', roles: ['MODERATION', 'SUPPORT'] },
   { href: '/trips', label: 'Trajets', roles: ['SUPPORT', 'MODERATION', 'FINANCE'] },
   { href: '/finance', label: 'Finance', roles: ['FINANCE'] },
   { href: '/incidents', label: 'Incidents', roles: ['SUPPORT', 'MODERATION', 'FINANCE'] },
@@ -38,6 +41,11 @@ export const NAV: NavItem[] = [
   { href: '/security', label: 'Sécurité des transactions', roles: ['FINANCE', 'SUPPORT'] },
   { href: '/exports', label: 'Exports', roles: ['SUPPORT', 'FINANCE'] },
   { href: '/settings', label: 'Paramètres', roles: [] },
+  // Étape 8 : configuration multi-pays (super-administrateur seulement).
+  { href: '/pays', label: 'Pays', roles: [] },
+  { href: '/corridors', label: 'Corridors', roles: [] },
+  { href: '/reglages-pays', label: 'Réglages par pays', roles: [] },
+  { href: '/pieces-exigees', label: 'Pièces exigées', roles: [] },
   { href: '/roles', label: 'Administrateurs', roles: [] },
   { href: '/audit', label: "Journal d'audit", roles: [] },
 ];

@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { SubmitButton } from '@/components/SubmitButton';
+import { ChangeSummary, PolicyMetaFields } from '@/components/Stage8ConfigForms';
 import { formatXof } from '@/lib/format';
+import { describeCommission, describeTiers } from '@/lib/stage8-config-logic';
 import {
   COMMISSION_MODE_LABELS, COMMISSION_PAYER_LABELS, MAX_PERCENT_COMMISSION, MAX_TIERS,
   previewAmounts, previewRefund, validateCancellationPolicy, validateCommissionPolicy,
@@ -63,6 +65,12 @@ export function CommissionForm({ initial, action }: { initial: CommissionPolicy;
         <label>Places<input type="number" min={1} max={8} value={seats} onChange={(e) => setSeats(e.target.value)} /></label>
       </fieldset>
       <CommissionPreview policy={policy} priceXof={toNumber(price)} seats={toNumber(seats)} />
+      <ChangeSummary
+        before={describeCommission(initial)}
+        after={invalid ? 'saisie incomplète' : describeCommission(policy)}
+        unchanged={!invalid && policy.mode === initial.mode && policy.value === initial.value && policy.chargedTo === initial.chargedTo}
+      />
+      <PolicyMetaFields />
       <p className="muted small">S’applique aux nouveaux paiements ; les paiements déjà encaissés gardent leur commission. {`Pourcentage plafonné à ${MAX_PERCENT_COMMISSION} %.`}</p>
       <div><SubmitButton variant="primary" confirm="Modifier la commission ? Elle s’applique aux nouveaux paiements et sera enregistrée dans le journal d’audit." >Enregistrer la commission</SubmitButton>{invalid && <span className="field-error"> {invalid}</span>}</div>
     </form>
@@ -110,6 +118,12 @@ export function CancellationForm({ initial, action }: { initial: CancellationPol
         <label>Heures avant le départ<input type="number" min={0} step="any" value={hours} onChange={(e) => setHours(e.target.value)} /></label>
       </fieldset>
       <CancellationPreview policy={policy} paidXof={toNumber(paid)} hours={toNumber(hours)} />
+      <ChangeSummary
+        before={describeTiers(initial.tiers)}
+        after={validateCancellationPolicy(policy) ? 'saisie incomplète' : describeTiers(parsed)}
+        unchanged={!validateCancellationPolicy(policy) && describeTiers(parsed) === describeTiers(initial.tiers)}
+      />
+      <PolicyMetaFields />
       <p className="muted small">Un départ annulé par le conducteur donne toujours un remboursement intégral, quelle que soit cette grille.</p>
       <div><SubmitButton variant="primary" confirm="Modifier la politique d’annulation ? Elle s’applique aux prochaines annulations et sera enregistrée dans le journal d’audit.">Enregistrer la politique</SubmitButton></div>
     </form>

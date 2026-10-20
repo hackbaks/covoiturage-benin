@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { BarChart } from '@/components/BarChart';
 import { Card, KeyValue, StatusBadge, Table } from '@/components/ui';
 import { AUDIT_ACTION_LABELS, flowBars, payoutCount, payoutTotal, statusBars, summaryCount, type AuditEntry, type FinanceSummary, type LedgerEntry } from '@/lib/finance';
+import { FrozenRulesView } from '@/components/Stage8ConfigViews';
 import { LEDGER_LABELS, formatDateTime, formatXof, label } from '@/lib/format';
 
 function Stat({ title, value, hint }: { title: string; value: React.ReactNode; hint?: string }) {
@@ -109,13 +110,19 @@ export interface PaymentDetail {
   driverNetXof: number;
   refundedXof: number;
   payerPhoneMasked?: string | null;
+  /** Devise du paiement (colonne `currencyCode`). */
+  currencyCode?: string | null;
+  /** Règles figées de la réservation : renvoyées seulement si l'API les expose (voir rapport d'étape 8). */
+  commissionVersion?: number | null;
+  cancellationVersion?: number | null;
+  bookingMode?: string | null;
   createdAt: string;
   heldAt: string | null;
   payerId: string;
   driverId: string;
   refunds: { id: string; amountXof: number; status: string; reason: string | null; createdAt: string; processedAt: string | null }[];
   payout: { id: string; amountXof: number; status: string; scheduledFor: string | null; paidAt: string | null } | null;
-  booking: { id: string; seats: number; status: string; trip: { id: string; originLabel: string; destinationLabel: string; departureAt: string; fareXof: number | null } };
+  booking: { id: string; seats: number; status: string; bookingModeSnapshot?: string | null; commissionVersion?: number | null; cancellationVersion?: number | null; trip: { id: string; originLabel: string; destinationLabel: string; departureAt: string; fareXof: number | null } };
 }
 
 export function PaymentDetailView({ p }: { p: PaymentDetail }) {
@@ -149,6 +156,10 @@ export function PaymentDetailView({ p }: { p: PaymentDetail }) {
             ['Reste remboursable', formatXof(Math.max(p.passengerPaysXof - p.refundedXof, 0))],
           ]}
         />
+      </Card>
+      <Card title="Règles figées de cette réservation">
+        <FrozenRulesView rules={{ currencyCode: p.currencyCode, commissionVersion: p.commissionVersion ?? p.booking.commissionVersion, cancellationVersion: p.cancellationVersion ?? p.booking.cancellationVersion, bookingMode: p.bookingMode ?? p.booking.bookingModeSnapshot }} />
+        <p className="muted small">Ces règles sont celles de la version acceptée à la réservation ; une modification ultérieure ne les change pas.</p>
       </Card>
       <Card title="Remboursements">
         <Table head={['Date', 'Montant', 'Statut', 'Motif']} empty={p.refunds.length === 0}>

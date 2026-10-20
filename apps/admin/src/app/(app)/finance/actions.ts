@@ -7,6 +7,15 @@ import {
   commissionFromForm, payoutDelayFromForm, tiersFromForm, validateCancellationPolicy, validateCommissionPolicy, validatePayoutDelay,
 } from '@/lib/money';
 import { REASON_RULES, readReason } from '@/lib/reason';
+import { parseEffectiveFrom } from '@/lib/stage8-config-logic';
+
+/** Motif (obligatoire) et date d'effet (facultative) d'une nouvelle version de règles financières. */
+function versionMeta(formData: FormData): { reason: string; effectiveFrom?: string } {
+  const reason = readReason(formData, REASON_RULES.review);
+  const when = parseEffectiveFrom(String(formData.get('effectiveFrom') ?? ''));
+  if (when.error) throw new Error(when.error);
+  return { reason, ...(when.iso ? { effectiveFrom: when.iso } : {}) };
+}
 
 const fail = (error: string, to: string) => finish({ ok: false, status: 400, data: null, error }, '', to);
 
@@ -53,8 +62,14 @@ export async function saveCommission(formData: FormData) {
   const policy = commissionFromForm(formData);
   const error = validateCommissionPolicy(policy);
   if (error) return fail(error, '/finance/settings');
-  const r = await api(EP.setCommission, { method: 'PUT', body: policy });
-  return finish(r, 'Commission enregistrée : elle s’applique aux nouveaux paiements.', '/finance/settings');
+  let meta;
+  try {
+    meta = versionMeta(formData);
+  } catch (e) {
+    return fail((e as Error).message, '/finance/settings');
+  }
+  const r = await api(EP.setCommission, { method: 'PUT', body: { ...policy, ...meta } });
+  return finish(r, 'Nouvelle version de la commission enregistrée : elle s’applique aux nouvelles réservations, les existantes gardent leurs règles.', r.ok ? '/finance/commission/versions' : '/finance/settings');
 }
 
 export async function saveCancellation(formData: FormData) {
@@ -66,8 +81,14 @@ export async function saveCancellation(formData: FormData) {
   }
   const error = validateCancellationPolicy({ tiers });
   if (error) return fail(error, '/finance/settings');
-  const r = await api(EP.setCancellation, { method: 'PUT', body: { tiers } });
-  return finish(r, 'Politique d’annulation enregistrée.', '/finance/settings');
+  let meta;
+  try {
+    meta = versionMeta(formData);
+  } catch (e) {
+    return fail((e as Error).message, '/finance/settings');
+  }
+  const r = await api(EP.setCancellation, { method: 'PUT', body: { tiers, ...meta } });
+  return finish(r, 'Nouvelle version de la politique d’annulation enregistrée : les réservations existantes gardent leurs règles.', r.ok ? '/finance/annulation/versions' : '/finance/settings');
 }
 
 export async function savePayoutSchedule(formData: FormData) {
