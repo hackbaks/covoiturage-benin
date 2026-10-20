@@ -1,11 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, Share, View } from 'react-native';
-import { acceptBooking, apiErrorMessage, completeTrip, getTrip, markNoShow, rejectBooking, shareTrip, startTrip, tripBookings } from '../../../src/api';
+import { acceptBooking, apiErrorMessage, completeTrip, getTrip, markNoShow, rejectBooking, shareTrip, startTrip, tripBookings, type TripV3 } from '../../../src/api';
 import { useTripTracking } from '../../../src/driver/useTripTracking';
 import { formatDateTime } from '../../../src/lib/datetime';
-import { BOOKING_LABELS, bookingTone, displayName, formatXof, TRIP_LABELS, tripTone } from '../../../src/lib/format';
-import { Badge, Banner, Body, Button, Card, H1, H2, Row, Screen } from '../../../src/ui/kit';
+import { bookingModeLabel } from '../../../src/lib/booking-mode';
+import { formatXof, TRIP_LABELS, tripTone } from '../../../src/lib/format';
+import { BookingCard, SeatsBlock } from '../../../src/trips/DriverTripBlocks';
+import { othersOf, pendingOf } from '../../../src/trips/driverTrip';
+import { formatMoney } from '../../../src/trips/policy';
+import { Badge, Banner, Body, Button, H1, H2, Row, Screen } from '../../../src/ui/kit';
 import { QueryView } from '../../../src/ui/QueryView';
 
 export default function DriverTrip() {
@@ -41,14 +45,20 @@ export default function DriverTrip() {
   return (
     <Screen>
       <QueryView query={trip}>
-        {(t) => (
+        {(t0) => {
+          const t = t0 as TripV3;
+          const manual = t.bookingMode === 'MANUAL';
+          return (
           <>
             <Row wrap>
               <Badge text={TRIP_LABELS[t.status]} tone={tripTone(t.status)} />
+              {t.bookingMode && <Badge text={bookingModeLabel(t.bookingMode)} tone="neutral" />}
             </Row>
             <H1>{t.originLabel} → {t.destinationLabel}</H1>
             <Body>{formatDateTime(t.departureAt)}</Body>
-            <Body muted>{t.seatsTotal - t.seatsAvailable}/{t.seatsTotal} place(s) réservée(s) · {t.fareXof === 0 ? 'gratuit' : `${formatXof(t.fareXof)} par personne`}</Body>
+            <Body muted>{t.fareXof === 0 ? 'Gratuit' : `${t.currencyCode ? formatMoney(t.fareXof ?? 0, t.currencyCode) : formatXof(t.fareXof)} par personne`}</Body>
+            {t.vehicle && <Body muted>{t.vehicle.brand} {t.vehicle.model}{t.vehicle.plate ? ` · ${t.vehicle.plate}` : ''}</Body>}
+            <SeatsBlock trip={t} />
 
             {t.status === 'IN_PROGRESS' && (
               <Banner tone={tracking === 'on' ? 'good' : 'warn'}>
@@ -59,38 +69,37 @@ export default function DriverTrip() {
               </Banner>
             )}
 
-            <H2>Demandes et passagers</H2>
             <QueryView query={bookings}>
-              {(list) =>
-                list.length === 0 ? (
-                  <Body muted>Aucune demande pour l’instant.</Body>
-                ) : (
-                  <View style={{ gap: 12 }}>
-                    {list.map((b) => (
-                      <Card key={b.id}>
-                        <Row wrap>
-                          <Body style={{ fontWeight: '700' }}>{displayName(b.passenger, 'Passager')}</Body>
-                          <Badge text={BOOKING_LABELS[b.status]} tone={bookingTone(b.status)} />
-                        </Row>
-                        <Body muted>{b.seats} place{b.seats > 1 ? 's' : ''}{b.pickupLabel ? ` · prise en charge : ${b.pickupLabel}` : ''}</Body>
-                        {b.status === 'PENDING' && (
-                          <Row>
-                            <View style={{ flex: 1 }}><Button title="Accepter" onPress={() => run.mutate(() => acceptBooking(b.id))} loading={run.isPending} /></View>
-                            <View style={{ flex: 1 }}><Button title="Refuser" variant="secondary" onPress={() => confirm('Refuser cette demande ?', 'Le passager sera prévenu.', () => rejectBooking(b.id))} /></View>
-                          </Row>
-                        )}
-                        {(b.status === 'PENDING' || b.status === 'ACCEPTED') && (
-                          <Button title="Messages" variant="secondary" onPress={() => router.push({ pathname: '/chat/[bookingId]', params: { bookingId: b.id } })} />
-                        )}
-                        {b.status === 'ACCEPTED' && t.status === 'SCHEDULED' && (
-                          <Button title="Passager absent" variant="secondary" onPress={() => confirm('Signaler l’absence ?', 'À utiliser si la personne ne s’est pas présentée.', () => markNoShow(b.id))} />
-                        )}
-                        <Button title="Signaler" variant="secondary" onPress={() => router.push({ pathname: '/report', params: { bookingId: b.id, tripId: t.id, targetId: b.passenger.id } })} />
-                      </Card>
-                    ))}
-                  </View>
-                )
-              }
+              {(list) => {
+                const pending = pendingOf(list);
+                const others = othersOf(list);
+                const card = (b: (typeof list)[number]) => (
+                  <BookingCard
+                    key={b.id}
+                    booking={b}
+                    tripStatus={t.status}
+                    tripId={t.id}
+                    busy={run.isPending}
+                    onAccept={() => run.mutate(() => acceptBooking(b.id))}
+                    onReject={() => confirm('Refuser cette demande ?', 'Le passager sera prévenu.', () => rejectBooking(b.id))}
+                    onNoShow={() => confirm('Signaler l’absence ?', 'À utiliser si la personne ne s’est pas présentée.', () => markNoShow(b.id))}
+                  />
+                );
+                return (
+                  <>
+                    {(manual || pending.length > 0) && (
+                      <>
+                        <H2>{`Demandes en attente${pending.length ? ` (${pending.length})` : ''}`}</H2>
+                        {pending.length === 0 ? <Body muted>Aucune demande en attente.</Body> : <View style={{ gap: 12 }}>{pending.map(card)}</View>}
+                      </>
+                    )}
+                    <H2>Passagers</H2>
+                    {others.length === 0 && pending.length === 0 && <Body muted>Aucune demande pour l’instant.</Body>}
+                    {others.length === 0 && pending.length > 0 && <Body muted>Aucun passager confirmé pour l’instant.</Body>}
+                    {others.length > 0 && <View style={{ gap: 12 }}>{others.map(card)}</View>}
+                  </>
+                );
+              }}
             </QueryView>
 
             {t.status === 'SCHEDULED' && (
@@ -109,7 +118,8 @@ export default function DriverTrip() {
               </>
             )}
           </>
-        )}
+          );
+        }}
       </QueryView>
     </Screen>
   );

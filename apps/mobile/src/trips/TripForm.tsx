@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { TripPreferences, Vehicle } from '../api/types';
+import { BOOKING_MODE_HELP, BOOKING_MODE_LABEL, type BookingMode } from '../lib/booking-mode';
+import { SegmentedControl } from '../ui/components';
 import { CheckRow } from '../ui/CheckRow';
 import { DateTimeField } from '../ui/DateTimeField';
 import { Banner, Body, Button, Chips, H2, TextField } from '../ui/kit';
@@ -8,6 +10,8 @@ import { nextSlot, WEEKDAYS } from '../lib/datetime';
 import { Toggle } from '../ui/extras';
 import { FarePreview } from './FarePreview';
 import { PreferencesEditor } from './PreferencesEditor';
+import { corridorLabel, corridorSelector, currencyLabel, formatMoney, knownFareCap } from './policy';
+import { useTripPolicy } from './useTripPolicy';
 import type { TripFormState } from './payload';
 
 const MAX_WAYPOINTS = 5;
@@ -19,6 +23,13 @@ export interface TripFormInitial {
   fare?: string;
   notes?: string;
   preferences?: TripPreferences;
+  /** Mode actuel du trajet (modification). */
+  bookingMode?: BookingMode | null;
+  /** Pays et corridor du trajet existant (modification) : le corridor se lit, il ne change pas. */
+  countryId?: string | null;
+  corridorId?: string | null;
+  /** Places déjà réservées (modification). */
+  reservedSeats?: number;
 }
 
 interface Props {
@@ -27,12 +38,14 @@ interface Props {
   initial?: TripFormInitial;
   error: string | null;
   busy: boolean;
+  /** Erreur de dépassement du plafond (réponse FARE_ABOVE_CAP) : affichée sous le champ prix, avec le plafond renvoyé par l'API. */
+  fareError?: { message: string; capXof: number | null } | null;
   /** Création : brouillon ou publication. Modification : enregistrement (draft = false). */
   onSubmit: (state: TripFormState, draft: boolean) => void;
 }
 
 /** Formulaire de trajet (création ou modification) : prix libre, aperçu de la commission, préférences, étapes. */
-export function TripForm({ mode, vehicles, initial, error, busy, onSubmit }: Props) {
+export function TripForm({ mode, vehicles, initial, error, busy, fareError, onSubmit }: Props) {
   const [origin, setOrigin] = useState<PlaceValue | null>(null);
   const [destination, setDestination] = useState<PlaceValue | null>(null);
   const [departureAt, setDepartureAt] = useState(() => initial?.departureAt ?? nextSlot(new Date(), 60));
@@ -46,12 +59,20 @@ export function TripForm({ mode, vehicles, initial, error, busy, onSubmit }: Pro
   const [declared, setDeclared] = useState(mode === 'edit');
   const [regular, setRegular] = useState(false);
   const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
+  // Défaut : confirmation immédiate. La préférence « acceptation automatique » du conducteur n'est pas exposée par l'API.
+  const [bookingMode, setBookingMode] = useState<BookingMode>(initial?.bookingMode ?? 'AUTOMATIC');
+  const [corridorId, setCorridorId] = useState<string>(initial?.corridorId ?? '');
+  const { country, policy, corridors } = useTripPolicy(initial?.countryId);
+  const selector = corridorSelector(corridors);
+  const corridor = corridors?.find((c) => c.id === corridorId);
+  const cap = knownFareCap(policy, corridor, fareError?.capXof);
+  const currency = currencyLabel(country?.currencyCode);
 
   const vehicle = vehicles.find((v) => v.id === (vehicleId ?? vehicles[0]?.id));
   const seatChoices = Math.min(6, vehicle?.seats ?? 6);
 
   const state = (): TripFormState => ({
-    origin, destination, departureAt, vehicle: vehicle ? { id: vehicle.id, seats: vehicle.seats } : undefined, seats, detour, fare, notes, preferences,
+    origin, destination, departureAt, vehicle: vehicle ? { id: vehicle.id, seats: vehicle.seats } : undefined, seats, detour, fare, notes, preferences, bookingMode, corridorId: corridorId || null,
     waypoints: waypoints.filter((w): w is PlaceValue => w !== null), declared, regular, weekdays,
   });
 
@@ -88,20 +109,51 @@ export function TripForm({ mode, vehicles, initial, error, busy, onSubmit }: Pro
         </>
       )}
 
+      {mode === 'create' && selector.visible && corridors && (
+        <>
+          <H2>Corridor</H2>
+          <Chips
+            label="Corridor"
+            options={[{ value: '', label: 'Détection automatique' }, ...corridors.map((c) => ({ value: c.id, label: corridorLabel(c) }))]}
+            value={corridorId}
+            onChange={setCorridorId}
+          />
+          <Body small muted>Sans choix, l’application retient le corridor le plus proche de ton départ et de ton arrivée.</Body>
+        </>
+      )}
+      {mode === 'edit' && initial?.corridorId && corridors?.find((c) => c.id === initial.corridorId) && (
+        <Body muted>Corridor : {corridorLabel(corridors.find((c) => c.id === initial.corridorId)!)}</Body>
+      )}
+
+      <H2>Mode de réservation</H2>
+      <SegmentedControl<BookingMode>
+        label="Mode de réservation"
+        options={(['AUTOMATIC', 'MANUAL'] as const).map((m) => ({ value: m, label: BOOKING_MODE_LABEL[m] }))}
+        value={bookingMode}
+        onChange={setBookingMode}
+      />
+      <Body small muted>{BOOKING_MODE_HELP[bookingMode]}</Body>
+      {mode === 'edit' && <Body small muted>Le changement vaut pour les nouvelles demandes : les réservations déjà acceptées gardent leur mode.</Body>}
+
       <H2>Places proposées</H2>
       <Chips options={Array.from({ length: seatChoices }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} value={seats} onChange={setSeats} label="Places proposées" />
+      {mode === 'edit' && (initial?.reservedSeats ?? 0) > 0 && (
+        <Body small muted>Déjà réservées : {initial?.reservedSeats} place{(initial?.reservedSeats ?? 0) > 1 ? 's' : ''}. Tu ne peux pas descendre en dessous.</Body>
+      )}
 
       <H2>Détour accepté</H2>
       <Chips options={[5, 10, 15, 20].map((n) => ({ value: n, label: `${n} min` }))} value={detour} onChange={setDetour} label="Détour accepté" />
 
       <TextField
-        label="Prix par passager (FCFA)"
+        label={`Prix par passager (${currency})`}
         value={fare}
         onChangeText={setFare}
         keyboardType="number-pad"
         placeholder="0 pour un trajet gratuit"
-        hint="Tu fixes le prix librement, sans minimum ni maximum. 0 = trajet gratuit."
+        error={fareError?.message ?? null}
+        hint={policy?.enabled ? 'Un maximum peut s’appliquer à ce trajet. 0 = trajet gratuit.' : 'Tu fixes le prix librement, sans minimum ni maximum. 0 = trajet gratuit.'}
       />
+      {cap !== null && <Body small muted>Maximum autorisé : {formatMoney(cap, country?.currencyCode)}</Body>}
       <FarePreview fare={fare} />
 
       <TextField label="Précisions (facultatif)" value={notes} onChangeText={setNotes} multiline maxLength={300} placeholder="Point de rendez-vous, bagages…" />

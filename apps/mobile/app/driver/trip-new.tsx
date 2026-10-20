@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { apiErrorMessage, createRecurring, createTripV2, getDriver } from '../../src/api';
+import { apiErrorMessage, createRecurring, createTripV2, getDriver, type FareCapRejection } from '../../src/api';
 import { toWallClock } from '../../src/lib/datetime';
+import { fareCapRejection } from '../../src/trips/policy';
 import { buildNewTrip } from '../../src/trips/payload';
 import { TripForm } from '../../src/trips/TripForm';
 import { Banner, Button, Screen } from '../../src/ui/kit';
@@ -17,12 +18,14 @@ export default function TripNew() {
   const driver = useQuery({ queryKey: ['driver'], queryFn: getDriver });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fareError, setFareError] = useState<FareCapRejection | null>(null);
 
   async function submit(state: Parameters<typeof buildNewTrip>[0], draft: boolean) {
     const built = buildNewTrip(state, draft);
     if (!built.ok) return setError(built.error);
     setBusy(true);
     setError(null);
+    setFareError(null);
     try {
       if (state.regular) {
         // Un trajet régulier n'accepte ni brouillon, ni préférences, ni étapes (contrat de l'API).
@@ -40,7 +43,10 @@ export default function TripNew() {
       void qc.invalidateQueries({ queryKey: ['driver-trips'] });
       router.replace(draft ? '/driver/trips' : { pathname: '/driver/trip/[id]', params: { id: trip.id } });
     } catch (e) {
-      setError(apiErrorMessage(e));
+      // Dépassement du plafond : message de l'API sous le champ prix ; toute autre erreur reste en bandeau.
+      const cap = fareCapRejection(e);
+      if (cap) setFareError(cap);
+      else setError(apiErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -56,7 +62,7 @@ export default function TripNew() {
               <Button title="Ajouter un véhicule" onPress={() => router.push('/driver/vehicle-new')} />
             </>
           ) : (
-            <TripForm mode="create" vehicles={d.vehicles} error={error} busy={busy} onSubmit={submit} />
+            <TripForm mode="create" vehicles={d.vehicles} error={error} fareError={fareError} busy={busy} onSubmit={submit} />
           )
         }
       </QueryView>
