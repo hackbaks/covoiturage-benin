@@ -2,14 +2,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Image, View } from 'react-native';
-import { addVehiclePhotos, apiErrorMessage, getVehicle, removeVehiclePhoto, updateVehicle, vehiclePhotoUploadUrl, vehicleVerification } from '../../../src/api';
+import { addVehiclePhotos, apiErrorMessage, DRIVER_VEHICLES_KEY, getDriverForVehicles, getVehicle, removeVehiclePhoto, updateVehicle, vehiclePhotoUploadUrl, vehicleVerification } from '../../../src/api';
 import type { VehicleDetail } from '../../../src/api/types';
 import { isLocalError, pickImage, uploadImage } from '../../../src/lib/files';
 import { vehicleError } from '../../../src/lib/input';
 import { VEHICLE_VERIFICATION_LABELS, vehicleTone } from '../../../src/lib/labels';
+import { StatusPill } from '../../../src/ui/components';
 import { Badge, Banner, Body, Button, Card, Chips, H1, H2, Row, Screen, TextField } from '../../../src/ui/kit';
 import { QueryView } from '../../../src/ui/QueryView';
 import { cardRadius, space, useTheme } from '../../../src/ui/theme';
+import { DocumentDeposit } from '../../../src/vehicles/DocumentDeposit';
+import { DEFAULT_VEHICLE_REQUIREMENTS, VEHICLE_STATE_LABEL, VEHICLE_STATE_TONE } from '../../../src/vehicles/state';
+import { buildVehicleViews } from '../../../src/vehicles/views';
 
 export const MAX_PHOTOS = 5;
 
@@ -111,6 +115,33 @@ function Editor({ v, onChanged }: { v: VehicleDetail; onChanged: () => void }) {
   );
 }
 
+/** État du véhicule et pièces à corriger : chaque pièce à déposer a son formulaire. */
+function VehicleFixes({ vehicleId, onChanged }: { vehicleId: string; onChanged: () => void }) {
+  const driver = useQuery({ queryKey: DRIVER_VEHICLES_KEY, queryFn: getDriverForVehicles });
+  if (!driver.data) return null;
+  const view = buildVehicleViews(driver.data).find((x) => x.vehicle.id === vehicleId);
+  if (!view) return null;
+  const req = driver.data.requiredDocuments ?? DEFAULT_VEHICLE_REQUIREMENTS;
+  return (
+    <>
+      <StatusPill text={VEHICLE_STATE_LABEL[view.state]} tone={VEHICLE_STATE_TONE[view.state]} dot />
+      {view.state === 'BLOCKED' && <Banner>{view.vehicle.verification === 'REJECTED' ? 'Ce véhicule a été refusé.' : 'Ton compte conducteur est bloqué : ce véhicule ne peut pas servir à publier.'}</Banner>}
+      {view.state === 'INACTIVE' && <Banner tone="warn">Ce véhicule est désactivé : réactive-le pour publier un trajet.</Banner>}
+      {view.issues.length > 0 && <H2>À corriger</H2>}
+      {view.issues.map((issue) =>
+        issue.needsUpload ? (
+          <View key={issue.type} style={{ gap: space.xs }}>
+            <Banner tone={issue.kind === 'EXPIRED' ? 'bad' : 'warn'}>{`${issue.label} ${issue.problem}`}</Banner>
+            <DocumentDeposit vehicleId={vehicleId} issue={issue} expiryRequired={req.expiryRequired.includes(issue.type)} onDone={onChanged} />
+          </View>
+        ) : (
+          <Banner key={issue.type} tone="warn">{`${issue.label} ${issue.problem}. ${issue.fix}`}</Banner>
+        ),
+      )}
+    </>
+  );
+}
+
 /** Détail et modification d'un véhicule : photos (1 à 5), statut de vérification, plaque figée une fois vérifié. */
 export default function VehicleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -129,6 +160,7 @@ export default function VehicleScreen() {
         {(v) => (
           <>
             <H1>{v.brand} {v.model}</H1>
+            <VehicleFixes vehicleId={v.id} onChanged={changed} />
             {status.data && status.data.photoCount === 0 && <Banner tone="warn">Ajoute au moins une photo pour faciliter la vérification.</Banner>}
             <Editor key={`${v.verification}-${v.photos.length}`} v={v} onChanged={changed} />
           </>
