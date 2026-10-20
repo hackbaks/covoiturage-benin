@@ -40,7 +40,7 @@ Chaque écriture est journalisée (`COUNTRY_*`, `CITY_*`, `CORRIDOR_*`, `COUNTRY
 
 ## 4. Réglages lus par pays aujourd'hui
 
-`fare`, `limits.tripsPer24h`, `booking.responseHours`, `vehicles.requireVerified`, `payments.enabled`, `corridors.required`, `corridors.radiusKm`.
+`fare`, `fare.cap`, `limits.tripsPer24h`, `booking.responseHours`, `vehicles.requireVerified`, `payments.enabled`, `corridors.required`, `corridors.radiusKm`.
 
 La commission et le barème d'annulation sont **par pays et versionnés** (voir `REGLES_FINANCIERES_VERSIONNEES.md`). Le délai de reversement reste global.
 

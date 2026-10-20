@@ -13,6 +13,11 @@ export const SETTING_SCHEMAS = {
     maxXof: z.number().int().min(0).max(1_000_000),
     capMultiplier: z.number().min(0.5).max(3),
   }).refine((f) => f.minXof <= f.maxXof, { message: 'minXof doit être ≤ maxXof' }),
+  'fare.cap': z.object({
+    enabled: z.boolean(),
+    perKmXof: z.number().int().min(1).max(10_000).nullable(),
+    marginPct: z.number().int().min(0).max(200),
+  }),
   'limits.tripsPer24h': z.number().int().min(1).max(50),
   'booking.responseHours': z.number().int().min(1).max(72),
   'trips.archiveAfterDays': z.number().int().min(1).max(365),
@@ -54,6 +59,7 @@ export class AdminSettingsService {
     const byKey = new Map(stored.map((s) => [s.key, s]));
     return {
       fare: byKey.get('fare')?.value ?? (await this.settings.fare()),
+      'fare.cap': byKey.get('fare.cap')?.value ?? (await this.settings.fareCap()),
       'limits.tripsPer24h': byKey.get('limits.tripsPer24h')?.value ?? (await this.settings.maxTripsPer24h()),
       'booking.responseHours': byKey.get('booking.responseHours')?.value ?? (await this.settings.bookingResponseHours()),
       'trips.archiveAfterDays': byKey.get('trips.archiveAfterDays')?.value ?? (await this.settings.tripArchiveAfterDays()),

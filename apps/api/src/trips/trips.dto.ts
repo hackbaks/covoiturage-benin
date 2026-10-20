@@ -44,7 +44,7 @@ export class CreateTripDto {
 
   @ApiProperty({ required: false, default: 10 }) @IsOptional() @IsInt() @Min(0) @Max(60) maxDetourMin?: number;
 
-  @ApiProperty({ required: false, description: 'Prix par passager en FCFA, fixé librement (0 = gratuit) ; par défaut le montant recommandé' })
+  @ApiProperty({ required: false, description: 'Prix par passager en FCFA (0 = gratuit) ; par défaut le montant recommandé. Libre, sauf si le pays active un plafond (erreur 422 FARE_ABOVE_CAP)' })
   @IsOptional() @IsInt() @Min(0) fareXof?: number;
 
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(300) notes?: string;

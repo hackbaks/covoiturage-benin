@@ -10,6 +10,7 @@ run('Pays et corridors (HTTP)', () => {
   const fx = new Fixture(s);
   let kit: Awaited<ReturnType<typeof bootApp>>;
   let superAdmin: string;
+  let adminId: string;
   let support: string;
   let member: string;
   const created = { countries: [] as string[] };
@@ -18,7 +19,8 @@ run('Pays et corridors (HTTP)', () => {
   beforeAll(async () => {
     await s.prisma.$connect();
     kit = await bootApp(s);
-    superAdmin = await kit.auth((await fx.admin('SUPER_ADMIN')).id);
+    adminId = (await fx.admin('SUPER_ADMIN')).id;
+    superAdmin = await kit.auth(adminId);
     support = await kit.auth((await fx.admin('SUPPORT')).id);
     member = await kit.auth((await fx.user()).id);
   });
@@ -104,5 +106,44 @@ run('Pays et corridors (HTTP)', () => {
     await fx.trip(driver);
     await kit.api().put(`/api/v1/admin/countries/${DEFAULT_COUNTRY_ID}`).set('Authorization', superAdmin).send({ currencyCode: 'XAF' }).expect(409);
     await kit.api().put(`/api/v1/admin/countries/${DEFAULT_COUNTRY_ID}`).set('Authorization', superAdmin).send({ name: 'Bénin' }).expect(200);
+  });
+
+  describe('plafond de prix', () => {
+    let corridor: string;
+    beforeAll(async () => {
+      const [a, b] = await Promise.all(['Lomé', 'Aného'].map((name, i) =>
+        s.countries.createCity(adminId, created.countries[0], { name, latitude: 6.13 + i * 0.1, longitude: 1.22 + i * 0.1 })));
+      corridor = (await s.countries.createCorridor(adminId, created.countries[0], { originCityId: a.id, destinationCityId: b.id })).id;
+    });
+
+    it('la règle du pays est publique et inactive par défaut', async () => {
+      const res = await kit.api().get(`/api/v1/countries/${DEFAULT_COUNTRY_ID}/fare-policy`).expect(200);
+      expect(res.body).toEqual({ enabled: false, perKmXof: null, marginPct: 0 });
+      await kit.api().get('/api/v1/countries/pas-un-uuid/fare-policy').expect(400);
+    });
+
+    it('le plafond d’un corridor se pose et se retire avec un motif, par le super-administrateur seulement', async () => {
+      const url = `/api/v1/admin/corridors/${corridor}/fare-cap`;
+      await kit.api().post(url).send({ maxFareXof: 1500, reason: 'Plafond du pilote' }).expect(401);
+      await kit.api().post(url).set('Authorization', support).send({ maxFareXof: 1500, reason: 'Plafond du pilote' }).expect(403);
+      await kit.api().post(url).set('Authorization', superAdmin).send({ maxFareXof: 1500 }).expect(400); // motif manquant
+      await kit.api().post(url).set('Authorization', superAdmin).send({ maxFareXof: -1, reason: 'Valeur négative' }).expect(400);
+      await kit.api().post(url).set('Authorization', superAdmin).send({ maxFareXof: 12.5, reason: 'Valeur décimale' }).expect(400);
+      await kit.api().post(url).set('Authorization', superAdmin).send({ maxFareXof: 1500, reason: 'Plafond du pilote', extra: 1 }).expect(400);
+      const ok = await kit.api().post(url).set('Authorization', superAdmin).send({ maxFareXof: 1500, reason: 'Plafond du pilote' }).expect(200);
+      expect(ok.body.maxFareXof).toBe(1500);
+      const removed = await kit.api().post(url).set('Authorization', superAdmin).send({ maxFareXof: null, reason: 'Retrait du plafond' }).expect(200);
+      expect(removed.body.maxFareXof).toBeNull();
+    });
+
+    it('le plafond du pays se règle comme les autres réglages de pays', async () => {
+      const url = `/api/v1/admin/countries/${created.countries[0]}/settings/fare.cap`;
+      await kit.api().put(url).set('Authorization', superAdmin).send({ value: { enabled: true, perKmXof: 0, marginPct: 0 }, reason: 'Valeur nulle' }).expect(400);
+      await kit.api().put(url).set('Authorization', superAdmin).send({ value: { enabled: true, perKmXof: 120, marginPct: 10 }, reason: 'Plafond du pilote' }).expect(200);
+      await s.countries.setCountryStatus(adminId, created.countries[0], 'ACTIVE', 'Ouverture du test');
+      const res = await kit.api().get(`/api/v1/countries/${created.countries[0]}/fare-policy`).expect(200);
+      expect(res.body).toEqual({ enabled: true, perKmXof: 120, marginPct: 10 });
+      await s.countries.setCountryStatus(adminId, created.countries[0], 'INACTIVE', 'Fin du test');
+    });
   });
 });

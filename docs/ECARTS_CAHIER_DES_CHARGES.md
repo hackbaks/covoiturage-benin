@@ -7,7 +7,7 @@ Le volet juridique, financier et d'agrément relève de professionnels : rien ic
 
 | Sujet | Cahier | Projet | Décision |
 |---|---|---|---|
-| Prix par place | Partage de frais, plafonné par la politique (1.2, 9.3) | Prix libre | À encadrer par un plafond configurable (étape 3) |
+| Prix par place | Partage de frais, plafonné par la politique (1.2, 9.3) | Prix libre par défaut | Plafond configurable construit (étape 3), **inactif tant que l'administration ne le configure pas** |
 | Ordre paiement / acceptation | Mode manuel : acceptation, puis paiement (3.6) ; ne pas supposer de séquestre | Paiement d'abord, fonds en séquestre | **Conservé.** Exige un agrément ou un montage bancaire à faire valider. |
 | Places | Bloquées temporairement dès la demande (4.2) | Consommées à l'acceptation | **Conservé.** Plusieurs passagers peuvent payer la dernière place ; le second est remboursé. |
 | Interface | PWA responsive (section 8) | Application mobile Expo ; web = back-office et site public | **Conservé.** Pas de PWA. |
@@ -21,7 +21,7 @@ Le volet juridique, financier et d'agrément relève de professionnels : rien ic
 |---|---|---|
 | 1 | Multi-pays : pays, villes, corridors, devise, fuseau, réglages par pays | **Fait** (voir `MULTI_PAYS.md`) |
 | 2 | Versionnement de la commission et de l'annulation, instantané par réservation | **Fait** (voir `REGLES_FINANCIERES_VERSIONNEES.md`) |
-| 3 | Plafond de prix configurable | À faire |
+| 3 | Plafond de prix configurable | **Fait**, inactif par défaut (voir `PLAFOND_DE_PRIX.md`) |
 | 4 | Mode de réservation par trajet (défaut du conducteur) | À faire |
 | 5 | Statuts conducteur du cahier ; carte grise et assurance obligatoires | À faire |
 | 6 | Suspension : annulation des trajets futurs | À faire |

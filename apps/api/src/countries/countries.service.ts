@@ -68,9 +68,16 @@ export class CountriesService {
     return rows.map((c) => ({
       id: c.id,
       displayOrder: c.displayOrder,
+      maxFareXof: c.maxFareXof,
       origin: { id: c.originCity.id, name: c.originCity.name, slug: c.originCity.slug, lat: c.originCity.latitude, lng: c.originCity.longitude },
       destination: { id: c.destinationCity.id, name: c.destinationCity.name, slug: c.destinationCity.slug, lat: c.destinationCity.latitude, lng: c.destinationCity.longitude },
     }));
+  }
+
+  /** Plafond de prix du pays tel qu'il s'applique (public). */
+  async farePolicy(countryId: string) {
+    const cap = await this.settings.fareCap(countryId);
+    return { enabled: cap.enabled, perKmXof: cap.perKmXof, marginPct: cap.marginPct };
   }
 
   listCities(countryId: string) {
@@ -239,6 +246,24 @@ export class CountriesService {
     const updated = await this.prisma.corridor.update({ where: { id: corridorId }, data: { status } });
     await this.audit.record(adminId, status === 'ACTIVE' ? 'CORRIDOR_OPENED' : 'CORRIDOR_CLOSED', { type: 'Corridor', id: corridorId }, { from: corridor.status, to: status, reason });
     return updated;
+  }
+
+  /** Plafond de prix propre à un corridor (prix maximal par place), ou `null` pour le retirer. Sans effet tant que `fare.cap` n'est pas activé. */
+  async setCorridorFareCap(adminId: string, corridorId: string, maxFareXof: number | null, reason: string) {
+    const corridor = await this.prisma.corridor.findUnique({ where: { id: corridorId } });
+    if (!corridor) throw new NotFoundException('Corridor introuvable');
+    if (maxFareXof !== null && (!Number.isInteger(maxFareXof) || maxFareXof < 0 || maxFareXof > 1_000_000)) {
+      throw new BadRequestException('Le plafond est un entier de FCFA entre 0 et 1 000 000');
+    }
+    const updated = await this.prisma.corridor.update({ where: { id: corridorId }, data: { maxFareXof } });
+    await this.audit.record(adminId, 'CORRIDOR_FARE_CAP_CHANGED', { type: 'Corridor', id: corridorId }, { before: corridor.maxFareXof, after: maxFareXof, reason });
+    return updated;
+  }
+
+  /** Plafond propre à un corridor, ou `null`. */
+  async corridorFareCap(corridorId: string | null | undefined): Promise<number | null> {
+    if (!corridorId) return null;
+    return (await this.prisma.corridor.findUnique({ where: { id: corridorId }, select: { maxFareXof: true } }))?.maxFareXof ?? null;
   }
 
   // ------------------------------------------------------- réglages par pays

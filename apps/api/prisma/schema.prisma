@@ -264,6 +264,7 @@ model RecurringTrip {
   route            Unsupported("geography(LineString,4326)")?
   suggestedFareXof Int?
   fareXof          Int?
+  distanceM        Int?
   notes            String?
   maxDetourMin     Int                                        @default(10)
   active           Boolean                                    @default(true)
@@ -295,6 +296,8 @@ model Trip {
   maxDetourMin        Int                                        @default(10)
   suggestedFareXof    Int?
   fareXof             Int?
+  /// Distance (m) de l'itinéraire au moment de la création : base unique du plafond de prix, créé, modifié ou publié.
+  distanceM           Int?
   /// Devise des montants du trajet (code ISO 4217) : celle du pays à la création. Les colonnes `…Xof` portent l'unité entière de cette devise.
   currencyCode        String                                     @default("XOF")
   countryId           String                                     @default("00000000-0000-4000-8000-000000000229")
@@ -890,6 +893,9 @@ model Corridor {
   destinationCity   City             @relation("CorridorDestination", fields: [destinationCityId], references: [id])
   status            ActivationStatus @default(INACTIVE)
   displayOrder      Int              @default(0)
+  /// Prix maximal par place (entier, unité de la devise du pays) sur ce corridor ; vide = pas de plafond propre au corridor.
+  /// Appliqué seulement quand le plafond du pays est activé (réglage `fare.cap`).
+  maxFareXof        Int?
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
 

@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Global, Injectable, Module } fr
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AbuseThresholds, DEFAULT_THRESHOLDS } from '../abuse/abuse.rules';
-import { DEFAULT_FARE_SETTINGS, FareSettings } from '../trips/fare';
+import { DEFAULT_FARE_CAP, DEFAULT_FARE_SETTINGS, FareCapSettings, FareSettings } from '../trips/fare';
 import { DEFAULT_CORRIDOR_RADIUS_KM, DEFAULT_COUNTRY_ID } from '../countries/countries.constants';
 import {
   CancellationPolicy, CancellationTier, CommissionPayer, CommissionMode, CommissionPolicy, DEFAULT_CANCELLATION, DEFAULT_COMMISSION,
@@ -57,6 +57,11 @@ export class SettingsService {
 
   async fare(countryId?: string): Promise<FareSettings> {
     return { ...DEFAULT_FARE_SETTINGS, ...(await this.raw<Partial<FareSettings>>('fare', {}, countryId)) };
+  }
+
+  /** Plafond de prix du pays (inactif par défaut : prix libre). */
+  async fareCap(countryId?: string): Promise<FareCapSettings> {
+    return { ...DEFAULT_FARE_CAP, ...(await this.raw<Partial<FareCapSettings>>('fare.cap', {}, countryId)) };
   }
 
   /**

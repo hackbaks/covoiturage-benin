@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Pu
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ActivationStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsLatitude, IsLongitude, IsNotEmpty, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsInt, IsLatitude, IsLongitude, IsNotEmpty, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AdminRoles, RolesGuard } from '../auth/roles.guard';
 import { CountriesService } from './countries.service';
@@ -20,6 +20,11 @@ class UpdateCountryDto {
 }
 class StatusDto {
   @IsEnum(ActivationStatus) status: ActivationStatus;
+  @IsString() @Length(5, 300) reason: string;
+}
+class FareCapDto {
+  /** Prix maximal par place en FCFA ; `null` retire le plafond du corridor. */
+  @ValidateIf((_, v) => v !== null) @Type(() => Number) @IsInt() @Min(0) @Max(1_000_000) maxFareXof: number | null;
   @IsString() @Length(5, 300) reason: string;
 }
 class CityDto {
@@ -45,6 +50,13 @@ export class CountriesController {
   @Get('countries')
   list() {
     return this.countries.listActive();
+  }
+
+  /** Règle de plafond de prix du pays (transparence : le conducteur sait ce qu'il peut demander). */
+  @Get('countries/:id/fare-policy')
+  async farePolicy(@Param('id', ParseUUIDPipe) id: string) {
+    await this.countries.get(id);
+    return this.countries.farePolicy(id);
   }
 
   @Get('countries/:id/corridors')
@@ -120,6 +132,13 @@ export class AdminCountriesController {
   @AdminRoles()
   corridorStatus(@CurrentUser() a: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: StatusDto) {
     return this.countries.setCorridorStatus(a.id, id, dto.status, dto.reason);
+  }
+
+  @Post('corridors/:id/fare-cap')
+  @HttpCode(200)
+  @AdminRoles()
+  corridorFareCap(@CurrentUser() a: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: FareCapDto) {
+    return this.countries.setCorridorFareCap(a.id, id, dto.maxFareXof, dto.reason);
   }
 
   @Get('countries/:id/settings')

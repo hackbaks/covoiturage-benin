@@ -66,6 +66,7 @@ export class TripLifecycleService {
     if (fareError) throw new BadRequestException(fareError);
     await this.trips.assertUnderPublicationLimit(userId, tripId, trip.countryId);
     const corridorId = await this.trips.resolveCorridorForPublication(tripId, trip.countryId);
+    await this.trips.assertFareWithinCap({ countryId: trip.countryId, corridorId, distanceM: await this.trips.tripDistanceM(tripId), fareXof: trip.fareXof });
 
     const res = await this.prisma.trip.updateMany({ where: { id: tripId, driverId: userId, status: 'DRAFT' }, data: { status: 'SCHEDULED', corridorId } });
     if (res.count !== 1) throw new ConflictException('Ce trajet a déjà été publié');

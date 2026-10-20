@@ -19,7 +19,7 @@ import { buildQuote } from '../payments/quote';
 import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
 import { TRIP_VEHICLE_SELECT, presentTripVehicle } from '../vehicles/vehicle-presenter';
-import { suggestFare, validateFare } from './fare';
+import { fareCapXof, ROAD_FACTOR, suggestFare, validateFare, validateFareCap } from './fare';
 import { cleanPreferences } from './trip-preferences';
 import { withDerived } from './trip-rules';
 import { CreateTripDto, UpdateTripDto } from './trips.dto';
@@ -145,6 +145,8 @@ export class TripsService {
     const fare = dto.fareXof ?? suggested;
     const fareError = validateFare(fare);
     if (fareError && !draft) throw new BadRequestException(fareError);
+    // Un brouillon n'est contrôlé qu'à la publication.
+    if (!draft) await this.assertFareWithinCap({ countryId: country.id, corridorId, distanceM: Math.round(route.distanceM), fareXof: fare });
 
     const id = randomUUID();
     const preferences = cleanPreferences(dto.preferences);
@@ -152,7 +154,7 @@ export class TripsService {
       await tx.$executeRaw(Prisma.sql`
       INSERT INTO "Trip" ("id","driverId","vehicleId","originLabel","destinationLabel","origin","destination","route",
         "departureAt","flexibleUntil","seatsTotal","seatsAvailable","maxDetourMin","suggestedFareXof","fareXof","notes",
-        "status","preexistingDeclared","preferences","countryId","corridorId","currencyCode","updatedAt")
+        "status","preexistingDeclared","preferences","countryId","corridorId","currencyCode","distanceM","updatedAt")
       VALUES (${id}, ${userId}, ${dto.vehicleId}, ${dto.originLabel}, ${dto.destinationLabel},
         ST_SetSRID(ST_MakePoint(${dto.origin.lng}::float8, ${dto.origin.lat}::float8), 4326)::geography,
         ST_SetSRID(ST_MakePoint(${dto.destination.lng}::float8, ${dto.destination.lat}::float8), 4326)::geography,
@@ -162,11 +164,31 @@ export class TripsService {
         ${dto.seats}, ${dto.seats}, ${dto.maxDetourMin ?? 10}, ${suggested}, ${fare}, ${dto.notes ?? null},
         ${draft ? 'DRAFT' : 'SCHEDULED'}::"TripStatus", true,
         ${preferences ? Prisma.sql`${JSON.stringify(preferences)}::jsonb` : Prisma.sql`NULL`},
-        ${country.id}, ${corridorId}, ${country.currencyCode}, now())`);
+        ${country.id}, ${corridorId}, ${country.currencyCode}, ${Math.round(route.distanceM)}, now())`);
       if (dto.waypoints?.length) await this.replaceWaypoints(tx, id, dto.waypoints);
     });
 
     return this.detail(id, userId);
+  }
+
+  /** Distance du trajet (m) : celle figée à la création ; pour un trajet plus ancien, la longueur du tracé, à défaut la ligne directe majorée. */
+  async tripDistanceM(tripId: string): Promise<number> {
+    const rows = await this.prisma.$queryRaw<{ m: number | null }[]>(Prisma.sql`
+      SELECT COALESCE("distanceM", ST_Length(route), ST_Distance(origin, destination) * ${ROAD_FACTOR}) AS m FROM "Trip" WHERE id = ${tripId}`);
+    return Number(rows[0]?.m ?? 0);
+  }
+
+  /**
+   * Plafond de prix (partage de frais) : sans effet tant que `fare.cap` n'est pas activé pour le pays. Un trajet gratuit passe toujours.
+   * Le corridor, plus précis, prime sur le plafond au kilomètre.
+   */
+  async assertFareWithinCap(input: { countryId: string; corridorId: string | null; distanceM: number; fareXof: number | null }) {
+    if (!input.fareXof) return;
+    const cfg = await this.settings.fareCap(input.countryId);
+    if (!cfg.enabled) return;
+    const cap = fareCapXof(cfg, await this.countries.corridorFareCap(input.corridorId), input.distanceM);
+    const error = validateFareCap(input.fareXof, cap);
+    if (error) throw new UnprocessableEntityException({ statusCode: 422, error: 'Unprocessable Entity', message: error, code: 'FARE_ABOVE_CAP', capXof: cap });
   }
 
   /** À la publication d'un brouillon : le pays doit être ouvert et un corridor ouvert doit convenir (si le pays l'exige). */
@@ -296,6 +318,9 @@ export class TripsService {
     if (dto.fareXof !== undefined) {
       const error = validateFare(dto.fareXof);
       if (error) throw new BadRequestException(error);
+      if (trip.status !== 'DRAFT') {
+        await this.assertFareWithinCap({ countryId: trip.countryId, corridorId: trip.corridorId, distanceM: await this.tripDistanceM(tripId), fareXof: dto.fareXof });
+      }
       data.fareXof = dto.fareXof;
     }
     if (dto.notes !== undefined) data.notes = dto.notes;
