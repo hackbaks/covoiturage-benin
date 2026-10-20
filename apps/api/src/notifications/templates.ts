@@ -58,6 +58,10 @@ const TEMPLATES: Record<string, (p: Payload) => Rendered> = {
     title: 'Pièces du véhicule à fournir',
     body: `Vous ne pouvez plus publier avec le véhicule ${str(p.plate, '')} : ${Array.isArray(p.reasons) ? (p.reasons as unknown[]).filter((r) => typeof r === 'string').map((r) => (r as string).replace(/^Véhicule [^:]+ : /, '')).slice(0, 3).join(' ; ') : 'ajoutez la carte grise et l’assurance.'}.`,
   }),
+  DRIVER_TRIPS_CANCELLED: (p) => ({
+    title: 'Trajets annulés',
+    body: `Votre compte conducteur est suspendu : ${typeof p.cancelled === 'number' ? p.cancelled : 'vos'} trajet(s) à venir ont été annulés et les passagers prévenus. Vous pourrez publier de nouveau une fois votre compte rétabli.`,
+  }),
   DOCUMENT_VERIFIED: (p) => ({ title: 'Pièce validée', body: `Votre ${str(p.documentLabel, 'pièce')} a été validée.` }),
   DOCUMENT_REJECTED: (p) => ({ title: 'Pièce refusée', body: `Votre ${str(p.documentLabel, 'pièce')} a été refusée. ${str(p.note, 'Déposez une pièce valide.')}` }),
   DOCUMENT_EXPIRING: (p) => ({ title: 'Document bientôt expiré', body: `Votre ${str(p.documentType, 'document')} expire bientôt. Mettez-le à jour.` }),

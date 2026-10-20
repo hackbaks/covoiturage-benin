@@ -8,6 +8,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma, TripStatus } from '@prisma/client';
+import { Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { CountriesService } from '../countries/countries.service';
 import { vehicleDocumentIssues } from '../drivers/document-requirements';
@@ -42,8 +43,21 @@ export interface TripCoords {
   destinationLng: number;
 }
 
+/** Bilan de l'annulation des trajets à venir d'un conducteur qui ne peut plus rouler. */
+export interface UpcomingCancellation {
+  cancelled: number;
+  /** Réservations annulées (passagers prévenus). */
+  notified: number;
+  /** Passagers acceptés pour lesquels une recherche de trajet de remplacement est lancée (remboursés à défaut). */
+  searching: number;
+  /** Trajets qui n'ont pas pu être annulés (ils seront repris par le rattrapage quotidien). */
+  failed: string[];
+}
+
 @Injectable()
 export class TripsService {
+  private readonly logger = new Logger(TripsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly maps: MapsService,
@@ -352,6 +366,30 @@ export class TripsService {
       if (dto.waypoints !== undefined) await this.replaceWaypoints(tx, tripId, dto.waypoints);
     });
     return this.detail(tripId, userId);
+  }
+
+  /**
+   * Annule TOUS les trajets à venir (publiés, pas encore partis) d'un conducteur qui n'a plus le droit de publier
+   * (suspension, pièce expirée). Pour chaque trajet : passagers prévenus, recherche d'un trajet de remplacement pour les
+   * passagers acceptés, remboursement intégral des autres (et des acceptés si rien n'est trouvé), sans pénalité.
+   * Un trajet déjà en cours n'est pas touché. Idempotent : seul un trajet encore publié est annulé, on peut donc rejouer.
+   * Une erreur sur un trajet n'arrête pas les autres : il est listé dans `failed`.
+   */
+  async cancelUpcomingForDriver(driverId: string, reason: NonNullable<CancelOptions['reason']> = 'DRIVER_UNAVAILABLE'): Promise<UpcomingCancellation> {
+    const trips = await this.prisma.trip.findMany({ where: { driverId, status: 'SCHEDULED' }, select: { id: true }, orderBy: { departureAt: 'asc' } });
+    const out: UpcomingCancellation = { cancelled: 0, notified: 0, searching: 0, failed: [] };
+    for (const t of trips) {
+      try {
+        const r = await this.cancel(driverId, t.id, { search: true, reason });
+        out.cancelled++;
+        out.notified += r.notified;
+        out.searching += r.searching;
+      } catch (e) {
+        out.failed.push(t.id);
+        this.logger.error(`Annulation du trajet ${t.id} (conducteur ${driverId}) : ${(e as Error).message}`);
+      }
+    }
+    return out;
   }
 
   /** Annule le trajet, libère les réservations et prévient les passagers. */

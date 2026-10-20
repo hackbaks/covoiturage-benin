@@ -25,7 +25,7 @@ Le volet juridique, financier et d'agrément relève de professionnels : rien ic
 | 3 | Plafond de prix configurable | **Fait**, inactif par défaut (voir `PLAFOND_DE_PRIX.md`) |
 | 4 | Mode de réservation par trajet (défaut du conducteur) | **Fait** (voir `MODE_DE_RESERVATION.md`) |
 | 5 | Statuts conducteur du cahier ; carte grise et assurance obligatoires (**blocage immédiat**) | **Fait** (voir `PIECES_ET_STATUTS_CONDUCTEUR.md`) |
-| 6 | Suspension : annulation des trajets futurs | À faire |
+| 6 | Suspension : annulation des trajets futurs | **Fait** (voir `SUSPENSION_ET_TRAJETS.md`) |
 | 7 | Webhooks du prestataire, interrogation du statut, rapprochement | À faire |
 | 8 | Back-office, application mobile, documentation | À faire |
 

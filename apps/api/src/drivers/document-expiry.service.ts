@@ -4,6 +4,7 @@ import { Cron } from '@nestjs/schedule';
 import { VerificationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
+import { TripsService } from '../trips/trips.service';
 import { DocumentRequirements, vehicleDocumentIssues } from './document-requirements';
 import { REQUIRED_DOCUMENT_TYPES } from './eligibility';
 import type { Env } from '../config/env';
@@ -17,6 +18,7 @@ export class DocumentExpiryService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<Env, true>,
     @Optional() private readonly settings?: SettingsService,
+    @Optional() private readonly trips?: TripsService,
   ) {}
 
   @Cron('0 3 * * *', { timeZone: 'Africa/Porto-Novo' })
@@ -24,7 +26,8 @@ export class DocumentExpiryService {
     const warned = await this.warnExpiringSoon();
     const suspended = await this.suspendExpired();
     const reminded = await this.notifyBlockedVehicles();
-    this.logger.log(`Pièces : ${warned} alertes, ${suspended} conducteurs suspendus, ${reminded} rappels de pièces de véhicule`);
+    const caughtUp = await this.cancelTripsOfSuspendedDrivers();
+    this.logger.log(`Pièces : ${warned} alertes, ${suspended} conducteurs suspendus, ${reminded} rappels de pièces de véhicule, ${caughtUp} trajets de conducteurs suspendus annulés`);
   }
 
   /** Une notification par pièce (clé de déduplication) : relancer la tâche ne crée aucun doublon. */
@@ -80,7 +83,47 @@ export class DocumentExpiryService {
         skipDuplicates: true,
       }),
     ]);
+    // La suspension annule les trajets à venir : passagers prévenus, remplacement proposé ou remboursement.
+    for (const id of ids) await this.cancelTripsAndTell(id, 'DRIVER_AUTO_SUSPENDED_EXPIRED_DOCUMENT');
     return ids.length;
+  }
+
+  /** Annule les trajets à venir d'un conducteur suspendu, prévient le conducteur et consigne le bilan. Renvoie le nombre de trajets annulés. */
+  private async cancelTripsAndTell(driverId: string, cause: string): Promise<number> {
+    if (!this.trips) return 0;
+    const bilan = await this.trips.cancelUpcomingForDriver(driverId);
+    if (bilan.cancelled || bilan.failed.length) {
+      await this.prisma.auditLog.create({
+        data: {
+          actorId: null, action: 'DRIVER_TRIPS_CANCELLED', targetType: 'Driver', targetId: driverId,
+          metadata: { cause, cancelledTrips: bilan.cancelled, notifiedBookings: bilan.notified, searching: bilan.searching, failedTrips: bilan.failed },
+        },
+      });
+    }
+    if (bilan.cancelled) {
+      await this.prisma.notification.createMany({
+        data: [{ userId: driverId, channel: 'PUSH' as const, type: 'DRIVER_TRIPS_CANCELLED', payload: { cancelled: bilan.cancelled }, dedupeKey: `driver-trips-cancelled:${driverId}:${Date.now()}` }],
+        skipDuplicates: true,
+      });
+    }
+    return bilan.cancelled;
+  }
+
+  /**
+   * Rattrapage quotidien : un conducteur suspendu ne doit plus avoir de trajet publié. Reprend les trajets dont l'annulation
+   * a échoué, et ceux de conducteurs suspendus avant l'entrée en vigueur de la règle.
+   */
+  async cancelTripsOfSuspendedDrivers(limit = 100): Promise<number> {
+    if (!this.trips) return 0;
+    const rows = await this.prisma.trip.findMany({
+      where: { status: 'SCHEDULED', driver: { suspended: true } },
+      select: { driverId: true },
+      distinct: ['driverId'],
+      take: limit,
+    });
+    let cancelled = 0;
+    for (const r of rows) cancelled += await this.cancelTripsAndTell(r.driverId, 'CATCH_UP');
+    return cancelled;
   }
 
   /**

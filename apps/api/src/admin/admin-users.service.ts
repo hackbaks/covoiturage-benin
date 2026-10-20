@@ -95,11 +95,9 @@ export class AdminUsersService {
         this.prisma.user.update({ where: { id: userId }, data: { status: 'SUSPENDED' } }),
         this.prisma.authSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } }),
       ]);
-      const trips = await this.prisma.trip.findMany({ where: { driverId: userId, status: 'SCHEDULED' }, select: { id: true } });
-      for (const t of trips) {
-        await this.trips.cancel(userId, t.id);
-        cancelledTrips++;
-      }
+      // Même traitement que pour un conducteur suspendu : passagers prévenus, remplacement proposé, sinon remboursés.
+      const bilan = await this.trips.cancelUpcomingForDriver(userId);
+      cancelledTrips = bilan.cancelled;
       const bookings = await this.prisma.booking.findMany({ where: { passengerId: userId, status: { in: ['PENDING', 'ACCEPTED'] }, trip: { status: 'SCHEDULED' } }, select: { id: true } });
       for (const b of bookings) {
         await this.bookings.cancel(userId, b.id).catch(() => undefined);

@@ -25,6 +25,9 @@ export class BookingsService {
     const trip = await this.prisma.trip.findUnique({ where: { id: dto.tripId } });
     if (!trip) throw new NotFoundException('Trajet introuvable');
     if (trip.status !== 'SCHEDULED') throw new ConflictException("Ce trajet n'est plus ouvert aux réservations");
+    // Un conducteur suspendu (ou dont le compte l'est) n'accepte plus de réservation, même si l'annulation de ses trajets est en cours.
+    const owner = await this.prisma.driver.findUnique({ where: { userId: trip.driverId }, select: { suspended: true, user: { select: { status: true } } } });
+    if (owner && (owner.suspended || owner.user.status !== 'ACTIVE')) throw new ConflictException("Ce trajet n'est plus ouvert aux réservations");
     if (trip.driverId === userId) throw new BadRequestException('Vous ne pouvez pas réserver votre propre trajet');
     if (!canRequest(now, trip.departureAt)) throw new BadRequestException('Le départ est trop proche pour réserver');
     if (seats > trip.seatsAvailable) throw new ConflictException('Pas assez de places disponibles');

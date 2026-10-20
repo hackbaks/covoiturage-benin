@@ -95,6 +95,6 @@ WHERE d."verificationStatus" = 'VERIFIED' AND NOT d.suspended
 
 - Les statuts sont calculés, pas stockés : on ne peut pas filtrer la liste administrateur par statut directement en base (le filtre actuel porte sur l'état du dossier).
 - La suspension automatique à l'expiration vise la pièce d'identité et le permis : la liste configurable `driver` s'applique à la publication et à l'approbation, mais pas encore à cette suspension.
-- Une pièce de véhicule qui expire ne suspend pas le conducteur et n'annule pas ses trajets futurs ; la gestion des trajets futurs d'un conducteur suspendu est l'étape 6.
+- Une pièce de véhicule qui expire ne suspend pas le conducteur et n'annule pas ses trajets futurs ; la suspension d'un conducteur annule en revanche ses trajets à venir (voir `SUSPENSION_ET_TRAJETS.md`).
 - L'application mobile et le back-office n'ont pas encore d'écran pour déposer les pièces d'un véhicule, voir les statuts ni passer les décisions pièce par pièce (étape 8) : l'API les fournit.
 - Aucun contrôle automatique de l'authenticité d'une pièce : la vérification est humaine.

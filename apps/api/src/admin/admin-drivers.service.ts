@@ -5,6 +5,7 @@ import { StorageService } from '../storage/storage.service';
 import { driverStatusOf } from '../drivers/driver-status';
 import { evaluateEligibility } from '../drivers/eligibility';
 import { SettingsService } from '../settings/settings.service';
+import { TripsService } from '../trips/trips.service';
 import { ReviewDriverDto } from '../drivers/drivers.dto';
 import { AuditService } from './audit.service';
 
@@ -15,6 +16,7 @@ export class AdminDriversService {
     private readonly storage: StorageService,
     private readonly audit: AuditService,
     @Optional() private readonly settings?: SettingsService,
+    @Optional() private readonly trips?: TripsService,
   ) {}
 
   async list(status: VerificationStatus | undefined, take = 50, skip = 0) {
@@ -122,7 +124,18 @@ export class AdminDriversService {
       data: { suspended, suspendedFor: suspended ? 'ADMIN' : null },
       select: { userId: true, suspended: true, suspendedFor: true },
     });
-    await this.audit.record(adminId, suspended ? 'DRIVER_SUSPENDED' : 'DRIVER_REACTIVATED', { type: 'Driver', id: driverId }, { reason: reason ?? null });
-    return updated;
+    // Suspension : les trajets à venir sont annulés, passagers prévenus (recherche d'un remplacement, sinon remboursés).
+    // Une réactivation ne ressuscite pas les trajets annulés : le conducteur publie de nouveau.
+    const bilan = suspended && this.trips ? await this.trips.cancelUpcomingForDriver(driverId) : null;
+    if (bilan?.cancelled) {
+      await this.prisma.notification.create({
+        data: { userId: driverId, channel: 'PUSH', type: 'DRIVER_TRIPS_CANCELLED', payload: { cancelled: bilan.cancelled }, dedupeKey: `driver-trips-cancelled:${driverId}:${Date.now()}` },
+      });
+    }
+    await this.audit.record(adminId, suspended ? 'DRIVER_SUSPENDED' : 'DRIVER_REACTIVATED', { type: 'Driver', id: driverId }, {
+      reason: reason ?? null,
+      ...(bilan ? { cancelledTrips: bilan.cancelled, notifiedBookings: bilan.notified, searching: bilan.searching, failedTrips: bilan.failed } : {}),
+    });
+    return { ...updated, ...(bilan ? { cancelledTrips: bilan.cancelled, notifiedBookings: bilan.notified, searching: bilan.searching, failedTrips: bilan.failed } : {}) };
   }
 }
