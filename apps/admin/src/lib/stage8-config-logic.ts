@@ -166,6 +166,16 @@ export function describeSettingValue(key: string, value: unknown): string {
   }
 }
 
+export const SETTING_ORIGIN_LABELS: Record<string, string> = {
+  country: 'Réglage propre à ce pays',
+  global: 'Réglage global (tous les pays)',
+  default: 'Valeur par défaut du serveur',
+};
+
+export function settingOriginLabel(origin: string | undefined): string {
+  return (origin && SETTING_ORIGIN_LABELS[origin]) || '—';
+}
+
 // ------------------------------------------------------- pièces exigées
 
 export type DocType = 'ID_CARD' | 'DRIVING_LICENSE' | 'VEHICLE_REGISTRATION' | 'INSURANCE' | 'PASSPORT' | 'TECHNICAL_INSPECTION' | 'OTHER';
@@ -224,6 +234,29 @@ export function documentDiff(current: DocumentRequirements | null, next: Documen
 
 /** Une pièce ajoutée ou une échéance rendue obligatoire peut bloquer des conducteurs immédiatement. */
 export const blocksImmediately = (d: DocumentDiff): boolean => d.added.length > 0 || d.expiryAdded.length > 0;
+
+/** État du compteur « conducteurs et véhicules bloqués » (A7), calculé par le serveur sans effet de bord. */
+export type PreviewState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ok'; blockedDrivers: number; blockedVehicles: number };
+
+const count = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
+
+/** Lit la réponse du calcul ; `null` si elle n'a pas la forme du contrat (jamais de chiffre inventé). */
+export function parsePreview(raw: unknown): { blockedDrivers: number; blockedVehicles: number } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const blockedDrivers = count(r.blockedDrivers);
+  const blockedVehicles = count(r.blockedVehicles);
+  return blockedDrivers === null || blockedVehicles === null ? null : { blockedDrivers, blockedVehicles };
+}
+
+export function previewSentence(blockedDrivers: number, blockedVehicles: number): string {
+  if (blockedDrivers === 0 && blockedVehicles === 0) return 'Aucun conducteur ni véhicule ne serait bloqué.';
+  return `${blockedDrivers} conducteur${blockedDrivers > 1 ? 's' : ''} et ${blockedVehicles} véhicule${blockedVehicles > 1 ? 's' : ''} seraient bloqués.`;
+}
 
 // ------------------------------------------- versions des règles financières
 

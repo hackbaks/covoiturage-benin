@@ -2,12 +2,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { PaymentDetailView, type PaymentDetail } from '../FinanceViews';
 import { CancellationForm, CommissionForm } from '../PolicyForms';
-import { ChangeSummary, CorridorForm, DocumentRequirementsEditor } from '../Stage8ConfigForms';
+import { BlockedPreviewCounter, ChangeSummary, CorridorForm, DocumentRequirementsEditor } from '../Stage8ConfigForms';
 import {
-  CancellationHistory, CityTable, CommissionHistory, CorridorTable, CountryFields, CountryTable, FrozenRulesView, LoadError, SettingFields,
+  CancellationHistory, CityTable, CommissionHistory, CorridorTable, CountryFields, CountryTable, FrozenRulesView, LoadError, SettingFields, SettingStatus,
 } from '../Stage8ConfigViews';
 import type { CancellationVersion, CityRow, CommissionVersion, CorridorRow, CountryRow } from '@/lib/stage8-config-api';
-import { COUNTRY_SETTINGS } from '@/lib/stage8-config-logic';
+import { COUNTRY_SETTINGS, parsePreview, previewSentence, settingOriginLabel } from '@/lib/stage8-config-logic';
 
 vi.mock('react-dom', async (orig) => ({ ...(await orig<typeof import('react-dom')>()), useFormStatus: () => ({ pending: false }) }));
 
@@ -116,6 +116,54 @@ describe('A7 — pièces exigées', () => {
   });
 });
 
+describe('A7 — compteur de conducteurs bloqués', () => {
+  const current = { version: 3, driver: ['ID_CARD'], vehicle: ['INSURANCE'], expiryRequired: [] as string[] };
+  it('phrase au singulier, au pluriel et à zéro', () => {
+    expect(previewSentence(12, 3)).toBe('12 conducteurs et 3 véhicules seraient bloqués.');
+    expect(previewSentence(1, 0)).toBe('1 conducteur et 0 véhicule seraient bloqués.');
+    expect(previewSentence(0, 0)).toBe('Aucun conducteur ni véhicule ne serait bloqué.');
+  });
+  it('lit la réponse du contrat et refuse une réponse mal formée', () => {
+    expect(parsePreview({ blockedDrivers: 4, blockedVehicles: 2 })).toEqual({ blockedDrivers: 4, blockedVehicles: 2 });
+    expect(parsePreview({ blockedDrivers: -1, blockedVehicles: 2 })).toBeNull();
+    expect(parsePreview({ blockedDrivers: '4' })).toBeNull();
+    expect(parsePreview(null)).toBeNull();
+  });
+  it('états du compteur : chargement, résultat, erreur avec relance, repos', () => {
+    expect(html(<BlockedPreviewCounter state={{ status: 'loading' }} />)).toContain('Calcul du nombre');
+    expect(html(<BlockedPreviewCounter state={{ status: 'ok', blockedDrivers: 5, blockedVehicles: 2 }} />)).toContain('5 conducteurs et 2 véhicules seraient bloqués.');
+    const err = html(<BlockedPreviewCounter state={{ status: 'error', message: 'Serveur injoignable.' }} onRetry={noop} />);
+    expect(err).toContain('role="alert"');
+    expect(err).toContain('Serveur injoignable.');
+    expect(err).toContain('Réessayer');
+    expect(html(<BlockedPreviewCounter state={{ status: 'idle' }} />)).toBe('');
+  });
+  it('l’éditeur affiche le compteur et garde l’avertissement de blocage immédiat', () => {
+    const out = html(<DocumentRequirementsEditor current={{ ...current, driver: [] }} action={noop} countryId="c1" initialPreview={{ status: 'ok', blockedDrivers: 7, blockedVehicles: 1 }} />);
+    expect(out).toContain('7 conducteurs et 1 véhicule seraient bloqués.');
+    expect(out).not.toContain('n’est pas calculé');
+  });
+});
+
+describe('A6 — réglage en vigueur, défaut et origine', () => {
+  const def = COUNTRY_SETTINGS.find((d) => d.key === 'limits.tripsPer24h')!;
+  it('affiche valeur, défaut du serveur et origine', () => {
+    const out = html(<SettingStatus def={def} entry={{ value: 8, default: 10, origin: 'country' }} updatedAt="2026-10-01T10:00:00Z" />);
+    expect(out).toContain('Valeur en vigueur');
+    expect(out).toContain('Valeur par défaut du serveur');
+    expect(out).toContain('Réglage propre à ce pays');
+    expect(out).toContain('modifié le');
+    expect(out).not.toContain('non affichée');
+  });
+  it('origine globale ou par défaut', () => {
+    expect(settingOriginLabel('global')).toBe('Réglage global (tous les pays)');
+    expect(html(<SettingStatus def={def} entry={{ value: 10, default: 10, origin: 'default' }} />)).toContain('Valeur par défaut du serveur');
+  });
+  it('sans réponse de l’API : message clair', () => {
+    expect(html(<SettingStatus def={def} entry={undefined} />)).toContain('indisponible');
+  });
+});
+
 describe('A8 — historique de la commission', () => {
   const now = new Date('2026-10-20T12:00:00Z');
   const versions: CommissionVersion[] = [
@@ -171,21 +219,25 @@ describe('A19 — réglages finance', () => {
 describe('A21 — règles figées', () => {
   const base: PaymentDetail = {
     id: 'p1', status: 'HELD', method: 'MTN_MOMO', subtotalXof: 2000, commissionXof: 200, passengerPaysXof: 2200, driverNetXof: 2000, refundedXof: 0,
+    currencyCode: 'XOF', commissionVersion: 2, cancellationVersion: 3, bookingModeSnapshot: 'AUTOMATIC',
     createdAt: '2026-10-01T10:00:00Z', heldAt: null, payerId: 'u1', driverId: 'u2', refunds: [], payout: null,
-    booking: { id: 'b1', seats: 1, status: 'ACCEPTED', trip: { id: 't1', originLabel: 'Cotonou', destinationLabel: 'Parakou', departureAt: '2026-10-05T08:00:00Z', fareXof: 2000 } },
+    booking: { id: 'b1', seats: 1, status: 'ACCEPTED', bookingModeSnapshot: 'AUTOMATIC', commissionVersion: 2, cancellationVersion: 3, trip: { id: 't1', originLabel: 'Cotonou', destinationLabel: 'Parakou', departureAt: '2026-10-05T08:00:00Z', fareXof: 2000 } },
   };
-  it('affiche versions, devise et mode quand l’API les renvoie', () => {
-    const out = html(<PaymentDetailView p={{ ...base, currencyCode: 'XOF', commissionVersion: 2, cancellationVersion: 3, bookingMode: 'AUTOMATIC' }} />);
+  it('affiche versions, devise et mode figés renvoyés par l’API', () => {
+    const out = html(<PaymentDetailView p={base} />);
     expect(out).toContain('Règles figées de cette réservation');
     expect(out).toContain('Version 2');
     expect(out).toContain('Version 3');
     expect(out).toContain('XOF');
     expect(out).toContain('Acceptation automatique');
     expect(out).toContain('href="/finance/commission/versions"');
+    expect(out).not.toContain('Non communiqué');
   });
-  it('signale les informations absentes de la réponse', () => {
-    const out = html(<FrozenRulesView rules={{ currencyCode: 'XOF' }} />);
-    expect(out).toContain('Non communiqué par l’API');
+  it('version 0 = valeur par défaut du code ; mode absent = réservation antérieure', () => {
+    const out = html(<FrozenRulesView rules={{ currencyCode: 'XOF', commissionVersion: 0, cancellationVersion: 0, bookingMode: null }} />);
+    expect(out).toContain('Valeur par défaut du code');
+    expect(out).toContain('Réservation antérieure à ce champ');
+    expect(out).not.toContain('Non communiqué');
     expect(out).toContain('XOF');
   });
 });

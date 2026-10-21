@@ -1,20 +1,17 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { CountryPicker, LoadError, SettingFields } from '@/components/Stage8ConfigViews';
+import { CountryPicker, LoadError, SettingFields, SettingStatus } from '@/components/Stage8ConfigViews';
 import { SectionTabs } from '@/components/SectionTabs';
-import { Card, KeyValue, PageHeader, one } from '@/components/ui';
+import { Card, PageHeader, one } from '@/components/ui';
 import { api } from '@/lib/api';
-import { formatDateTime } from '@/lib/format';
 import { REASON_RULES } from '@/lib/reason';
-import { CFG, type CountrySettingRow } from '@/lib/stage8-config-api';
-import { COUNTRY_SETTINGS, describeSettingValue, parseSettingSection, SETTING_SECTIONS } from '@/lib/stage8-config-logic';
+import { CFG, type CountrySettingRow, type EffectiveSettings } from '@/lib/stage8-config-api';
+import { COUNTRY_SETTINGS, parseSettingSection, SETTING_SECTIONS } from '@/lib/stage8-config-logic';
 import { loadCountries, pickCountry } from '@/lib/stage8-config-server';
 import { clearCountrySetting, saveCountrySetting } from './actions';
 
 export const metadata: Metadata = { title: 'Réglages par pays' };
-
-interface FarePolicy { enabled: boolean; perKmXof: number | null; marginPct: number; corridorsRequired?: boolean }
 
 /** A6 — réglages propres à un pays. Chaque changement passe par une confirmation avec motif obligatoire. */
 export default async function CountrySettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -24,19 +21,11 @@ export default async function CountrySettingsPage({ searchParams }: { searchPara
   const country = pickCountry(countries.data, one(sp.pays));
   if (!country) return <><PageHeader title="Réglages par pays" /><p className="empty">Aucun pays : ajoutez-en un d’abord.</p></>;
   const section = parseSettingSection(one(sp.section));
-  const [stored, fare] = await Promise.all([api<CountrySettingRow[]>(CFG.countrySettings(country.id)), api<FarePolicy>(CFG.farePolicy(country.id))]);
+  const [stored, eff] = await Promise.all([api<CountrySettingRow[]>(CFG.countrySettings(country.id)), api<EffectiveSettings>(CFG.countrySettingsEffective(country.id))]);
   const own = new Map((stored.data ?? []).map((s) => [s.key, s]));
+  const effective = eff.data?.effective ?? {};
   const tabs = SETTING_SECTIONS.map((s) => ({ href: `/reglages-pays?pays=${country.id}&section=${s.id}`, label: s.label }));
   const current = `/reglages-pays?pays=${country.id}&section=${section}`;
-
-  /** Valeur en vigueur : réglage propre au pays, sinon la politique publique du pays si elle la porte, sinon la valeur par défaut du serveur. */
-  const effective = (key: string): { value: unknown; origin: string } => {
-    const row = own.get(key);
-    if (row) return { value: row.value, origin: `propre au pays · modifié le ${formatDateTime(row.updatedAt)}` };
-    if (key === 'fare.cap' && fare.data) return { value: { enabled: fare.data.enabled, perKmXof: fare.data.perKmXof, marginPct: fare.data.marginPct }, origin: 'valeur par défaut' };
-    if (key === 'corridors.required' && typeof fare.data?.corridorsRequired === 'boolean') return { value: fare.data.corridorsRequired, origin: 'valeur par défaut' };
-    return { value: undefined, origin: 'valeur par défaut du serveur (non affichée par l’API)' };
-  };
 
   return (
     <>
@@ -46,13 +35,14 @@ export default async function CountrySettingsPage({ searchParams }: { searchPara
       <CountryPicker countries={countries.data} current={country.id} path="/reglages-pays" extra={{ section }} />
       <SectionTabs tabs={tabs} current={current} label="Sections de réglages" />
       {!stored.ok && <LoadError message={stored.error ?? 'Réglages indisponibles.'} />}
+      {!eff.ok && <LoadError message={eff.error ?? 'Valeurs en vigueur indisponibles.'} />}
       {COUNTRY_SETTINGS.filter((d) => d.section === section).map((def) => {
-        const eff = effective(def.key);
-        const hasOwn = own.has(def.key);
+        const entry = effective[def.key];
+        const hasOwn = entry ? entry.origin === 'country' : own.has(def.key);
         return (
           <Card key={def.key} title={def.label}>
             <p className="muted small">{def.help}</p>
-            <KeyValue items={[['Valeur en vigueur', describeSettingValue(def.key, eff.value)], ['Origine', eff.origin]]} />
+            <SettingStatus def={def} entry={entry} updatedAt={own.get(def.key)?.updatedAt} />
             <div className="row" style={{ marginTop: 'var(--space-3)' }}>
               <ConfirmDialog
                 trigger="Modifier"
@@ -63,7 +53,7 @@ export default async function CountrySettingsPage({ searchParams }: { searchPara
                 reasonRule={REASON_RULES.review}
                 consequence={<p>Le réglage s’applique à {country.name} seulement, dans la minute qui suit.</p>}
               >
-                <SettingFields def={def} value={eff.value} />
+                <SettingFields def={def} value={entry?.value ?? own.get(def.key)?.value} />
               </ConfirmDialog>
               {hasOwn && (
                 <ConfirmDialog

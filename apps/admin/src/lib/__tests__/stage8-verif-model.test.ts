@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { canAccess, itemForPath, navFor, type AdminRole } from '../roles';
 import {
   asPage, asVerificationDashboard, availableDecisions, bilanFromQuery, bilanToQuery, blockReason, buildVerificationTiles, dayToExpiryIso, deriveDriverStatus,
-  distanceKm, documentLabel, expiryBadge, expiryState, filterDrivers, filterPending, formatTripMoney, isLate, normalizeSuspensionBilan, replacementBadges,
-  reviewHref, serverStatusFor, toDayInput, totalsOf, validateDecision, waitingLabel,
+  distanceKm, documentLabel, expiryBadge, expiryState, filterPending, formatTripMoney, isLate, normalizeSuspensionBilan, replacementBadges,
+  reviewHref, toDayInput, totalsOf, validateDecision, waitingLabel,
   type PendingDocument, type SuspensionCancelledTrip,
 } from '../stage8-verif-model';
 
@@ -89,18 +89,11 @@ describe('statut du dossier conducteur', () => {
     expect(deriveDriverStatus({ verificationStatus: 'VERIFIED', suspended: true, suspendedFor: 'ADMIN' })).toBe('SUSPENDED');
     expect(deriveDriverStatus({ verificationStatus: 'TO_COMPLETE' })).toBe('PENDING_REVIEW');
   });
-  it('filtre par statut du cahier, côté API quand c’est possible', () => {
-    expect(serverStatusFor('APPROVED')).toBe('VERIFIED');
-    expect(serverStatusFor('SUSPENDED')).toBeUndefined();
-    const rows = [{ status: 'SUSPENDED' }, { status: 'EXPIRED' }, { status: 'APPROVED' }];
-    expect(filterDrivers(rows, 'EXPIRED')).toEqual([{ status: 'EXPIRED' }]);
-    expect(filterDrivers(rows, undefined)).toHaveLength(3);
-  });
 });
 
 describe('bilan d’une suspension', () => {
   it('lit la forme actuelle de l’API', () => {
-    expect(normalizeSuspensionBilan({ userId: 'u', suspended: true, cancelledTrips: 4, notifiedBookings: 9, searching: 5, failedTrips: ['t1'] })).toEqual({ cancelled: 4, notified: 9, searching: 5, failed: 1, refundedPassengers: null });
+    expect(normalizeSuspensionBilan({ userId: 'u', suspended: true, cancelledTrips: 4, notifiedBookings: 9, searching: 5, failedTrips: ['t1'] })).toEqual({ cancelled: 4, notified: 9, searching: 5, failed: 1, refundedPassengers: 0 });
   });
   it('lit la forme du contrat M7', () => {
     expect(normalizeSuspensionBilan({ cancelled: 4, notified: 9, searching: 5, failed: ['a', 'b'], refundedPassengers: 3 })).toEqual({ cancelled: 4, notified: 9, searching: 5, failed: 2, refundedPassengers: 3 });
@@ -110,12 +103,12 @@ describe('bilan d’une suspension', () => {
     expect(normalizeSuspensionBilan({ userId: 'u' })).toBeNull();
   });
   it('voyage dans l’adresse de la page sans valeur douteuse', () => {
-    const b = { cancelled: 4, notified: 9, searching: 5, failed: 1, refundedPassengers: null };
+    const b = { cancelled: 4, notified: 9, searching: 5, failed: 1, refundedPassengers: 3 };
     const q = bilanToQuery(b);
-    expect(q.br).toBeUndefined();
+    expect(q.br).toBe('3');
     expect(bilanFromQuery(q)).toEqual(b);
     expect(bilanFromQuery({})).toBeNull();
-    expect(bilanFromQuery({ bilan: '1', bc: '-3', bn: 'x' })).toEqual({ cancelled: 0, notified: 0, searching: 0, failed: 0, refundedPassengers: null });
+    expect(bilanFromQuery({ bilan: '1', bc: '-3', bn: 'x' })).toEqual({ cancelled: 0, notified: 0, searching: 0, failed: 0, refundedPassengers: 0 });
   });
 });
 

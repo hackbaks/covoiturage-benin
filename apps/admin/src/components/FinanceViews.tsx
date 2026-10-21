@@ -112,17 +112,17 @@ export interface PaymentDetail {
   payerPhoneMasked?: string | null;
   /** Devise du paiement (colonne `currencyCode`). */
   currencyCode?: string | null;
-  /** Règles figées de la réservation : renvoyées seulement si l'API les expose (voir rapport d'étape 8). */
-  commissionVersion?: number | null;
-  cancellationVersion?: number | null;
-  bookingMode?: string | null;
+  /** Règles figées de la réservation (racine et `booking`) : `0` = valeur par défaut du code. */
+  commissionVersion: number;
+  cancellationVersion: number;
+  bookingModeSnapshot: string | null;
   createdAt: string;
   heldAt: string | null;
   payerId: string;
   driverId: string;
   refunds: { id: string; amountXof: number; status: string; reason: string | null; createdAt: string; processedAt: string | null }[];
   payout: { id: string; amountXof: number; status: string; scheduledFor: string | null; paidAt: string | null } | null;
-  booking: { id: string; seats: number; status: string; bookingModeSnapshot?: string | null; commissionVersion?: number | null; cancellationVersion?: number | null; trip: { id: string; originLabel: string; destinationLabel: string; departureAt: string; fareXof: number | null } };
+  booking: { id: string; seats: number; status: string; bookingModeSnapshot: string | null; commissionVersion: number; cancellationVersion: number; trip: { id: string; originLabel: string; destinationLabel: string; departureAt: string; fareXof: number | null } };
 }
 
 export function PaymentDetailView({ p }: { p: PaymentDetail }) {
@@ -158,7 +158,7 @@ export function PaymentDetailView({ p }: { p: PaymentDetail }) {
         />
       </Card>
       <Card title="Règles figées de cette réservation">
-        <FrozenRulesView rules={{ currencyCode: p.currencyCode, commissionVersion: p.commissionVersion ?? p.booking.commissionVersion, cancellationVersion: p.cancellationVersion ?? p.booking.cancellationVersion, bookingMode: p.bookingMode ?? p.booking.bookingModeSnapshot }} />
+        <FrozenRulesView rules={{ currencyCode: p.currencyCode, commissionVersion: p.commissionVersion, cancellationVersion: p.cancellationVersion, bookingMode: p.bookingModeSnapshot }} />
         <p className="muted small">Ces règles sont celles de la version acceptée à la réservation ; une modification ultérieure ne les change pas.</p>
       </Card>
       <Card title="Remboursements">

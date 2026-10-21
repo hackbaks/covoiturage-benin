@@ -5,7 +5,7 @@ import { Card, PageHeader, one } from '@/components/ui';
 import { api } from '@/lib/api';
 import { CFG, type CountrySettingRow, type DocumentRequirements } from '@/lib/stage8-config-api';
 import { loadCountries, pickCountry } from '@/lib/stage8-config-server';
-import { publishDocuments } from './actions';
+import { previewDocuments, publishDocuments } from './actions';
 
 export const metadata: Metadata = { title: 'Pièces exigées' };
 
@@ -29,7 +29,7 @@ export default async function RequiredDocumentsPage({ searchParams }: { searchPa
       {!current && <p className="notice" role="note">La politique en vigueur n’a pas pu être lue (aucun réglage propre à ce pays et route publique indisponible) : cochez toutes les pièces à exiger avant de publier.</p>}
       {!stored.ok && <LoadError message={stored.error ?? 'Réglages indisponibles.'} />}
       <Card title="Pièces obligatoires">
-        <DocumentRequirementsEditor key={country.id} current={current} action={publishDocuments} countryId={country.id} />
+        <DocumentRequirementsEditor key={country.id} current={current} action={publishDocuments} countryId={country.id} preview={previewDocuments} />
       </Card>
     </>
   );

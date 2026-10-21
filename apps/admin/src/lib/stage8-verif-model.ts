@@ -245,17 +245,6 @@ export function deriveDriverStatus(d: { status?: string; verificationStatus?: st
   return 'PENDING_REVIEW';
 }
 
-/** Filtre « statut du cahier » de la liste : paramètre de l'API quand il existe, sinon filtre sur la page chargée. */
-export function serverStatusFor(status: DriverStatus | undefined): 'VERIFIED' | 'REJECTED' | undefined {
-  if (status === 'APPROVED') return 'VERIFIED';
-  if (status === 'REJECTED') return 'REJECTED';
-  return undefined;
-}
-
-export function filterDrivers<T extends { status?: string; verificationStatus?: string; suspended?: boolean; suspendedFor?: string | null }>(rows: T[], status: DriverStatus | undefined): T[] {
-  return status ? rows.filter((r) => deriveDriverStatus(r) === status) : rows;
-}
-
 export const SUSPENSION_CAUSES: Record<string, string> = {
   ADMIN: 'Suspension décidée par l’administration',
   DOCUMENT_EXPIRED: 'Pièce expirée (suspension automatique)',
@@ -274,17 +263,16 @@ export interface SuspensionBilan {
   searching: number;
   /** Trajets dont l'annulation a échoué : à reprendre à la main. */
   failed: number;
-  /** Absent tant que l'API ne le fournit pas (contrat M7). */
-  refundedPassengers: number | null;
+  /** Passagers remboursés sur le moment (les remboursements après recherche de remplacement viennent ensuite). */
+  refundedPassengers: number;
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.trunc(v) : null);
 const count = (v: unknown): number => (Array.isArray(v) ? v.length : (num(v) ?? 0));
 
 /**
- * Lit la réponse de `POST /admin/drivers/:id/suspension`. Deux formes coexistent : celle du contrat M7
- * (`cancelled`, `notified`, `searching`, `failed[]`, `refundedPassengers`) et l'actuelle de l'API
- * (`cancelledTrips`, `notifiedBookings`, `searching`, `failedTrips[]`). Retourne `null` si rien n'a été annulé ni signalé.
+ * Lit la réponse de `POST /admin/drivers/:id/suspension` : bilan à la racine (`cancelled`, `notified`, `searching`,
+ * `failed[]`, `refundedPassengers`), avec repli sur les champs historiques (`cancelledTrips`, `notifiedBookings`, `failedTrips[]`). Retourne `null` si rien n'a été annulé ni signalé.
  */
 export function normalizeSuspensionBilan(raw: unknown): SuspensionBilan | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -296,7 +284,7 @@ export function normalizeSuspensionBilan(raw: unknown): SuspensionBilan | null {
     notified: num(r.notified) ?? num(r.notifiedBookings) ?? 0,
     searching: num(r.searching) ?? 0,
     failed: count(r.failed ?? r.failedTrips),
-    refundedPassengers: num(r.refundedPassengers),
+    refundedPassengers: num(r.refundedPassengers) ?? 0,
   };
 }
 
@@ -305,7 +293,7 @@ export function bilanToQuery(b: SuspensionBilan): Record<string, string> {
   return {
     bilan: '1',
     bc: String(b.cancelled), bn: String(b.notified), bs: String(b.searching), bf: String(b.failed),
-    ...(b.refundedPassengers !== null ? { br: String(b.refundedPassengers) } : {}),
+    br: String(b.refundedPassengers),
   };
 }
 
@@ -316,7 +304,7 @@ export function bilanFromQuery(sp: Record<string, string | string[] | undefined>
     const v = Number(one(k));
     return one(k) !== undefined && Number.isFinite(v) && v >= 0 && v < 100_000 ? Math.trunc(v) : null;
   };
-  return { cancelled: n('bc') ?? 0, notified: n('bn') ?? 0, searching: n('bs') ?? 0, failed: n('bf') ?? 0, refundedPassengers: n('br') };
+  return { cancelled: n('bc') ?? 0, notified: n('bn') ?? 0, searching: n('bs') ?? 0, failed: n('bf') ?? 0, refundedPassengers: n('br') ?? 0 };
 }
 
 // ------------------------------------------------------------------ trajets annulés par suspension (A13)

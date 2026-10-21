@@ -107,6 +107,18 @@ describe('D2 Règles d’annulation', () => {
     expect(html).not.toContain('ds-reveal');
     expect(html).not.toContain('entre en vigueur depuis');
   });
+  it('affiche « en vigueur depuis le … » quand l’API donne la date d’effet', async () => {
+    mockApi({ '/cancellation-policy': { ...POLICY, effectiveFrom: '2026-09-01T00:00:00.000Z' } });
+    const html = render(await CancellationRulesPage());
+    expect(html).toMatch(/Version 3, en vigueur depuis le 1(er|) septembre 2026/);
+  });
+  it('n’affiche pas de date pour la version par défaut (1970-01-01)', async () => {
+    mockApi({ '/cancellation-policy': { ...POLICY, effectiveFrom: '1970-01-01T00:00:00.000Z' } });
+    const html = render(await CancellationRulesPage());
+    expect(html).toContain('Version 3');
+    expect(html).not.toContain('en vigueur depuis');
+    expect(html).not.toContain('1970');
+  });
   it('affiche un état d’erreur', async () => {
     mockApi({ '/cancellation-policy': null });
     expect(render(await CancellationRulesPage())).toContain('Règles indisponibles');

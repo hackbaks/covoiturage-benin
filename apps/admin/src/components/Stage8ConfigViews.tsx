@@ -4,7 +4,7 @@ import { KeyValue, Table } from '@/components/ui';
 import { formatDateTime, formatXof } from '@/lib/format';
 import type { ActivationStatus, CancellationVersion, CityRow, CommissionVersion, CorridorRow, CountryRow } from '@/lib/stage8-config-api';
 import {
-  sortedVersions, statusTone, STATUS_WORDS, tierLines, versionStates, VERSION_STATE_LABELS, ZERO_DECIMAL_CURRENCIES, type VersionState,
+  describeSettingValue, settingOriginLabel, sortedVersions, statusTone, STATUS_WORDS, tierLines, versionStates, VERSION_STATE_LABELS, ZERO_DECIMAL_CURRENCIES, type VersionState,
 } from '@/lib/stage8-config-logic';
 import { REASON_RULES } from '@/lib/reason';
 import type { CountrySettingDef } from '@/lib/stage8-config-logic';
@@ -159,7 +159,7 @@ export const VERSION_TABS = [
 // -------------------------------------------- règles figées d'une réservation (A21)
 
 const BOOKING_MODE_LABELS: Record<string, string> = { AUTOMATIC: 'Acceptation automatique', MANUAL: 'Sur validation du conducteur' };
-const UNKNOWN = <span className="muted">Non communiqué par l’API</span>;
+const NOT_FROZEN = <span className="muted">Réservation antérieure à ce champ</span>;
 
 export interface FrozenRules {
   currencyCode?: string | null;
@@ -168,15 +168,22 @@ export interface FrozenRules {
   bookingMode?: string | null;
 }
 
-/** Règles appliquées à la réservation au moment de l'acceptation. Une valeur absente de la réponse est signalée comme telle. */
+/** Version figée : `0` = valeur par défaut du code (aucune version publiée à la création de la réservation). */
+function versionCell(version: number, href: string) {
+  return version === 0
+    ? <span>Valeur par défaut du code · <Link href={href} prefetch={false}>historique</Link></span>
+    : <span>Version {version} · <Link href={href} prefetch={false}>historique</Link></span>;
+}
+
+/** Règles appliquées à la réservation au moment de l'acceptation, telles que figées par l'API. */
 export function FrozenRulesView({ rules }: { rules: FrozenRules }) {
   return (
     <KeyValue
       items={[
-        ['Version de commission', rules.commissionVersion != null ? <span key="c">Version {rules.commissionVersion} · <Link href="/finance/commission/versions" prefetch={false}>historique</Link></span> : UNKNOWN],
-        ['Version d’annulation', rules.cancellationVersion != null ? <span key="a">Version {rules.cancellationVersion} · <Link href="/finance/annulation/versions" prefetch={false}>historique</Link></span> : UNKNOWN],
-        ['Devise', rules.currencyCode ?? UNKNOWN],
-        ['Mode de réservation', rules.bookingMode ? BOOKING_MODE_LABELS[rules.bookingMode] ?? rules.bookingMode : UNKNOWN],
+        ['Version de commission', rules.commissionVersion != null ? versionCell(rules.commissionVersion, '/finance/commission/versions') : '—'],
+        ['Version d’annulation', rules.cancellationVersion != null ? versionCell(rules.cancellationVersion, '/finance/annulation/versions') : '—'],
+        ['Devise', rules.currencyCode ?? '—'],
+        ['Mode de réservation', rules.bookingMode ? BOOKING_MODE_LABELS[rules.bookingMode] ?? rules.bookingMode : NOT_FROZEN],
       ]}
     />
   );
@@ -225,6 +232,20 @@ export function CountryFields({ country }: { country?: CountryRow }) {
 
 // ------------------------------------------------------ réglages par pays
 
+
+/** Valeur en vigueur, valeur par défaut du serveur et origine d'un réglage (`GET …/settings/effective`). */
+export function SettingStatus({ def, entry, updatedAt }: { def: CountrySettingDef; entry: { value: unknown; default: unknown; origin: string } | undefined; updatedAt?: string }) {
+  if (!entry) return <p className="muted">Valeur en vigueur indisponible.</p>;
+  return (
+    <KeyValue
+      items={[
+        ['Valeur en vigueur', describeSettingValue(def.key, entry.value)],
+        ['Valeur par défaut du serveur', describeSettingValue(def.key, entry.default)],
+        ['Origine', `${settingOriginLabel(entry.origin)}${entry.origin === 'country' && updatedAt ? ` · modifié le ${formatDateTime(updatedAt)}` : ''}`],
+      ]}
+    />
+  );
+}
 
 /** Champs de saisie d'un réglage de pays (dans la confirmation, avec le motif). */
 export function SettingFields({ def, value }: { def: CountrySettingDef; value: unknown }) {

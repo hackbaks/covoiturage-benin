@@ -15,6 +15,10 @@ export const CFG = {
   countrySetting: (countryId: string, key: string) => `/admin/countries/${countryId}/settings/${encodeURIComponent(key)}`,
   /** Public : pièces exigées en vigueur (contrat M3 de docs/ETAPE8_CONTRATS_API.md, peut être absent). */
   documentRequirements: (countryId: string) => `/countries/${countryId}/document-requirements`,
+  /** Simulation (SUPER_ADMIN, aucune écriture) : conducteurs et véhicules qui seraient bloqués par une politique de pièces. */
+  documentRequirementsPreview: (countryId: string) => `/admin/countries/${countryId}/document-requirements/preview`,
+  /** Réglages en vigueur d'un pays : valeur, défaut du serveur et origine de chaque clé. */
+  countrySettingsEffective: (countryId: string) => `/admin/countries/${countryId}/settings/effective`,
   farePolicy: (countryId: string) => `/countries/${countryId}/fare-policy`,
   commissionVersions: '/admin/settings/commission/versions',
   cancellationVersions: '/admin/settings/cancellation/versions',
@@ -51,10 +55,33 @@ export interface CorridorRow {
   destinationCity: { id: string; name: string; status: ActivationStatus };
 }
 
+export type SettingOrigin = 'country' | 'global' | 'default';
+
 export interface CountrySettingRow {
   key: string;
   value: unknown;
   updatedAt: string;
+  /** Toujours `country` pour les réglages propres au pays ; `default` = valeur par défaut du serveur (`null` hors des six clés). */
+  origin?: SettingOrigin;
+  default?: unknown;
+}
+
+/** Réponse de `GET /admin/countries/:id/settings/effective`. */
+export interface EffectiveSettings {
+  countryId: string;
+  effective: Record<string, { value: unknown; default: unknown; origin: SettingOrigin }>;
+}
+
+export interface DocumentPolicyBody {
+  driver: string[];
+  vehicle: string[];
+  expiryRequired: string[];
+}
+
+/** Réponse de `POST …/document-requirements/preview`. */
+export interface BlockedPreview {
+  blockedDrivers: number;
+  blockedVehicles: number;
 }
 
 export interface DocumentRequirements {

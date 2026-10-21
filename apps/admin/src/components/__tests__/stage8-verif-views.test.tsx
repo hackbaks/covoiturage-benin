@@ -117,14 +117,16 @@ describe('A13 trajets annulés par suspension', () => {
 describe('A14 bilan de suspension', () => {
   it('affiche les cinq compteurs et le lien vers la liste des échecs', () => {
     const out = html(<SuspensionBilanCard driverName="Awa Dossou" bilan={{ cancelled: 4, notified: 9, searching: 5, failed: 1, refundedPassengers: 3 }} />);
+    expect(out).toContain('>3<');
     expect(out).toContain('Bilan de la suspension de Awa Dossou');
     for (const t of ['Trajets annulés', 'Réservations notifiées', 'Recherches de remplacement en cours', 'Remboursements', 'Échecs à reprendre']) expect(out).toContain(t);
     expect(out).toContain('href="/trips/suspension-cancelled?outcome=failed"');
     expect(out).toContain('role="alert"');
   });
-  it('un compteur que l’API ne fournit pas n’est pas inventé', () => {
-    const out = html(<SuspensionBilanCard driverName="Awa" bilan={{ cancelled: 0, notified: 0, searching: 0, failed: 0, refundedPassengers: null }} />);
-    expect(out).toContain('Non communiqué par l’API');
+  it('affiche les remboursements, zéro compris, sans mention « non communiqué »', () => {
+    const out = html(<SuspensionBilanCard driverName="Awa" bilan={{ cancelled: 0, notified: 0, searching: 0, failed: 0, refundedPassengers: 0 }} />);
+    expect(out).not.toContain('Non communiqué');
+    expect(out).toContain('passagers remboursés');
     expect(out).toContain('href="/trips/suspension-cancelled"');
     expect(out).not.toContain('role="alert"');
   });

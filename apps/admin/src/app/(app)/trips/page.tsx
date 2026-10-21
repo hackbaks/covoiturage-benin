@@ -19,12 +19,12 @@ interface Page {
     seatsTotal: number;
     seatsAvailable: number;
     fareXof: number | null;
-    /** Champs de l'étape 8 : affichés quand l'API de liste les renvoie. */
-    bookingMode?: string | null;
-    currencyCode?: string | null;
-    corridorId?: string | null;
-    corridor?: { label?: string | null } | null;
-    distanceM?: number | null;
+    /** Étape 8 : mode de réservation, devise, distance figée (`null` si inconnue) et corridor (`null` hors corridor). */
+    bookingMode: string | null;
+    currencyCode: string;
+    distanceM: number | null;
+    corridorId: string | null;
+    corridor: { id: string; label: string } | null;
     /** Statut du paiement le plus récent, si l'API le fournit. */
     paymentStatus?: string | null;
     driver: { userId: string; user: { firstName: string | null } };
@@ -73,8 +73,8 @@ export default async function Trips({ searchParams }: { searchParams: Promise<Re
             <td>{t.seatsTotal - t.seatsAvailable}/{t.seatsTotal} · {t._count.bookings} demande{t._count.bookings > 1 ? 's' : ''}</td>
             <td>{bookingModeLabel(t.bookingMode)}</td>
             <td>{priceLabel(t.fareXof, (n) => formatTripMoney(n, t.currencyCode))}</td>
-            <td>{t.currencyCode ?? '—'}</td>
-            <td>{t.corridor?.label ?? (t.corridorId ? 'Rattaché' : t.corridorId === null ? 'Hors corridor' : '—')}</td>
+            <td>{t.currencyCode}</td>
+            <td>{t.corridor ? t.corridor.label : <span className="muted">Hors corridor</span>}</td>
             <td>{distanceKm(t.distanceM)}</td>
             <td><StatusBadge status={tripDisplayStatus(t.status, t.seatsAvailable)} /></td>
             <td>{t.paymentStatus ? <StatusBadge status={t.paymentStatus} /> : <span className="muted">—</span>}</td>

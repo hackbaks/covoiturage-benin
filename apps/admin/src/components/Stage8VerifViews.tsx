@@ -134,7 +134,7 @@ export function SuspensionBilanCard({ bilan, driverName }: { bilan: SuspensionBi
         <Counter title="Trajets annulés" value={bilan.cancelled} />
         <Counter title="Réservations notifiées" value={bilan.notified} />
         <Counter title="Recherches de remplacement en cours" value={bilan.searching} />
-        <Counter title="Remboursements" value={bilan.refundedPassengers ?? '—'} hint={bilan.refundedPassengers === null ? 'Non communiqué par l’API' : 'passagers'} />
+        <Counter title="Remboursements" value={bilan.refundedPassengers} hint="passagers remboursés sur le moment" />
         <Counter title="Échecs à reprendre" value={bilan.failed} alert={bilan.failed > 0} />
       </div>
       {bilan.failed > 0 && (

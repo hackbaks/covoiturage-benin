@@ -157,10 +157,10 @@ describe('vues financières', () => {
   it('fiche paiement : montants, remboursements et reversement', () => {
     const p: PaymentDetail = {
       id: 'p', status: 'DISPUTED', method: 'MTN_MOMO', subtotalXof: 4000, commissionXof: 400, passengerPaysXof: 4000, driverNetXof: 3600, refundedXof: 1000,
-      payerPhoneMasked: '+229 •• 01', createdAt: '2026-10-01T10:00:00Z', heldAt: null, payerId: 'a', driverId: 'b',
+      payerPhoneMasked: '+229 •• 01', currencyCode: 'XOF', commissionVersion: 1, cancellationVersion: 1, bookingModeSnapshot: 'AUTOMATIC', createdAt: '2026-10-01T10:00:00Z', heldAt: null, payerId: 'a', driverId: 'b',
       refunds: [{ id: 'r', amountXof: 1000, status: 'DONE', reason: 'ADMIN: geste', createdAt: '2026-10-02T10:00:00Z', processedAt: null }],
       payout: { id: 'o', amountXof: 3600, status: 'FROZEN', scheduledFor: null, paidAt: null },
-      booking: { id: 'b', seats: 2, status: 'ACCEPTED', trip: { id: 't', originLabel: 'Cotonou', destinationLabel: 'Porto-Novo', departureAt: '2026-10-05T08:00:00Z', fareXof: 2000 } },
+      booking: { id: 'b', seats: 2, status: 'ACCEPTED', bookingModeSnapshot: 'AUTOMATIC', commissionVersion: 1, cancellationVersion: 1, trip: { id: 't', originLabel: 'Cotonou', destinationLabel: 'Porto-Novo', departureAt: '2026-10-05T08:00:00Z', fareXof: 2000 } },
     };
     const out = html(<PaymentDetailView p={p} />);
     expect(out).toContain('En litige');

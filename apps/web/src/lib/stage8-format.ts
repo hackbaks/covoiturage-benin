@@ -43,6 +43,16 @@ export interface CancellationTier {
 export interface CancellationPolicyView {
   version: number;
   tiers: CancellationTier[];
+  /** Date d'effet de la version (ISO). Absente ou 1970-01-01 : aucune version publiée, valeur du code. */
+  effectiveFrom?: string;
+}
+
+/** Date d'entrée en vigueur lisible (heure du Bénin) ; `null` si elle manque, est illisible ou vaut l'époque (valeur par défaut). */
+export function effectiveSince(iso: string | undefined | null): string | null {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (Number.isNaN(t) || t <= 0) return null;
+  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Africa/Porto-Novo' }).format(new Date(t));
 }
 
 export interface TierRow {
@@ -87,7 +97,8 @@ export function parseCancellationPolicy(raw: unknown): CancellationPolicyView | 
     if (typeof minHours !== 'number' || typeof penaltyPct !== 'number') return null;
     tiers.push({ minHours, penaltyPct });
   }
-  return { version: r.version, tiers };
+  const effectiveFrom = typeof (raw as { effectiveFrom?: unknown }).effectiveFrom === 'string' ? (raw as { effectiveFrom: string }).effectiveFrom : undefined;
+  return { version: r.version, tiers, ...(effectiveFrom ? { effectiveFrom } : {}) };
 }
 
 export interface CountryView {

@@ -24,11 +24,11 @@ interface Detail {
   suggestedFareXof: number | null;
   notes: string | null;
   /** Étape 8 : mode de réservation, devise, corridor et distance figés à la création. */
-  bookingMode?: string | null;
-  currencyCode?: string | null;
-  corridorId?: string | null;
-  corridor?: { label?: string | null } | null;
-  distanceM?: number | null;
+  bookingMode: string | null;
+  currencyCode: string;
+  corridorId: string | null;
+  corridor: { id: string; label: string } | null;
+  distanceM: number | null;
   cancelReason?: string | null;
   cancelledAt?: string | null;
   vehicle: { brand: string; model: string; color: string; plate: string };
@@ -54,8 +54,8 @@ export default async function TripDetail({ params }: { params: Promise<{ id: str
             ['Places', `${t.seatsTotal - t.seatsAvailable} réservée(s) sur ${t.seatsTotal}`],
             ['Mode de réservation', bookingModeLabel(t.bookingMode)],
             ['Participation', `${formatTripMoney(t.fareXof, t.currencyCode)} (recommandée : ${formatTripMoney(t.suggestedFareXof, t.currencyCode)})`],
-            ['Devise', t.currencyCode ?? '—'],
-            ['Corridor', t.corridor?.label ?? (t.corridorId ? 'Rattaché à un corridor' : t.corridorId === null ? 'Hors corridor' : '—')],
+            ['Devise', t.currencyCode],
+            ['Corridor', t.corridor ? t.corridor.label : 'Hors corridor'],
             ['Distance figée', distanceKm(t.distanceM)],
             ...(t.cancelReason ? ([['Cause de l’annulation', cancelCauseLabel(t.cancelReason)], ['Annulé le', formatDateTime(t.cancelledAt)]] as [string, React.ReactNode][]) : []),
             ['Détour maximal accepté', `${t.maxDetourMin} min`],

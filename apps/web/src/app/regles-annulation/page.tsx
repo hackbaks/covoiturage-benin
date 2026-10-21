@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Notice } from '@/components/layout';
 import { fetchCancellationPolicy } from '@/lib/stage8-api';
-import { tierRows } from '@/lib/stage8-format';
+import { effectiveSince, tierRows } from '@/lib/stage8-format';
 
 export const metadata: Metadata = { title: 'Règles d’annulation' };
 export const dynamic = 'force-dynamic';
@@ -22,7 +22,7 @@ export default async function CancellationRulesPage() {
       ) : (
         <>
           <p className="legal-meta small">
-            <span>Version {result.data.version}</span>
+            <span>{effectiveSince(result.data.effectiveFrom) ? `Version ${result.data.version}, en vigueur depuis le ${effectiveSince(result.data.effectiveFrom)}` : `Version ${result.data.version}`}</span>
           </p>
           <p>Quand un passager annule sa réservation, la part remboursée dépend du temps restant avant le départ. Voici les paliers en vigueur.</p>
           <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>

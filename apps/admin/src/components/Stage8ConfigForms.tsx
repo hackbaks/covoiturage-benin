@@ -1,13 +1,13 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SubmitButton } from '@/components/SubmitButton';
 import { AUDIT_NOTICE } from '@/components/ConfirmDialog';
 import { REASON_RULES, validateReason } from '@/lib/reason';
-import type { CityRow, DocumentRequirements } from '@/lib/stage8-config-api';
+import type { CityRow, DocumentPolicyBody, DocumentRequirements } from '@/lib/stage8-config-api';
 import {
-  blocksImmediately, docLabel, documentDiff, DRIVER_DOC_TYPES, parseFareCap, sameCity, validateDocumentPolicy, VEHICLE_DOC_TYPES,
-  type DocType,
+  blocksImmediately, docLabel, documentDiff, DRIVER_DOC_TYPES, parseFareCap, previewSentence, sameCity, validateDocumentPolicy, VEHICLE_DOC_TYPES,
+  type DocType, type PreviewState,
 } from '@/lib/stage8-config-logic';
 
 type Action = (formData: FormData) => void | Promise<void>;
@@ -74,13 +74,38 @@ function Check({ name, value, label, checked, onChange }: { name: string; value:
   );
 }
 
+/** Compteur de conducteurs et véhicules bloqués : chargement, erreur (avec relance) ou résultat. */
+export function BlockedPreviewCounter({ state, onRetry }: { state: PreviewState; onRetry?: () => void }) {
+  if (state.status === 'idle') return null;
+  return (
+    <div className="stack" aria-live="polite" data-testid="blocked-preview">
+      {state.status === 'loading' && <p className="muted" role="status">Calcul du nombre de conducteurs et de véhicules concernés…</p>}
+      {state.status === 'error' && (
+        <p className="field-error" role="alert">
+          Le nombre de conducteurs et de véhicules concernés n’a pas pu être calculé : {state.message}{' '}
+          {onRetry && <button type="button" className="btn" onClick={onRetry}>Réessayer</button>}
+        </p>
+      )}
+      {state.status === 'ok' && <p><strong>{previewSentence(state.blockedDrivers, state.blockedVehicles)}</strong></p>}
+    </div>
+  );
+}
+
 const toggle = (list: string[], v: string, on: boolean) => (on ? (list.includes(v) ? list : [...list, v]) : list.filter((x) => x !== v));
 
 /**
  * Pièces exigées d'un pays (A7). La publication ouvre une confirmation avec motif.
- * Le nombre de conducteurs concernés n'est pas calculable : aucune route d'API ne l'expose (écart signalé dans le rapport).
+ * Le nombre de conducteurs et de véhicules qui seraient bloqués vient du serveur (`preview`, sans effet de bord),
+ * recalculé à chaque changement de sélection.
  */
-export function DocumentRequirementsEditor({ current, action, countryId }: { current: DocumentRequirements | null; action: Action; countryId: string }) {
+export function DocumentRequirementsEditor({ current, action, countryId, preview, initialPreview }: {
+  current: DocumentRequirements | null;
+  action: Action;
+  countryId: string;
+  preview?: (countryId: string, body: DocumentPolicyBody) => Promise<PreviewState>;
+  /** État de départ du compteur (tests). */
+  initialPreview?: PreviewState;
+}) {
   const [driver, setDriver] = useState<string[]>(current?.driver ?? []);
   const [vehicle, setVehicle] = useState<string[]>(current?.vehicle ?? []);
   const [expiry, setExpiry] = useState<string[]>(current?.expiryRequired ?? []);
@@ -92,6 +117,28 @@ export function DocumentRequirementsEditor({ current, action, countryId }: { cur
   const diff = documentDiff(current, next);
   const unchanged = !diff.added.length && !diff.removed.length && !diff.expiryAdded.length && !diff.expiryRemoved.length;
   const problem = validateDocumentPolicy(next);
+
+  // Calcul serveur, différé de 300 ms ; une réponse périmée (sélection modifiée entre-temps) est ignorée.
+  const [blocked, setBlocked] = useState<PreviewState>(initialPreview ?? { status: 'idle' });
+  const [retry, setRetry] = useState(0);
+  const latest = useRef(0);
+  const key = JSON.stringify([countryId, driver, vehicle, next.expiryRequired]);
+  useEffect(() => {
+    const ticket = ++latest.current;
+    if (!preview || unchanged || problem) {
+      setBlocked({ status: 'idle' });
+      return;
+    }
+    setBlocked({ status: 'loading' });
+    const timer = setTimeout(() => {
+      preview(countryId, { driver, vehicle, expiryRequired: next.expiryRequired })
+        .then((r) => { if (ticket === latest.current) setBlocked(r); })
+        .catch(() => { if (ticket === latest.current) setBlocked({ status: 'error', message: 'le serveur n’a pas répondu.' }); });
+    }, 300);
+    return () => clearTimeout(timer);
+    // `key` résume la sélection ; `retry` relance le calcul à la demande.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, retry, unchanged, !!problem, preview]);
 
   return (
     <>
@@ -122,6 +169,7 @@ export function DocumentRequirementsEditor({ current, action, countryId }: { cur
         {diff.expiryRemoved.length > 0 && <p>Échéance plus obligatoire : {diff.expiryRemoved.join(', ')}</p>}
       </section>
       {blocksImmediately(diff) && <InlineAlert>Ajouter une pièce obligatoire bloque immédiatement les conducteurs concernés.</InlineAlert>}
+      <BlockedPreviewCounter state={blocked} onRetry={() => setRetry((n) => n + 1)} />
       {problem && <p className="field-error" role="alert">{problem}</p>}
 
       <div className="row">
@@ -134,8 +182,9 @@ export function DocumentRequirementsEditor({ current, action, countryId }: { cur
         <div className="stack">
           <h2 id="docs-dialog-title">Publier la version {version + 1} des pièces exigées</h2>
           {blocksImmediately(diff)
-            ? <p>Les conducteurs ou véhicules qui n’ont pas la pièce ajoutée seront bloqués dès la publication. Le nombre de conducteurs concernés n’est pas calculé ici.</p>
+            ? <p>Les conducteurs ou véhicules qui n’ont pas la pièce ajoutée seront bloqués dès la publication.</p>
             : <p>La nouvelle politique s’applique dès la publication.</p>}
+          <BlockedPreviewCounter state={blocked} onRetry={() => setRetry((n) => n + 1)} />
           <label>
             Motif (obligatoire)
             <textarea ref={reason} name="reason" form="documents-form" required minLength={REASON_RULES.review.min} maxLength={REASON_RULES.review.max} aria-invalid={error ? true : undefined} />
