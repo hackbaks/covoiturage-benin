@@ -6,6 +6,8 @@ export const EP8 = {
   vehiclesBlocked: '/admin/vehicles/blocked',
   /** A13 (M7). Filtre : outcome=failed. */
   tripsSuspensionCancelled: '/admin/trips/suspension-cancelled',
+  /** A13 : reprise des remboursements en échec d'un trajet (MODERATION, FINANCE, SUPER_ADMIN) → { requeued, alreadyDone }. */
+  tripRefundsRetry: (tripId: string) => `/admin/trips/${tripId}/refunds/retry`,
   /** A22 (M7). */
   dashboardVerification: '/admin/dashboard/verification',
   /** A10 : décision sur une pièce d'un véhicule (existant). */

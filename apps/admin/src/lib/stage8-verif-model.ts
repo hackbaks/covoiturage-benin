@@ -413,6 +413,8 @@ export function buildVerificationTiles(d: VerificationDashboard | null): VerifTi
 /** Rôles autorisés par le contrat M7 (menu et pages). */
 export const VERIF_QUEUE_ROLES: AdminRole[] = ['VERIFICATION', 'SUPPORT'];
 export const SUSPENSION_CANCELLED_ROLES: AdminRole[] = ['MODERATION', 'SUPPORT'];
+/** Rôles autorisés à reprendre les remboursements en échec (API : MODERATION, FINANCE ; SUPER_ADMIN toujours). */
+export const REFUND_RETRY_ROLES: AdminRole[] = ['MODERATION', 'FINANCE'];
 /** Rôles autorisés à décider d'une pièce de véhicule (AdminVehiclesController : VERIFICATION). */
 export const DOCUMENT_REVIEW_ROLES: AdminRole[] = ['VERIFICATION'];
 /** Rôles autorisés à ouvrir un dossier conducteur (AdminDriversController). */
@@ -438,4 +440,38 @@ export function formatTripMoney(amount: number | null | undefined, currencyCode:
   } catch {
     return `${new Intl.NumberFormat('fr-FR').format(amount)} ${currencyCode}`;
   }
+}
+
+// ------------------------------------------------------------------ A13 : reprise des remboursements
+
+export interface RefundRetryResult {
+  requeued: number;
+  alreadyDone: number;
+}
+
+/** Réponse de `POST /admin/trips/:id/refunds/retry`, ou `null` si elle n'a pas la forme du contrat. */
+export function asRefundRetry(data: unknown): RefundRetryResult | null {
+  const d = data as Partial<RefundRetryResult> | null;
+  return d && Number.isInteger(d.requeued) && Number.isInteger(d.alreadyDone) ? { requeued: d.requeued!, alreadyDone: d.alreadyDone! } : null;
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Conséquence rappelée avant la reprise : combien de passagers sont concernés, et ce que l'action ne fait pas. */
+export function refundRetryConsequence(failed: number): string {
+  return `${plural(failed, 'passager a', 'passagers ont')} un remboursement en échec sur ce trajet. Ces remboursements seront remis en file puis retentés tout de suite. Un remboursement déjà versé n’est jamais repris : personne n’est remboursé deux fois.`;
+}
+
+/** Message de résultat après la reprise. */
+export function refundRetryMessage(r: RefundRetryResult): string {
+  if (r.requeued === 0) return `Aucun remboursement à reprendre${r.alreadyDone > 0 ? ` (${plural(r.alreadyDone, 'déjà versé', 'déjà versés')})` : ''}.`;
+  return `${plural(r.requeued, 'remboursement remis en file', 'remboursements remis en file')}.`;
+}
+
+export const LIST_PATH = '/trips/suspension-cancelled';
+
+/** Retour à la liste d'origine (filtre et pagination), jamais ailleurs : une valeur étrangère est ignorée. */
+export function safeBack(value: unknown): string {
+  const v = typeof value === 'string' ? value : '';
+  return v === LIST_PATH || v.startsWith(`${LIST_PATH}?`) ? v : LIST_PATH;
 }

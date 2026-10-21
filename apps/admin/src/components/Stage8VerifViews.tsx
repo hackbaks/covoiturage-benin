@@ -1,10 +1,11 @@
 import Link from 'next/link';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Table } from '@/components/ui';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { maskPhone } from '@/lib/phone';
 import {
   blockReason, cancelCauseLabel, documentLabel, documentStatus, driverStatus, expiryBadge, isLate, replacementBadges, reviewHref, waitingLabel,
-  deriveDriverStatus, hasFailure, suspensionCauseLabel, totalsOf,
+  deriveDriverStatus, hasFailure, refundRetryConsequence, suspensionCauseLabel, totalsOf,
   type BlockedVehicle, type PendingDocument, type SuspensionBilan, type SuspensionCancelledTrip, type Tone,
 } from '@/lib/stage8-verif-model';
 
@@ -97,7 +98,16 @@ export function BlockedVehiclesTable({ items, canOpenDriver, canOpenVehicle }: {
 
 // ------------------------------------------------------------------ A13
 
-export function SuspensionCancelledTable({ items }: { items: SuspensionCancelledTrip[] }) {
+export function SuspensionCancelledTable({
+  items, canRetry = false, retryAction, backTo,
+}: {
+  items: SuspensionCancelledTrip[];
+  /** Rôle autorisé à reprendre les remboursements (le bouton n'est jamais affiché sinon). */
+  canRetry?: boolean;
+  retryAction?: (formData: FormData) => void | Promise<void>;
+  /** Page à laquelle revenir après la reprise (filtre et pagination conservés). */
+  backTo?: string;
+}) {
   return (
     <Table head={['Annulé le', 'Cause', 'Conducteur', 'Trajet', 'Réservations', 'Remplacement', '']} empty={items.length === 0}>
       {items.map((t) => {
@@ -114,7 +124,23 @@ export function SuspensionCancelledTable({ items }: { items: SuspensionCancelled
                 {badges.length ? badges.map((b) => <ToneBadge key={b.label} label={b.label} tone={b.tone} />) : <span className="muted">Aucune réservation à remplacer</span>}
               </div>
             </td>
-            <td className="right"><Link className="btn" prefetch={false} href={`/trips/${t.tripId}`}>Voir</Link></td>
+            <td className="right">
+              <div className="row" style={{ justifyContent: 'flex-end' }}>
+                {canRetry && retryAction && hasFailure(t) && (
+                  <ConfirmDialog
+                    trigger="Reprendre les remboursements"
+                    title="Reprendre les remboursements"
+                    consequence={refundRetryConsequence(t.replacement.failed)}
+                    action={retryAction}
+                    fields={{ id: t.tripId, back: backTo ?? '/trips/suspension-cancelled' }}
+                    confirmLabel="Reprendre"
+                    variant="primary"
+                    reasonRequired={false}
+                  />
+                )}
+                <Link className="btn" prefetch={false} href={`/trips/${t.tripId}`}>Voir</Link>
+              </div>
+            </td>
           </tr>
         );
       })}

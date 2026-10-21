@@ -56,7 +56,22 @@ Une **réactivation ne ressuscite pas** les trajets annulés : le conducteur pub
 `GET /admin/trips/suspension-cancelled` (`MODERATION`, `SUPPORT`, `SUPER_ADMIN` ; `take`/`skip`, `{ items, total }`), du plus récent au plus ancien :
 `{ tripId, cancelledAt, cause, driverId, driverName, originLabel, destinationLabel, departureAt, bookings, replacement: { transferred, refunded, searching, failed } }`.
 
-`bookings` : réservations annulées par la suspension. `replacement` compte les passagers : `transferred` (replacés sur un autre trajet), `refunded` (remboursement en cours ou fait), `searching` (remplacement en recherche), `failed` (**remboursement échoué**, à reprendre à la main). Un passager qui n'avait rien payé n'entre dans aucune catégorie. Filtre `outcome` : `failed` (« échecs à reprendre »), `searching`, `transferred` ou `refunded` (au moins un passager dans cet état).
+`bookings` : réservations annulées par la suspension. `replacement` compte les passagers : `transferred` (replacés sur un autre trajet), `refunded` (remboursement en cours ou fait), `searching` (remplacement en recherche), `failed` (**remboursement échoué**, à reprendre par `POST /admin/trips/:tripId/refunds/retry`, voir plus bas). Un passager qui n'avait rien payé n'entre dans aucune catégorie. Filtre `outcome` : `failed` (« échecs à reprendre »), `searching`, `transferred` ou `refunded` (au moins un passager dans cet état).
+
+### Reprise des remboursements en échec
+
+Un remboursement qui échoue est retenté par le règlement (`SettlementService.processRefunds`, toutes les 30 s) tant que `attempts < MAX_SETTLEMENT_ATTEMPTS` (6), avec un délai croissant. Passé ce plafond il reste `FAILED` et n'est plus repris seul : c'est « l'échec à reprendre » de l'écran A13.
+
+`POST /admin/trips/:tripId/refunds/retry` (`MODERATION`, `FINANCE`, `SUPER_ADMIN` ; corps vide ; `:tripId` UUID ; réponse 200) :
+
+- `404` si le trajet n'existe pas ; `409` si `Trip.cancelReason` n'est ni `DRIVER_SUSPENDED` ni `DOCUMENT_EXPIRED` ; `400` si l'identifiant n'est pas un UUID ; `401`/`403` selon la session et le rôle.
+- Retient les remboursements **`FAILED`** dus à l'annulation (`CANCELLATION_REFUND_WHERE`) des réservations annulées par la suspension, c'est-à-dire exactement ceux que compte `replacement.failed`. Leur `attempts` et leur `lockedUntil` sont remis à zéro (`SettlementService.requeueFailedRefunds`, un seul `UPDATE … WHERE status = 'FAILED'` : un remboursement devenu `DONE` entre-temps n'est pas touché).
+- Traite aussitôt ces paiements (au plus 25 par appel) par `processRefunds`, donc avec le **verrou de ligne** (`FOR UPDATE SKIP LOCKED`) et la **clé d'idempotence** du prestataire (identifiant du remboursement) : un rappel, ou la tâche planifiée qui passe en même temps, ne peut pas verser deux fois. Ce qui dépasse le lot, ou échoue de nouveau, reste dans la file du règlement.
+- Réponse `{ requeued, alreadyDone }` : `requeued` = remboursements remis en file (nombre de remboursements, pas de passagers) ; `alreadyDone` = remboursements du trajet déjà versés (`DONE`), jamais repris. Un second appel renvoie `requeued: 0`.
+- Audit `TRIP_REFUNDS_RETRIED` (acteur, date, cible `Trip`, `{ requeued, alreadyDone, processed: { done, failed } | null }`). Aucune nouvelle règle de calcul : les montants sont ceux déjà fixés à l'annulation.
+- Back-office : bouton « Reprendre les remboursements » sur les lignes de l'écran A13 qui ont des échecs, pour `MODERATION`, `FINANCE` et `SUPER_ADMIN`, avec confirmation indiquant le nombre de passagers concernés.
+
+Tests : `apps/api/test/admin-refund-retry.integration.spec.ts`, `src/admin/admin-refund-retry.service.spec.ts`, `src/payments/settlement-requeue.spec.ts`.
 
 ## 5. Avant de déployer
 

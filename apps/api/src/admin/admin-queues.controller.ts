@@ -1,10 +1,11 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DocumentType } from '@prisma/client';
 import { IsEnum, IsIn, IsOptional, IsUUID } from 'class-validator';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AdminRoles, RolesGuard } from '../auth/roles.guard';
 import { PageQuery } from '../common/query.dto';
+import { AdminRefundRetryService } from './admin-refund-retry.service';
 import { AdminQueuesService, SUSPENSION_OUTCOMES, SuspensionOutcome } from './admin-queues.service';
 
 class PendingDocumentsQuery extends PageQuery {
@@ -26,7 +27,10 @@ class SuspensionCancelledQuery extends PageQuery {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('admin')
 export class AdminQueuesController {
-  constructor(private readonly queues: AdminQueuesService) {}
+  constructor(
+    private readonly queues: AdminQueuesService,
+    private readonly refundRetry: AdminRefundRetryService,
+  ) {}
 
   @Get('documents/pending')
   @AdminRoles('VERIFICATION', 'SUPPORT')
@@ -47,6 +51,14 @@ export class AdminQueuesController {
   @ApiOperation({ summary: 'Trajets annulés à cause d’une suspension, avec le sort de leurs passagers' })
   suspensionCancelled(@Query() q: SuspensionCancelledQuery) {
     return this.queues.suspensionCancelledTrips(q);
+  }
+
+  @Post('trips/:tripId/refunds/retry')
+  @HttpCode(200)
+  @AdminRoles('MODERATION', 'FINANCE')
+  @ApiOperation({ summary: 'Reprendre les remboursements en échec d’un trajet annulé par suspension ({ requeued, alreadyDone })' })
+  retryRefunds(@CurrentUser() a: AuthUser, @Param('tripId', ParseUUIDPipe) tripId: string) {
+    return this.refundRetry.retry(a.id, tripId);
   }
 
   @Get('dashboard/verification')

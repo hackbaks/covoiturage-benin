@@ -114,6 +114,33 @@ describe('A13 trajets annulés par suspension', () => {
   });
 });
 
+describe('A13 reprise des remboursements', () => {
+  const trip = (failed: number): SuspensionCancelledTrip => ({
+    tripId: 't1', cancelledAt: '2026-10-19T10:00:00Z', cause: 'DRIVER_SUSPENDED', driverId: 'u1', driverName: 'Awa', originLabel: 'Cotonou', destinationLabel: 'Parakou', departureAt: '2026-10-21T08:00:00Z', bookings: 3,
+    replacement: { transferred: 0, refunded: 1, searching: 0, failed },
+  });
+  it('bouton « Reprendre les remboursements » sur une ligne en échec, pour un rôle autorisé, avec le nombre de passagers dans la confirmation', () => {
+    const out = html(<SuspensionCancelledTable items={[trip(2)]} canRetry retryAction={noop} backTo="/trips/suspension-cancelled?outcome=failed" />);
+    expect(out).toContain('Reprendre les remboursements');
+    expect(out).toContain('2 passagers ont un remboursement en échec');
+    expect(out).toContain('jamais repris');
+    expect(out).toContain('name="id" value="t1"');
+    expect(out).toContain('name="back" value="/trips/suspension-cancelled?outcome=failed"');
+    expect(out).not.toContain('name="reason"'); // simple confirmation, pas de motif
+    expect(out).toContain('journal d’audit');
+  });
+  it('un seul passager : accord au singulier', () => {
+    expect(html(<SuspensionCancelledTable items={[trip(1)]} canRetry retryAction={noop} />)).toContain('1 passager a un remboursement en échec');
+  });
+  it('jamais de bouton sans droit, sans action, ou sans échec', () => {
+    expect(html(<SuspensionCancelledTable items={[trip(2)]} retryAction={noop} />)).not.toContain('Reprendre les remboursements');
+    expect(html(<SuspensionCancelledTable items={[trip(2)]} canRetry={false} retryAction={noop} />)).not.toContain('Reprendre les remboursements');
+    expect(html(<SuspensionCancelledTable items={[trip(2)]} canRetry />)).not.toContain('Reprendre les remboursements');
+    expect(html(<SuspensionCancelledTable items={[trip(0)]} canRetry retryAction={noop} />)).not.toContain('Reprendre les remboursements');
+    expect(html(<SuspensionCancelledTable items={[trip(2)]} canRetry retryAction={noop} />)).toContain('href="/trips/t1"'); // « Voir » reste là
+  });
+});
+
 describe('A14 bilan de suspension', () => {
   it('affiche les cinq compteurs et le lien vers la liste des échecs', () => {
     const out = html(<SuspensionBilanCard driverName="Awa Dossou" bilan={{ cancelled: 4, notified: 9, searching: 5, failed: 1, refundedPassengers: 3 }} />);

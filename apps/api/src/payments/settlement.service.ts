@@ -59,6 +59,24 @@ export class SettlementService {
     return total;
   }
 
+  /**
+   * Reprise manuelle : remet à zéro `attempts` et `lockedUntil` des remboursements FAILED retenus par `where`, pour que
+   * `processRefunds` les reprenne tout de suite (même clé d'idempotence, mêmes gardes). Garde atomique sur le statut dans
+   * l'UPDATE : un remboursement devenu DONE entre-temps (ou en cours de traitement, verrouillé) n'est jamais touché.
+   * Aucun statut ne change : un remboursement FAILED reste FAILED jusqu'à son prochain traitement.
+   */
+  async requeueFailedRefunds(where: Prisma.RefundWhereInput): Promise<{ requeued: number; alreadyDone: number; paymentIds: string[] }> {
+    const failed = await this.prisma.refund.findMany({ where: { AND: [where, { status: 'FAILED' }] }, select: { id: true, paymentId: true } });
+    const res = failed.length
+      ? await this.prisma.refund.updateMany({
+          where: { id: { in: failed.map((r) => r.id) }, status: 'FAILED' },
+          data: { attempts: 0, lockedUntil: null },
+        })
+      : { count: 0 };
+    const alreadyDone = await this.prisma.refund.count({ where: { AND: [where, { status: 'DONE' }] } });
+    return { requeued: res.count, alreadyDone, paymentIds: [...new Set(failed.map((r) => r.paymentId))] };
+  }
+
   private async refundOne(refundId: string, now: Date): Promise<'DONE' | 'FAILED' | 'SKIPPED'> {
     const notify: { userId: string; amountXof: number; paymentId: string }[] = [];
     const outcome = await this.prisma.$transaction(async (tx) => {

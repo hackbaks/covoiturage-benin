@@ -4,6 +4,7 @@ import {
   asPage, asVerificationDashboard, availableDecisions, bilanFromQuery, bilanToQuery, blockReason, buildVerificationTiles, dayToExpiryIso, deriveDriverStatus,
   distanceKm, documentLabel, expiryBadge, expiryState, filterPending, formatTripMoney, isLate, normalizeSuspensionBilan, replacementBadges,
   reviewHref, toDayInput, totalsOf, validateDecision, waitingLabel,
+  REFUND_RETRY_ROLES, asRefundRetry, refundRetryConsequence, refundRetryMessage, safeBack,
   type PendingDocument, type SuspensionCancelledTrip,
 } from '../stage8-verif-model';
 
@@ -175,5 +176,32 @@ describe('accès par rôle (menu et pages)', () => {
     expect(canAccess('VERIFICATION', itemForPath('/vehicles/abc/documents/def')!)).toBe(true);
     // la fiche d’un trajet reste celle des trajets
     expect(canAccess('MODERATION', itemForPath('/trips/abc')!)).toBe(true);
+  });
+});
+
+describe('reprise des remboursements (A13)', () => {
+  it('rôles : modération, finance et super-administrateur seulement', () => {
+    const roles: AdminRole[] = ['SUPER_ADMIN', 'SUPPORT', 'VERIFICATION', 'MODERATION', 'FINANCE'];
+    expect(roles.filter((r) => canAccess(r, { roles: REFUND_RETRY_ROLES }))).toEqual(['SUPER_ADMIN', 'MODERATION', 'FINANCE']);
+  });
+  it('message de résultat', () => {
+    expect(refundRetryMessage({ requeued: 3, alreadyDone: 0 })).toBe('3 remboursements remis en file.');
+    expect(refundRetryMessage({ requeued: 1, alreadyDone: 2 })).toBe('1 remboursement remis en file.');
+    expect(refundRetryMessage({ requeued: 0, alreadyDone: 2 })).toBe('Aucun remboursement à reprendre (2 déjà versés).');
+    expect(refundRetryMessage({ requeued: 0, alreadyDone: 1 })).toBe('Aucun remboursement à reprendre (1 déjà versé).');
+    expect(refundRetryMessage({ requeued: 0, alreadyDone: 0 })).toBe('Aucun remboursement à reprendre.');
+  });
+  it('conséquence : nombre de passagers concernés', () => {
+    expect(refundRetryConsequence(1)).toMatch(/^1 passager a un remboursement en échec/);
+    expect(refundRetryConsequence(4)).toMatch(/^4 passagers ont un remboursement en échec/);
+  });
+  it('lecture défensive de la réponse', () => {
+    expect(asRefundRetry({ requeued: 2, alreadyDone: 0 })).toEqual({ requeued: 2, alreadyDone: 0 });
+    for (const bad of [null, {}, { requeued: '2', alreadyDone: 0 }, { requeued: 1 }, 'x']) expect(asRefundRetry(bad)).toBeNull();
+  });
+  it('retour à la liste : filtre et pagination conservés, aucune redirection ailleurs', () => {
+    expect(safeBack('/trips/suspension-cancelled?outcome=failed&skip=25')).toBe('/trips/suspension-cancelled?outcome=failed&skip=25');
+    expect(safeBack('/trips/suspension-cancelled')).toBe('/trips/suspension-cancelled');
+    for (const bad of ['https://evil.example', '//evil.example', '/users', '/trips/suspension-cancelledX', null, undefined, 42]) expect(safeBack(bad)).toBe('/trips/suspension-cancelled');
   });
 });
