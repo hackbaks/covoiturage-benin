@@ -1,7 +1,7 @@
 /** Étape 8 — contrats API ajoutés pour les écrans « réservation » (annulation, demande en attente, trajet annulé, choix du pays). */
 import type { AxiosInstance } from 'axios';
 import { apiClient } from './instance';
-import type { CancellationPolicy, ReservationItem } from './types';
+import type { CancellationPolicy, Me, ReservationItem } from './types';
 
 const h = (): AxiosInstance => apiClient().http;
 const data = <T>(p: Promise<{ data: T }>) => p.then((r) => r.data);
@@ -45,3 +45,22 @@ export interface CountryItem {
 
 /** Pays ouverts (route publique). */
 export const listCountries = () => data<CountryItem[]>(h().get('/countries'));
+
+/** Pays de rattachement renvoyé par `GET /me`. */
+export interface MeCountry {
+  id: string;
+  isoCode: string;
+  name: string;
+  currencyCode: string;
+}
+
+/**
+ * `GET /me` complet : pays de rattachement et mode de réservation par défaut des nouveaux trajets
+ * (`autoAccept` vrai = confirmation immédiate).
+ */
+export type MeV2 = Me & { countryId?: string | null; country?: MeCountry | null; autoAccept?: boolean };
+
+export const getMeV2 = () => data<MeV2>(h().get('/me'));
+
+/** `PATCH /me { countryId }` : 400 avec un message de l'API si le pays n'est pas ouvert. N'est pas rétroactif. */
+export const updateMyCountry = (countryId: string) => data<MeV2>(h().patch('/me', { countryId }));

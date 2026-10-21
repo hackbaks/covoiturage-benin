@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
-import { acceptLegal, apiErrorMessage, applyAsDriver, getDriver, getLegalTexts, getMe, httpStatus } from '../../src/api';
+import { acceptLegal, apiErrorMessage, applyAsDriver, getDriver, getDriverRequirements, getLegalTexts, getMe, httpStatus } from '../../src/api';
+import { requirementGroups } from '../../src/driver/requirements';
 import { useAuth } from '../../src/auth/store';
 import { CheckRow } from '../../src/ui/CheckRow';
 import { mentionsCappedFee } from '../../src/lib/labels';
 import { paragraphLine } from '../../src/lib/format';
-import { Banner, Body, Button, Card, H1, H2, Screen } from '../../src/ui/kit';
-import { InfoPanel } from '../../src/ui/components';
+import { Banner, Body, Button, Card, H1, H2, Loading, Screen } from '../../src/ui/kit';
+import { ListRow, SectionTitle } from '../../src/ui/components';
 import { QueryView } from '../../src/ui/QueryView';
 
 export default function DriverApply() {
@@ -16,6 +17,7 @@ export default function DriverApply() {
     queryKey: ['driver'],
     queryFn: () => getDriver().catch((e) => (httpStatus(e) === 404 || httpStatus(e) === 403 ? null : Promise.reject(e))),
   });
+  const requirements = useQuery({ queryKey: ['driver-requirements'], queryFn: getDriverRequirements, staleTime: 10 * 60_000 });
   const { user, setUser } = useAuth();
   const charter = useQuery({ queryKey: ['legal-texts'], queryFn: getLegalTexts, select: (all) => all.find((x) => x.document === 'DRIVER_CHARTER') });
   const [accepted, setAccepted] = useState(false);
@@ -48,9 +50,22 @@ export default function DriverApply() {
               <H1>Devenir conducteur</H1>
               <Body>Tu proposes les places libres d’un trajet que tu fais déjà, et tu fixes toi-même le prix de tes trajets. Ce n’est pas un service de taxi.</Body>
               <Body muted>Nous vérifions ta pièce d’identité, ton permis et ton véhicule avant ta première publication.</Body>
-              <InfoPanel icon="file-text" title="Pièces à fournir">
-                Une fois ta candidature commencée, ton dossier affiche la liste exacte des pièces exigées dans ton pays (pour toi et pour chaque véhicule), l’état de chacune et ta progression.
-              </InfoPanel>
+              <SectionTitle title="Pièces à fournir" />
+              {requirements.isPending && <Loading label="Chargement des pièces exigées…" />}
+              {requirements.isError && (
+                <>
+                  <Banner tone="warn">{apiErrorMessage(requirements.error)}</Banner>
+                  <Button title="Réessayer" variant="secondary" onPress={() => void requirements.refetch()} loading={requirements.isFetching} />
+                </>
+              )}
+              {requirements.data && requirementGroups(requirements.data).map((g) => (
+                <Card key={g.key}>
+                  <H2>{g.title}</H2>
+                  {g.lines.map((l) => (
+                    <ListRow key={l.type} icon="file-text" title={l.label} detail={l.expiryRequired ? 'Date d’expiration obligatoire' : undefined} />
+                  ))}
+                </Card>
+              ))}
               {needsCharter && charter.data && (
                 <Card>
                   <H2>{charter.data.title}</H2>

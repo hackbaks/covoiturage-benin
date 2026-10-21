@@ -51,3 +51,6 @@ export interface DriverProfileV2 {
 }
 
 export const getDriverV2 = () => h().get<DriverProfileV2>('/drivers/me').then((r) => r.data);
+
+/** `GET /drivers/requirements` : pièces exigées dans le pays de l'utilisateur, avant toute candidature. */
+export const getDriverRequirements = () => h().get<RequiredDocuments>('/drivers/requirements').then((r) => r.data);

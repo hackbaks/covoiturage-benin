@@ -1,24 +1,37 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { listCountries } from '../src/api/stage8-passenger-a';
-import { COUNTRY_SELECTION_SUPPORTED, countryLine } from '../src/booking/countries';
+import { apiErrorMessage } from '../src/api';
+import { getMeV2, listCountries, updateMyCountry } from '../src/api/stage8-passenger-a';
+import { countryLine } from '../src/booking/countries';
 import { Icon } from '../src/ui/components';
 import { Banner, Body, Button, Card, Empty, H1, Screen } from '../src/ui/kit';
 import { QueryView } from '../src/ui/QueryView';
 import { Text } from '../src/ui/Text';
 import { space, useTheme } from '../src/ui/theme';
 
-/** Choix du pays : liste des pays ouverts (nom + devise). Lecture seule tant que l'API ne permet pas d'enregistrer le choix. */
+/** Choix du pays : pays ouverts (nom + devise). Le choix est enregistré sur le profil ; il n'est pas rétroactif. */
 export default function Country() {
   const t = useTheme();
+  const qc = useQueryClient();
   const query = useQuery({ queryKey: ['countries'], queryFn: listCountries, staleTime: 5 * 60_000 });
+  const me = useQuery({ queryKey: ['me'], queryFn: getMeV2 });
   const [selected, setSelected] = useState<string | null>(null);
+  const current = me.data?.countryId ?? null;
+  const chosen = selected ?? current;
+  const save = useMutation({
+    mutationFn: (countryId: string) => updateMyCountry(countryId),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['me'] });
+      router.back();
+    },
+  });
 
   return (
     <Screen>
       <H1>Choisir mon pays</H1>
-      <Body muted>Pays où le service est ouvert.</Body>
+      <Body muted>Pays où le service est ouvert. Ce choix ne change pas tes trajets et réservations existants.</Body>
       <QueryView query={query}>
         {(countries) =>
           countries.length === 0 ? (
@@ -26,7 +39,7 @@ export default function Country() {
           ) : (
             <View style={{ gap: space.sm }}>
               {countries.map((c) => {
-                const on = selected === c.id;
+                const on = chosen === c.id;
                 return (
                   <Card key={c.id} onPress={() => setSelected(c.id)} accessibilityLabel={`${countryLine(c)}${on ? ', sélectionné' : ''}`}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
@@ -43,8 +56,17 @@ export default function Country() {
           )
         }
       </QueryView>
-      {!COUNTRY_SELECTION_SUPPORTED && <Banner tone="warn">Le changement de pays n’est pas encore disponible dans l’application.</Banner>}
-      <Button title="Continuer" onPress={() => undefined} disabled={!COUNTRY_SELECTION_SUPPORTED || !selected} />
+      {save.isError && <Banner>{apiErrorMessage(save.error)}</Banner>}
+      <Button
+        title="Continuer"
+        loading={save.isPending}
+        disabled={!chosen}
+        onPress={() => {
+          if (!chosen) return;
+          if (chosen === current) router.back();
+          else save.mutate(chosen);
+        }}
+      />
     </Screen>
   );
 }

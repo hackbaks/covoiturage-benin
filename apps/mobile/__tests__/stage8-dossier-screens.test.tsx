@@ -17,6 +17,7 @@ jest.mock('expo-image-picker', () => ({
 jest.mock('../src/api', () => ({
   ...require('../test-utils/setup').createApiMock(),
   getDriverV2: jest.fn(),
+  getDriverRequirements: jest.fn(),
 }));
 
 jest.mock('../src/auth/store', () => {
@@ -187,9 +188,29 @@ describe('B12 — Candidature conducteur', () => {
     api.getDriver.mockRejectedValue(Object.assign(new Error('absent'), { status: 404 }));
     api.httpStatus.mockImplementation((e: unknown) => (e as { status?: number }).status ?? null);
     api.getLegalTexts.mockResolvedValue([]);
+    api.getDriverRequirements.mockResolvedValue({ version: 3, driver: ['ID_CARD', 'DRIVING_LICENSE'], vehicle: ['VEHICLE_REGISTRATION', 'INSURANCE'], expiryRequired: ['INSURANCE'] });
     await renderWithClient(<Apply />);
     expect(await screen.findByText('Pièces à fournir')).toBeTruthy();
+    expect(await screen.findByText('Permis de conduire')).toBeTruthy();
+    expect(screen.getByText('Pièce d\'identité')).toBeTruthy();
+    expect(screen.getByText('Carte grise')).toBeTruthy();
+    expect(screen.getByText('Assurance')).toBeTruthy();
+    expect(screen.getAllByText('Date d’expiration obligatoire')).toHaveLength(1);
+    expect(screen.queryByText(/version/i)).toBeNull();
     expect(screen.getByLabelText('Commencer')).toBeTruthy();
+  });
+
+  it('erreur sur les pièces exigées : message et « Réessayer », sans bloquer « Commencer »', async () => {
+    api.getDriver.mockRejectedValue({ status: 404 });
+    api.httpStatus.mockImplementation((e: unknown) => (e as { status?: number }).status ?? null);
+    api.getLegalTexts.mockResolvedValue([]);
+    api.getDriverRequirements.mockRejectedValueOnce(new Error('Réseau indisponible')).mockResolvedValue({ version: 1, driver: ['ID_CARD'], vehicle: [], expiryRequired: [] });
+    await renderWithClient(<Apply />);
+    expect(await screen.findByText('Réseau indisponible')).toBeTruthy();
+    expect(screen.getByLabelText('Commencer')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Réessayer'));
+    expect(await screen.findByText('Pièce d\'identité')).toBeTruthy();
+    expect(screen.queryByText('Pour chaque véhicule')).toBeNull();
   });
 
   it('envoie un candidat existant vers son dossier', async () => {

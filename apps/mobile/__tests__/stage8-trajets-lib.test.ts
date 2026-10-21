@@ -2,7 +2,7 @@ import { AxiosError } from 'axios';
 import { bookingModeLabel } from '../src/lib/booking-mode';
 import { othersOf, pendingOf, remainingSeatsLabel, seatSummary, trustLine } from '../src/trips/driverTrip';
 import { buildNewTrip, buildTripUpdate, TripFormState } from '../src/trips/payload';
-import { corridorLabel, corridorSelector, currencyLabel, fareCapRejection, formatMoney, knownFareCap, pickCountry } from '../src/trips/policy';
+import { corridorLabel, corridorSelector, currencyLabel, defaultBookingMode, fareCapRejection, formatMoney, knownFareCap, pickCountry } from '../src/trips/policy';
 
 const now = new Date('2026-03-10T08:00:00Z');
 const state = (over: Partial<TripFormState> = {}): TripFormState => ({
@@ -66,17 +66,25 @@ describe('plafond, devise, corridor', () => {
     expect(fareCapRejection(other)).toBeNull();
     expect(fareCapRejection(new Error('x'))).toBeNull();
   });
-  it('sélecteur de corridor : masqué sans corridor ouvert', () => {
+  it('mode par défaut : suit l’acceptation automatique du profil', () => {
+    expect(defaultBookingMode(true)).toBe('AUTOMATIC');
+    expect(defaultBookingMode(false)).toBe('MANUAL');
+    expect(defaultBookingMode(undefined)).toBe('AUTOMATIC');
+  });
+  it('sélecteur de corridor : masqué sans corridor ouvert, facultatif ou obligatoire selon le pays', () => {
+    expect(corridorSelector([corridor('c', null)], false)).toEqual({ visible: true, required: false });
+    expect(corridorSelector([], true)).toEqual({ visible: false, required: false });
     expect(corridorSelector(undefined).visible).toBe(false);
     expect(corridorSelector([]).visible).toBe(false);
     expect(corridorSelector([corridor('c', null)])).toEqual({ visible: true, required: false });
     expect(corridorSelector([corridor('c', null)], true).required).toBe(true);
     expect(corridorLabel(corridor('c', null))).toBe('Cotonou → Porto-Novo');
   });
-  it('pays : celui du trajet, sinon l’unique pays ouvert', () => {
+  it('pays : celui du trajet ou du profil, jamais « l’unique pays ouvert »', () => {
     const a = { id: '1', isoCode: 'BJ', name: 'Bénin', currencyCode: 'XOF', timezone: 'Africa/Porto-Novo' };
     const b = { ...a, id: '2', isoCode: 'TG' };
-    expect(pickCountry([a], null)).toBe(a);
+    expect(pickCountry([a], null)).toBeNull();
+    expect(pickCountry([a], undefined)).toBeNull();
     expect(pickCountry([a, b], null)).toBeNull();
     expect(pickCountry([a, b], '2')).toBe(b);
   });

@@ -1,7 +1,7 @@
-import type { DriverDocumentView, DriverForVehicles } from '../src/api/stage8-vehicles';
+import { isSuspensionCancellation, type DriverDocumentView, type DriverForVehicles } from '../src/api/stage8-vehicles';
 import { expiryError, parseExpiry } from '../src/vehicles/documents';
 import { fixSummary, vehicleIssues, vehicleState, VEHICLE_STATE_LABEL, VEHICLE_STATE_TONE } from '../src/vehicles/state';
-import { expiredDocuments, expiredLine, suspensionCause, suspensionTitle } from '../src/vehicles/suspension';
+import { cancelCauseLabel, cancellationsDetail, expiredDocuments, expiredLine, reasonLine, suspendedLine, suspensionCause, suspensionTitle, tripRefundLine } from '../src/vehicles/suspension';
 import { buildVehicleViews } from '../src/vehicles/views';
 
 jest.mock('../src/api', () => ({ documentUploadUrl: jest.fn(), registerDocument: jest.fn(), createVehicle: jest.fn(), addVehiclePhotos: jest.fn(), vehiclePhotoUploadUrl: jest.fn() }));
@@ -96,6 +96,35 @@ describe('date d’expiration saisie', () => {
     expect(expiryError('01/01/2020', true, NOW)).toMatch(/déjà passée/);
     expect(expiryError('01/01/2028', true, NOW)).toBeNull();
     expect(expiryError('01/01/2099', true, NOW)).toMatch(/trop lointaine/);
+  });
+});
+
+describe('suspension : date, motif, bilan', () => {
+  it('date et motif absents : rien', () => {
+    expect(suspendedLine('2026-02-15T12:00:00Z')).toBe('Suspendu le 15/02/2026');
+    expect(suspendedLine(null)).toBeNull();
+    expect(reasonLine('  Fraude  ')).toBe('Motif : Fraude');
+    expect(reasonLine('   ')).toBeNull();
+    expect(reasonLine(null)).toBeNull();
+  });
+  it('bilan des trajets annulés', () => {
+    expect(cancellationsDetail({ count: 0, refundedPassengers: 0, refundedXof: 0 })).toEqual(['Aucun trajet à venir n’a été annulé.']);
+    expect(cancellationsDetail({ count: 1, refundedPassengers: 1, refundedXof: 0 })).toEqual(['1 trajet annulé', '1 passager remboursé']);
+    expect(cancellationsDetail({ count: 2, refundedPassengers: 3, refundedXof: 6000 }).join('|')).toMatch(/2 trajets annulés\|3 passagers remboursés\|Frais restitués : 6\s000\sFCFA/);
+  });
+  it('cause et remboursement par trajet', () => {
+    expect(cancelCauseLabel('DRIVER_SUSPENDED')).toBe('Annulé : compte suspendu');
+    expect(cancelCauseLabel('DOCUMENT_EXPIRED')).toBe('Annulé : pièce expirée');
+    expect(cancelCauseLabel(null)).toBe('Annulé');
+    expect(tripRefundLine({})).toBe('Aucun passager à rembourser');
+    expect(tripRefundLine({ refundedPassengers: 1, refundedXof: 0 })).toBe('1 passager remboursé');
+  });
+  it('seules les annulations par blocage sont retenues', () => {
+    expect(isSuspensionCancellation({ cancelReason: 'DRIVER' })).toBe(false);
+    expect(isSuspensionCancellation({ cancelReason: 'ADMIN' })).toBe(false);
+    expect(isSuspensionCancellation({ cancelReason: null })).toBe(false);
+    expect(isSuspensionCancellation({ cancelReason: 'DRIVER_SUSPENDED' })).toBe(true);
+    expect(isSuspensionCancellation({ cancelReason: 'DOCUMENT_EXPIRED' })).toBe(true);
   });
 });
 

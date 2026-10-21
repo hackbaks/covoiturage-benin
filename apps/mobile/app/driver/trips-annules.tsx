@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { View } from 'react-native';
-import { DRIVER_VEHICLES_KEY, getDriverForVehicles, listCancelledTrips } from '../../src/api';
+import { DRIVER_VEHICLES_KEY, getDriverForVehicles, listSuspensionCancelledTrips } from '../../src/api';
 import type { CancelledTripItem } from '../../src/api';
 import { formatDateTime } from '../../src/lib/datetime';
 import { isDriverBlocked } from '../../src/lib/driver-status';
@@ -10,6 +10,7 @@ import { Body, Button, Card, Empty, H1, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { Text } from '../../src/ui/Text';
 import { space, useTheme } from '../../src/ui/theme';
+import { cancelCauseLabel, cancelledTripsCount, tripRefundLine } from '../../src/vehicles/suspension';
 
 function CancelledCard({ trip, plate }: { trip: CancelledTripItem; plate?: string }) {
   const t = useTheme();
@@ -23,9 +24,11 @@ function CancelledCard({ trip, plate }: { trip: CancelledTripItem; plate?: strin
           </View>
           {plate ? <Text style={{ color: t.muted, fontSize: 13 }}>{`Véhicule ${plate}`}</Text> : null}
         </View>
-        <StatusPill text="Annulé" tone="bad" dot />
+        <StatusPill text={cancelCauseLabel(trip.cancelReason)} tone="bad" dot />
       </View>
       <Text style={{ color: t.text, fontSize: 16, fontWeight: '500' }}>{`${trip.originLabel} → ${trip.destinationLabel}`}</Text>
+      {trip.cancelledAt ? <Text style={{ color: t.muted, fontSize: 13 }}>{`Annulé le ${formatDateTime(trip.cancelledAt)}`}</Text> : null}
+      <Text style={{ color: t.text, fontSize: 14 }}>{tripRefundLine(trip)}</Text>
       <Button
         title="Voir les détails du trajet"
         variant="quiet"
@@ -36,25 +39,28 @@ function CancelledCard({ trip, plate }: { trip: CancelledTripItem; plate?: strin
   );
 }
 
-/** Trajets du conducteur au statut « annulé ». L'API n'indique ni la cause de chaque annulation ni les remboursements : rien de cela n'est affiché. */
+/**
+ * Trajets annulés par blocage du compte (suspension ou pièce expirée), avec la cause et le nombre de passagers remboursés.
+ * Les trajets annulés volontairement par le conducteur restent dans l'historique habituel.
+ */
 export default function CancelledTrips() {
-  const trips = useQuery({ queryKey: ['driver-trips', 'cancelled'], queryFn: listCancelledTrips });
+  const trips = useQuery({ queryKey: ['driver-trips', 'cancelled', 'suspension'], queryFn: listSuspensionCancelledTrips });
   const driver = useQuery({ queryKey: DRIVER_VEHICLES_KEY, queryFn: getDriverForVehicles });
   const blocked = isDriverBlocked(driver.data?.status);
   const plates: Record<string, string> = Object.fromEntries((driver.data?.vehicles ?? []).map((v) => [v.id, v.plate]));
   return (
     <Screen>
-      <H1>Trajets annulés</H1>
+      <H1>Trajets annulés par blocage</H1>
       {blocked && <InfoPanel icon="info" title="Compte bloqué">À la suspension du compte, les trajets à venir sont annulés automatiquement et les passagers prévenus.</InfoPanel>}
       <QueryView query={trips}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <Empty title="Aucun trajet annulé" text="Les trajets que tu annules, ou qui sont annulés avec ton compte, apparaissent ici." />
+        {(items) =>
+          items.length === 0 ? (
+            <Empty title="Aucun trajet annulé par blocage" text="Les trajets annulés parce que ton compte a été suspendu ou qu’une pièce a expiré apparaissent ici. Ceux que tu annules toi-même restent dans ton historique." />
           ) : (
             <>
-              <SectionTitle title="Annulations" aside={`${page.total} trajet(s)`} />
+              <SectionTitle title="Annulations" aside={cancelledTripsCount(items.length)} />
               <View style={{ gap: space.md }}>
-                {page.items.map((trip) => (
+                {items.map((trip) => (
                   <CancelledCard key={trip.id} trip={trip} plate={trip.vehicleId ? plates[trip.vehicleId] : undefined} />
                 ))}
               </View>

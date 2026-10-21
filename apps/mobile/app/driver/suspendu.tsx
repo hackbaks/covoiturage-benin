@@ -8,7 +8,7 @@ import { Body, Button, Card, Empty, H1, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { Text } from '../../src/ui/Text';
 import { space, useTheme } from '../../src/ui/theme';
-import { expiredDocuments, expiredLine, suspensionCause, suspensionTitle } from '../../src/vehicles/suspension';
+import { cancellationsDetail, expiredDocuments, expiredLine, reasonLine, suspendedLine, suspensionCause, suspensionTitle } from '../../src/vehicles/suspension';
 
 /** Compte conducteur suspendu ou expiré : la cause, ce qui est arrivé aux trajets, et que faire. */
 export default function Suspended() {
@@ -40,6 +40,8 @@ export default function Suspended() {
                   <Text accessibilityRole="header" style={{ color: t.danger, fontSize: 16, fontWeight: '700', flex: 1 }}>Tu ne peux plus publier de trajet</Text>
                 </View>
                 <Body>{suspensionCause(driver.suspendedFor, driver.status)}</Body>
+                {suspendedLine(driver.suspendedAt) && <Body muted>{suspendedLine(driver.suspendedAt)}</Body>}
+                {reasonLine(driver.suspensionReason) && <Body>{reasonLine(driver.suspensionReason)}</Body>}
               </Card>
 
               {expired.length > 0 && (
@@ -55,7 +57,12 @@ export default function Suspended() {
 
               <SectionTitle title="Ce qui est arrivé à tes trajets" />
               <View style={{ gap: space.sm }}>
-                <ListRow icon="x-circle" tone="bad" title="Trajets à venir annulés" detail="Les trajets à venir ont été annulés et les passagers prévenus." />
+                <ListRow
+                  icon="x-circle"
+                  tone="bad"
+                  title="Trajets à venir annulés"
+                  detail={driver.cancelledTrips ? cancellationsDetail(driver.cancelledTrips).join('\n') : 'Les trajets à venir ont été annulés et les passagers prévenus.'}
+                />
                 <ListRow icon="slash" tone="neutral" title="Publication de nouveaux trajets désactivée" detail="Tu pourras publier de nouveau une fois ton compte rétabli." />
               </View>
 

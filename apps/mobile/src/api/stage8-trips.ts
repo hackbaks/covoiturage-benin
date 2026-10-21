@@ -33,7 +33,15 @@ export type TripV3 = Trip & {
 
 export interface ActiveCountry { id: string; isoCode: string; name: string; currencyCode: string; timezone: string }
 /** `GET /countries/:id/fare-policy` : règle de plafond du pays (le montant exact dépend du corridor ou de la distance). */
-export interface FarePolicy { enabled: boolean; perKmXof: number | null; marginPct: number }
+export interface FarePolicy {
+  enabled: boolean;
+  perKmXof: number | null;
+  marginPct: number;
+  /** Réglage `corridors.required` du pays : le corridor doit être choisi à la création du trajet. */
+  corridorsRequired?: boolean;
+  /** Devise du pays (libellé du prix). */
+  currencyCode?: string;
+}
 /** `GET /countries/:id/corridors` : corridors ouverts, avec leur plafond de prix s'il y en a un. */
 export interface OpenCorridor {
   id: string;

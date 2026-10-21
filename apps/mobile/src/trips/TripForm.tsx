@@ -10,7 +10,7 @@ import { nextSlot, WEEKDAYS } from '../lib/datetime';
 import { Toggle } from '../ui/extras';
 import { FarePreview } from './FarePreview';
 import { PreferencesEditor } from './PreferencesEditor';
-import { corridorLabel, corridorSelector, currencyLabel, formatMoney, knownFareCap } from './policy';
+import { corridorLabel, corridorSelector, currencyLabel, defaultBookingMode, formatMoney, knownFareCap } from './policy';
 import { useTripPolicy } from './useTripPolicy';
 import type { TripFormState } from './payload';
 
@@ -59,14 +59,16 @@ export function TripForm({ mode, vehicles, initial, error, busy, fareError, onSu
   const [declared, setDeclared] = useState(mode === 'edit');
   const [regular, setRegular] = useState(false);
   const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
-  // Défaut : confirmation immédiate. La préférence « acceptation automatique » du conducteur n'est pas exposée par l'API.
-  const [bookingMode, setBookingMode] = useState<BookingMode>(initial?.bookingMode ?? 'AUTOMATIC');
+  const [pickedMode, setPickedMode] = useState<BookingMode | null>(null);
   const [corridorId, setCorridorId] = useState<string>(initial?.corridorId ?? '');
-  const { country, policy, corridors } = useTripPolicy(initial?.countryId);
-  const selector = corridorSelector(corridors);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const { me, country, policy, corridors } = useTripPolicy(initial?.countryId);
+  // Mode choisi, sinon celui du trajet (modification), sinon le réglage « acceptation automatique » du profil.
+  const bookingMode: BookingMode = pickedMode ?? initial?.bookingMode ?? defaultBookingMode(me?.autoAccept);
+  const selector = corridorSelector(corridors, policy?.corridorsRequired);
   const corridor = corridors?.find((c) => c.id === corridorId);
   const cap = knownFareCap(policy, corridor, fareError?.capXof);
-  const currency = currencyLabel(country?.currencyCode);
+  const currency = currencyLabel(policy?.currencyCode ?? country?.currencyCode);
 
   const vehicle = vehicles.find((v) => v.id === (vehicleId ?? vehicles[0]?.id));
   const seatChoices = Math.min(6, vehicle?.seats ?? 6);
@@ -75,6 +77,15 @@ export function TripForm({ mode, vehicles, initial, error, busy, fareError, onSu
     origin, destination, departureAt, vehicle: vehicle ? { id: vehicle.id, seats: vehicle.seats } : undefined, seats, detour, fare, notes, preferences, bookingMode, corridorId: corridorId || null,
     waypoints: waypoints.filter((w): w is PlaceValue => w !== null), declared, regular, weekdays,
   });
+
+  function submit(draft: boolean) {
+    if (mode === 'create' && selector.required && !corridorId) {
+      setLocalError('Choisis le corridor de ton trajet.');
+      return;
+    }
+    setLocalError(null);
+    onSubmit(state(), draft);
+  }
 
   return (
     <>
@@ -111,14 +122,14 @@ export function TripForm({ mode, vehicles, initial, error, busy, fareError, onSu
 
       {mode === 'create' && selector.visible && corridors && (
         <>
-          <H2>Corridor</H2>
+          <H2>{selector.required ? 'Corridor (obligatoire)' : 'Corridor'}</H2>
           <Chips
             label="Corridor"
-            options={[{ value: '', label: 'Détection automatique' }, ...corridors.map((c) => ({ value: c.id, label: corridorLabel(c) }))]}
+            options={[...(selector.required ? [] : [{ value: '', label: 'Détection automatique' }]), ...corridors.map((c) => ({ value: c.id, label: corridorLabel(c) }))]}
             value={corridorId}
-            onChange={setCorridorId}
+            onChange={(v) => { setCorridorId(v); setLocalError(null); }}
           />
-          <Body small muted>Sans choix, l’application retient le corridor le plus proche de ton départ et de ton arrivée.</Body>
+          <Body small muted>{selector.required ? 'Choisis le corridor sur lequel tu publies ce trajet.' : 'Sans choix, l’application retient le corridor le plus proche de ton départ et de ton arrivée.'}</Body>
         </>
       )}
       {mode === 'edit' && initial?.corridorId && corridors?.find((c) => c.id === initial.corridorId) && (
@@ -130,7 +141,7 @@ export function TripForm({ mode, vehicles, initial, error, busy, fareError, onSu
         label="Mode de réservation"
         options={(['AUTOMATIC', 'MANUAL'] as const).map((m) => ({ value: m, label: BOOKING_MODE_LABEL[m] }))}
         value={bookingMode}
-        onChange={setBookingMode}
+        onChange={setPickedMode}
       />
       <Body small muted>{BOOKING_MODE_HELP[bookingMode]}</Body>
       {mode === 'edit' && <Body small muted>Le changement vaut pour les nouvelles demandes : les réservations déjà acceptées gardent leur mode.</Body>}
@@ -167,14 +178,14 @@ export function TripForm({ mode, vehicles, initial, error, busy, fareError, onSu
         </CheckRow>
       )}
 
-      {error && <Banner>{error}</Banner>}
+      {(localError ?? error) && <Banner>{localError ?? error}</Banner>}
       {mode === 'create' ? (
         <>
-          <Button title="Publier le trajet" onPress={() => onSubmit(state(), false)} loading={busy} />
-          {!regular && <Button title="Enregistrer en brouillon" variant="secondary" onPress={() => onSubmit(state(), true)} disabled={busy} />}
+          <Button title="Publier le trajet" onPress={() => submit(false)} loading={busy} />
+          {!regular && <Button title="Enregistrer en brouillon" variant="secondary" onPress={() => submit(true)} disabled={busy} />}
         </>
       ) : (
-        <Button title="Enregistrer les modifications" onPress={() => onSubmit(state(), false)} loading={busy} />
+        <Button title="Enregistrer les modifications" onPress={() => submit(false)} loading={busy} />
       )}
     </>
   );

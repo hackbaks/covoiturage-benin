@@ -36,12 +36,26 @@ export interface VehicleEligibilityView {
 
 export type DriverSuspensionCause = 'ADMIN' | 'DOCUMENT_EXPIRED';
 
+/** Trajets annulés par la suspension en cours (`cancelledTrips` de `GET /drivers/me`). */
+export interface SuspensionCancelledTrips {
+  count: number;
+  refundedPassengers: number;
+  refundedXof: number;
+}
+
+/** Cause d'annulation d'un trajet (`Trip.cancelReason`). */
+export type TripCancelReason = 'DRIVER' | 'DRIVER_SUSPENDED' | 'DOCUMENT_EXPIRED' | 'ADMIN';
+
 /** `GET /drivers/me` : seuls les champs utilisés par les écrans véhicules et suspension sont déclarés. */
 export interface DriverForVehicles {
   userId: string;
   status: DriverStatus;
   suspended: boolean;
   suspendedFor: DriverSuspensionCause | null;
+  /** Seulement si le compte est suspendu : depuis quand, motif saisi par l'équipe (peut être vide), bilan des trajets annulés. */
+  suspendedAt?: string | null;
+  suspensionReason?: string | null;
+  cancelledTrips?: SuspensionCancelledTrips;
   requiredDocuments?: DocumentRequirementsView;
   documents: DriverDocumentView[];
   vehicles: Vehicle[];
@@ -50,11 +64,38 @@ export interface DriverForVehicles {
 
 export const getDriverForVehicles = () => data<DriverForVehicles>(h().get('/drivers/me'));
 
-/** Trajet annulé de la liste du conducteur : la ligne du trajet. L'API n'indique ni la cause de l'annulation ni les remboursements. */
-export type CancelledTripItem = DriverTripItem & { vehicleId?: string };
+/** Trajet annulé de la liste du conducteur : cause, date d'annulation et remboursements (0 si aucun) renvoyés par l'API. */
+export type CancelledTripItem = DriverTripItem & {
+  vehicleId?: string;
+  cancelReason?: TripCancelReason | null;
+  cancelledAt?: string | null;
+  refundedPassengers?: number;
+  refundedXof?: number;
+};
 
-/** Trajets du conducteur au statut « annulé » (`GET /trips?status=CANCELLED`). */
-export const listCancelledTrips = () => data<Page<CancelledTripItem>>(h().get('/trips', { params: { status: 'CANCELLED', take: 50 } }));
+/** Trajets annulés par un blocage du compte (suspension par l'équipe ou pièce expirée), et non par le conducteur. */
+export const isSuspensionCancellation = (t: Pick<CancelledTripItem, 'cancelReason'>): boolean =>
+  t.cancelReason === 'DRIVER_SUSPENDED' || t.cancelReason === 'DOCUMENT_EXPIRED';
+
+const PAGE = 50;
+const MAX_PAGES = 6;
+
+/** Trajets du conducteur au statut « annulé » (`GET /trips?status=CANCELLED`). Une page. */
+export const listCancelledTrips = (skip = 0) => data<Page<CancelledTripItem>>(h().get('/trips', { params: { status: 'CANCELLED', take: PAGE, skip } }));
+
+/**
+ * Trajets annulés par blocage du compte uniquement. L'API ne filtre pas sur la cause : on parcourt les trajets annulés
+ * (6 pages de 50 au plus) et on garde `DRIVER_SUSPENDED` et `DOCUMENT_EXPIRED`.
+ */
+export async function listSuspensionCancelledTrips(): Promise<CancelledTripItem[]> {
+  const out: CancelledTripItem[] = [];
+  for (let i = 0; i < MAX_PAGES; i++) {
+    const page = await listCancelledTrips(i * PAGE);
+    out.push(...page.items.filter(isSuspensionCancellation));
+    if ((i + 1) * PAGE >= page.total || page.items.length === 0) break;
+  }
+  return out;
+}
 
 /** Clé de cache du profil conducteur pour ces écrans : sous `['driver']`, donc invalidée avec les autres écrans conducteur. */
 export const DRIVER_VEHICLES_KEY = ['driver', 'vehicles-view'] as const;

@@ -7,7 +7,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, d
 jest.mock('../src/driver/useTripTracking', () => ({ useTripTracking: () => 'off' }));
 jest.mock('../src/api', () => {
   const base = require('../test-utils/setup').createApiMock();
-  for (const n of ['listActiveCountries', 'getFarePolicy', 'listOpenCorridors']) base[n] = jest.fn();
+  for (const n of ['listActiveCountries', 'getFarePolicy', 'listOpenCorridors', 'getMeV2']) base[n] = jest.fn();
   return base;
 });
 
@@ -31,6 +31,7 @@ beforeEach(() => {
   api.listActiveCountries.mockResolvedValue([country]);
   api.getFarePolicy.mockResolvedValue({ enabled: true, perKmXof: 50, marginPct: 10 });
   api.listOpenCorridors.mockResolvedValue([corridor]);
+  api.getMeV2.mockResolvedValue({ id: 'me', countryId: 'c1', autoAccept: true, country });
 });
 
 const vehicles = [{ id: 'v1', brand: 'Toyota', model: 'Yaris', seats: 3 }];
@@ -44,6 +45,44 @@ describe('B7 — formulaire de création', () => {
     expect(screen.getByText('Le conducteur examine chaque demande et la confirme ou la refuse.')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Publier le trajet'));
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ bookingMode: 'MANUAL', corridorId: null });
+  });
+
+  it('le mode par défaut vient du profil : acceptation automatique désactivée = sur demande', async () => {
+    api.getMeV2.mockResolvedValue({ id: 'me', countryId: 'c1', autoAccept: false, country });
+    const onSubmit = jest.fn();
+    await renderWithClient(<TripForm mode="create" vehicles={vehicles} error={null} busy={false} onSubmit={onSubmit} />);
+    expect(await screen.findByText('Le conducteur examine chaque demande et la confirme ou la refuse.')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Publier le trajet'));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ bookingMode: 'MANUAL' });
+  });
+
+  it('le pays du profil donne la devise, même avec plusieurs pays ouverts', async () => {
+    const togo = { ...country, id: 'c2', isoCode: 'GH', name: 'Ghana', currencyCode: 'GHS' };
+    api.listActiveCountries.mockResolvedValue([togo, country]);
+    api.getMeV2.mockResolvedValue({ id: 'me', countryId: 'c2', autoAccept: true, country: togo });
+    api.getFarePolicy.mockResolvedValue({ enabled: false, perKmXof: null, marginPct: 0, corridorsRequired: false, currencyCode: 'GHS' });
+    await renderWithClient(<TripForm mode="create" vehicles={vehicles} error={null} busy={false} onSubmit={jest.fn()} />);
+    expect(await screen.findByLabelText('Prix par passager (GHS)')).toBeTruthy();
+    await waitFor(() => expect(api.getFarePolicy).toHaveBeenCalledWith('c2'));
+  });
+
+  it('corridor obligatoire : pas de détection automatique, publication bloquée sans choix', async () => {
+    api.getFarePolicy.mockResolvedValue({ enabled: true, perKmXof: 50, marginPct: 10, corridorsRequired: true, currencyCode: 'XOF' });
+    const onSubmit = jest.fn();
+    await renderWithClient(<TripForm mode="create" vehicles={vehicles} error={null} busy={false} onSubmit={onSubmit} />);
+    expect(await screen.findByText('Corridor (obligatoire)')).toBeTruthy();
+    expect(screen.queryByText('Détection automatique')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Publier le trajet'));
+    expect(screen.getByText('Choisis le corridor de ton trajet.')).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Cotonou → Porto-Novo'));
+    await fireEvent.press(screen.getByLabelText('Publier le trajet'));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ corridorId: 'k1' });
+  });
+
+  it('corridor facultatif : « Détection automatique » proposée', async () => {
+    await renderWithClient(<TripForm mode="create" vehicles={vehicles} error={null} busy={false} onSubmit={jest.fn()} />);
+    expect(await screen.findByText('Détection automatique')).toBeTruthy();
   });
 
   it('propose le corridor et affiche le maximum autorisé du corridor choisi', async () => {

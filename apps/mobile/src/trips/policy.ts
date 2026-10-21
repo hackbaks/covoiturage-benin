@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios';
 import type { ActiveCountry, FarePolicy, FareCapRejection, OpenCorridor } from '../api/stage8-trips';
+import type { BookingMode } from '../lib/booking-mode';
 import { formatXof } from '../lib/format';
 
 /** Montant dans la devise du pays : `formatXof` pour le franc CFA, sinon « montant CODE ». */
@@ -13,11 +14,10 @@ export function currencyLabel(currencyCode?: string | null): string {
   return !currencyCode || currencyCode === 'XOF' ? 'FCFA' : currencyCode;
 }
 
-/** Pays du trajet : celui d'un trajet existant, sinon l'unique pays ouvert (l'API rattache le trajet au pays du conducteur). */
+/** Pays du trajet : celui d'un trajet existant, sinon le pays du profil (`GET /me`). Aucun repli sur « l'unique pays ouvert ». */
 export function pickCountry(countries: ActiveCountry[] | undefined, countryId?: string | null): ActiveCountry | null {
-  if (!countries) return null;
-  if (countryId) return countries.find((c) => c.id === countryId) ?? null;
-  return countries.length === 1 ? countries[0] : null;
+  if (!countries || !countryId) return null;
+  return countries.find((c) => c.id === countryId) ?? null;
 }
 
 export function corridorLabel(c: Pick<OpenCorridor, 'origin' | 'destination'>): string {
@@ -25,12 +25,17 @@ export function corridorLabel(c: Pick<OpenCorridor, 'origin' | 'destination'>): 
 }
 
 /**
- * Le sélecteur de corridor n'apparaît que s'il y a des corridors ouverts. `required` (réglage `corridors.required`) n'est pas
- * exposé par l'API publique : tant qu'il est inconnu, le sélecteur reste facultatif (l'API détecte le corridor le plus proche).
+ * Le sélecteur de corridor apparaît dès qu'un corridor est ouvert. Il est obligatoire quand le pays l'exige
+ * (`corridorsRequired` de `GET /countries/:id/fare-policy`), facultatif sinon (l'API détecte le corridor le plus proche).
  */
 export function corridorSelector(corridors: OpenCorridor[] | undefined, required?: boolean): { visible: boolean; required: boolean } {
-  const visible = (corridors?.length ?? 0) > 0 && required !== false;
-  return { visible, required: required === true };
+  const visible = (corridors?.length ?? 0) > 0;
+  return { visible, required: visible && required === true };
+}
+
+/** Mode de réservation par défaut : l'option « acceptation automatique » du profil (vrai = confirmation immédiate). */
+export function defaultBookingMode(autoAccept: boolean | undefined): BookingMode {
+  return autoAccept === false ? 'MANUAL' : 'AUTOMATIC';
 }
 
 /** Plafond connu avant l'envoi : seulement quand le plafond est actif ET que le corridor choisi porte un montant. */

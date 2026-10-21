@@ -7,6 +7,7 @@ jest.mock('../src/api', () => ({
   getDriverForVehicles: jest.fn(),
   listMyVehicles: jest.fn(),
   listCancelledTrips: jest.fn(),
+  listSuspensionCancelledTrips: jest.fn(),
   getVehicle: jest.fn(),
   vehicleVerification: jest.fn(),
   updateVehicle: jest.fn(),
@@ -89,6 +90,34 @@ describe('B5 compte suspendu', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/incident/new', params: { category: 'OTHER' } });
   });
 
+  it('affiche la date, le motif et le bilan des trajets annulés avec les frais restitués', async () => {
+    api.getDriverForVehicles.mockResolvedValue(
+      driver({ status: 'SUSPENDED', suspended: true, suspendedFor: 'ADMIN', suspendedAt: '2026-02-15T12:00:00Z', suspensionReason: 'Signalements répétés', cancelledTrips: { count: 3, refundedPassengers: 5, refundedXof: 12500 } }),
+    );
+    await renderWithClient(<Suspended />);
+    expect(await screen.findByText('Suspendu le 15/02/2026')).toBeTruthy();
+    expect(screen.getByText('Motif : Signalements répétés')).toBeTruthy();
+    expect(screen.getByText(/3 trajets annulés/)).toBeTruthy();
+    expect(screen.getByText(/5 passagers remboursés/)).toBeTruthy();
+    expect(screen.getByText(/Frais restitués : 12\s500\sFCFA/)).toBeTruthy();
+  });
+
+  it('sans motif ni date : rien n’est inventé', async () => {
+    api.getDriverForVehicles.mockResolvedValue(driver({ status: 'SUSPENDED', suspended: true, suspendedFor: 'ADMIN', suspendedAt: null, suspensionReason: null, cancelledTrips: { count: 0, refundedPassengers: 0, refundedXof: 0 } }));
+    await renderWithClient(<Suspended />);
+    expect(await screen.findByText(/Aucun trajet à venir n’a été annulé/)).toBeTruthy();
+    expect(screen.queryByText(/Motif/)).toBeNull();
+    expect(screen.queryByText(/Suspendu le/)).toBeNull();
+  });
+
+  it('erreur réseau avec « Réessayer »', async () => {
+    api.getDriverForVehicles.mockRejectedValueOnce(new Error('Réseau indisponible')).mockResolvedValue(driver());
+    await renderWithClient(<Suspended />);
+    expect(await screen.findByText('Réseau indisponible')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Réessayer'));
+    expect(await screen.findByText('Ton compte n’est pas suspendu')).toBeTruthy();
+  });
+
   it('indique que le compte n’est pas suspendu quand ce n’est pas le cas', async () => {
     api.getDriverForVehicles.mockResolvedValue(driver());
     await renderWithClient(<Suspended />);
@@ -96,24 +125,41 @@ describe('B5 compte suspendu', () => {
   });
 });
 
-describe('B6 trajets annulés', () => {
-  it('liste les trajets annulés sans inventer cause ni remboursement', async () => {
+describe('B6 trajets annulés par blocage', () => {
+  const cancelled = (over: Record<string, unknown> = {}) => ({
+    id: 't1', originLabel: 'Cotonou', destinationLabel: 'Parakou', departureAt: '2026-07-01T06:30:00Z', status: 'CANCELLED', seatsTotal: 3, seatsAvailable: 3, fareXof: 5000, vehicleId: 'v1',
+    cancelReason: 'DRIVER_SUSPENDED', cancelledAt: '2026-06-20T08:00:00Z', refundedPassengers: 2, refundedXof: 10000, ...over,
+  });
+
+  it('montre la cause, la date et les passagers remboursés', async () => {
     api.getDriverForVehicles.mockResolvedValue(driver());
-    api.listCancelledTrips.mockResolvedValue({ total: 1, take: 50, skip: 0, items: [{ id: 't1', originLabel: 'Cotonou', destinationLabel: 'Parakou', departureAt: '2026-07-01T06:30:00Z', status: 'CANCELLED', seatsTotal: 3, seatsAvailable: 3, fareXof: 5000, vehicleId: 'v1' }] });
+    api.listSuspensionCancelledTrips.mockResolvedValue([cancelled(), cancelled({ id: 't2', cancelReason: 'DOCUMENT_EXPIRED', refundedPassengers: 0, refundedXof: 0 })]);
     await renderWithClient(<CancelledTrips />);
-    expect(await screen.findByText('Cotonou → Parakou')).toBeTruthy();
-    expect(screen.getByText('Annulé')).toBeTruthy();
-    expect(screen.getByText('Véhicule BB 1234 RB')).toBeTruthy();
-    expect(screen.queryByText(/rembours/i)).toBeNull();
-    await fireEvent.press(screen.getByText('Voir les détails du trajet'));
+    expect(await screen.findAllByText('Cotonou → Parakou')).toHaveLength(2);
+    expect(screen.getByText('Trajets annulés par blocage')).toBeTruthy();
+    expect(screen.getByText('Annulé : compte suspendu')).toBeTruthy();
+    expect(screen.getByText('Annulé : pièce expirée')).toBeTruthy();
+    expect(screen.getByText(/2 passagers remboursés · Frais restitués : 10\s000\sFCFA/)).toBeTruthy();
+    expect(screen.getByText('Aucun passager à rembourser')).toBeTruthy();
+    expect(screen.getAllByText('Véhicule BB 1234 RB')).toHaveLength(2);
+    await fireEvent.press(screen.getAllByText('Voir les détails du trajet')[0]);
     expect(router.push).toHaveBeenCalledWith({ pathname: '/driver/trip/[id]', params: { id: 't1' } });
   });
 
-  it('affiche l’état vide', async () => {
+  it('affiche l’état vide (les annulations volontaires n’y figurent pas)', async () => {
     api.getDriverForVehicles.mockResolvedValue(driver());
-    api.listCancelledTrips.mockResolvedValue({ total: 0, take: 50, skip: 0, items: [] });
+    api.listSuspensionCancelledTrips.mockResolvedValue([]);
     await renderWithClient(<CancelledTrips />);
-    expect(await screen.findByText('Aucun trajet annulé')).toBeTruthy();
+    expect(await screen.findByText('Aucun trajet annulé par blocage')).toBeTruthy();
+  });
+
+  it('erreur réseau avec « Réessayer »', async () => {
+    api.getDriverForVehicles.mockResolvedValue(driver());
+    api.listSuspensionCancelledTrips.mockRejectedValueOnce(new Error('Réseau indisponible')).mockResolvedValue([]);
+    await renderWithClient(<CancelledTrips />);
+    expect(await screen.findByText('Réseau indisponible')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Réessayer'));
+    expect(await screen.findByText('Aucun trajet annulé par blocage')).toBeTruthy();
   });
 });
 
