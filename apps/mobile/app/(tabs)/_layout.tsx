@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { ColorValue } from 'react-native';
 import { Icon, type IconName } from '../../src/ui/components';
-import { useFontSet, useTheme } from '../../src/ui/theme';
+import { headerShadowStyle, tabBarShadowStyle, textSize, useFontSet, useTheme } from '../../src/ui/theme';
 import { TabBarButton } from '../../src/ui/TabBarButton';
 
 /** Icône d'onglet : jeu Feather (une seule famille d'icônes), teinte d'accent quand l'onglet est actif. */
@@ -18,13 +18,15 @@ export default function TabsLayout() {
       screenOptions={{
         tabBarActiveTintColor: t.primary,
         tabBarInactiveTintColor: t.muted,
-        tabBarStyle: { backgroundColor: t.surface, borderTopColor: t.border, borderTopWidth: 1, minHeight: 56, elevation: 0 },
+        // Fond de la page + très légère ombre vers le haut (jeton headerShadow), sans filet ni flou.
+        tabBarStyle: { backgroundColor: t.bg, borderTopWidth: 0, minHeight: 56, ...tabBarShadowStyle },
         tabBarButton: (props) => <TabBarButton {...props} />,
-        tabBarLabelStyle: f.custom ? { fontSize: 12, fontFamily: f.bodyMedium } : { fontSize: 12, fontWeight: '600' },
+        tabBarLabelStyle: f.custom ? { fontSize: textSize.eyebrow, fontFamily: f.eyebrow } : { fontSize: textSize.eyebrow, fontWeight: '600' },
         headerTitleStyle: f.custom ? { fontFamily: f.heading, fontSize: 18 } : { fontSize: 18 },
-        headerStyle: { backgroundColor: t.surface },
+        // En-tête : fond de la page, très légère ombre (jeton headerShadow), titre en Geist.
+        headerStyle: { backgroundColor: t.bg, borderBottomWidth: 0, ...headerShadowStyle },
         headerTintColor: t.text,
-        headerShadowVisible: false,
+        headerShadowVisible: true,
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Accueil', tabBarIcon: icon('home') }} />

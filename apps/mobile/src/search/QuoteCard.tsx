@@ -12,9 +12,9 @@ export function QuoteCard({ quote, loading, currencyCode }: { quote: QuoteB | un
   return (
     <Card accessibilityLabel="Détail du prix">
       <H2>Prix</H2>
-      <KeyValue label={`${money(quote.priceXof)} × ${quote.seats} place${quote.seats > 1 ? 's' : ''}`} value={money(quote.subtotalXof)} />
-      {passengerFee && quote.commissionXof > 0 && <KeyValue label="Commission de la plateforme" value={money(quote.commissionXof)} />}
-      <KeyValue strong label="Total à payer" value={money(quote.passengerPaysXof)} />
+      <KeyValue numeric label={`${money(quote.priceXof)} × ${quote.seats} place${quote.seats > 1 ? 's' : ''}`} value={money(quote.subtotalXof)} />
+      {passengerFee && quote.commissionXof > 0 && <KeyValue numeric label="Commission de la plateforme" value={money(quote.commissionXof)} />}
+      <KeyValue numeric strong label="Total à payer" value={money(quote.passengerPaysXof)} />
       {!passengerFee && quote.commissionXof > 0 && <Body muted small>La commission de la plateforme est prélevée sur la part du conducteur : elle n’augmente pas ton total.</Body>}
       {!quote.paymentRequired && <Body muted small>{quote.priceXof === 0 ? 'Trajet gratuit : aucun paiement.' : 'Le paiement dans l’application n’est pas activé : le règlement se fait avec le conducteur.'}</Body>}
     </Card>

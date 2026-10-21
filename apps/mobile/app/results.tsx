@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { apiErrorMessage, createAlert, saveSearch, searchTripsByBookingMode, searchTripsV2 } from '../src/api';
 import { parseMode } from '../src/search/mode';
 import { EMPTY_FILTERS, FilterDraft, savedFilters, searchHintKey, toFilterParams } from '../src/lib/search';
-import { Banner, Body, Button, Empty, Screen } from '../src/ui/kit';
+import { Banner, Body, Button, Empty, PageTitle, Screen } from '../src/ui/kit';
 import { QueryView } from '../src/ui/QueryView';
 import { SearchFilters } from '../src/ui/SearchFilters';
 import { TripCard } from '../src/ui/TripCard';
@@ -56,6 +56,7 @@ export default function Results() {
 
   return (
     <Screen>
+      <PageTitle eyebrow="Recherche">Trajets proposés</PageTitle>
       <Body muted>{p.oLabel} → {p.dLabel}</Body>
       <SearchFilters value={filters} onApply={setFilters} />
       <Button title="Sauvegarder cette recherche" variant="secondary" onPress={saveCurrent} />

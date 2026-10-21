@@ -4,8 +4,8 @@ import { View } from 'react-native';
 import { DRIVER_VEHICLES_KEY, getDriverForVehicles, listMyVehicles } from '../../src/api';
 import { isDriverBlocked } from '../../src/lib/driver-status';
 import { VEHICLE_VERIFICATION_LABELS, vehicleTone } from '../../src/lib/labels';
-import { StatusPill } from '../../src/ui/components';
-import { Badge, Banner, Body, Button, Card, Empty, H1, Row, Screen } from '../../src/ui/kit';
+import { IconCircle, StatusPill } from '../../src/ui/components';
+import { Badge, Banner, Body, Button, Card, Empty, PageTitle, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { fixSummary, VEHICLE_STATE_LABEL, VEHICLE_STATE_TONE } from '../../src/vehicles/state';
 import { buildVehicleViews } from '../../src/vehicles/views';
@@ -22,7 +22,7 @@ export default function Vehicles() {
   const blocked = isDriverBlocked(driver.data?.status);
   return (
     <Screen>
-      <H1>Mes véhicules</H1>
+      <PageTitle eyebrow="Véhicule">Mes véhicules</PageTitle>
       {blocked && (
         <>
           <Banner>Ton compte conducteur est bloqué : aucun véhicule ne peut servir à publier un trajet.</Banner>
@@ -44,8 +44,13 @@ export default function Vehicles() {
                       <Badge text={VEHICLE_VERIFICATION_LABELS[v.verification ?? 'PENDING']} tone={vehicleTone(v.verification ?? 'PENDING')} />
                       {v.active === false && <Badge text="Désactivé" tone="neutral" />}
                     </Row>
-                    <Body>{v.brand} {v.model} · {v.color}</Body>
-                    <Body muted small>{v.plate} · {v.seats} place(s) passagers</Body>
+                    <Row gap={12}>
+                      <IconCircle name="truck" tint="blue" />
+                      <View style={{ flex: 1 }}>
+                        <Body style={{ fontWeight: '700' }}>{v.brand} {v.model} · {v.color}</Body>
+                        <Body muted small>{v.plate} · {v.seats} place(s) passagers</Body>
+                      </View>
+                    </Row>
                     {view && fixSummary(view.state, view.issues) ? <Body small>{`À corriger : ${fixSummary(view.state, view.issues)}`}</Body> : null}
                   </Card>
                 );

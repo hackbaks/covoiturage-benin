@@ -14,7 +14,9 @@ import { formatCountdown } from '../../src/lib/countdown';
 import { formatDateTime } from '../../src/lib/datetime';
 import { BOOKING_LABELS, bookingTone, TRIP_LABELS, tripTone } from '../../src/lib/format';
 import { formatMoney } from '../../src/search/money';
-import { Badge, Banner, Body, Button, Card, Chips, H1, H2, Row, Screen } from '../../src/ui/kit';
+import { Avatar } from '../../src/ui/Avatar';
+import { IconCircle } from '../../src/ui/components';
+import { Badge, Banner, Body, Button, Card, Chips, H2, PageTitle, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { useCountdown } from '../../src/ui/useCountdown';
 
@@ -82,7 +84,7 @@ export default function BookingDetail() {
                 <Badge text={BOOKING_LABELS[b.status]} tone={bookingTone(b.status)} />
                 <Badge text={TRIP_LABELS[b.trip.status]} tone={tripTone(b.trip.status)} />
               </Row>
-              <H1>{b.trip.originLabel} → {b.trip.destinationLabel}</H1>
+              <PageTitle eyebrow="Réservation">{b.trip.originLabel} → {b.trip.destinationLabel}</PageTitle>
               <Body>{formatDateTime(b.trip.departureAt)}</Body>
               {message && <Banner>{message}</Banner>}
 
@@ -125,9 +127,17 @@ export default function BookingDetail() {
                 <H2>Détails</H2>
                 <Body>{b.seats} place{b.seats > 1 ? 's' : ''} · {fare === null ? 'prix non indiqué' : fare === 0 ? 'gratuit' : `${money(fare)} par personne`}</Body>
                 {fare !== null && fare > 0 && <Body muted small>Prix du trajet : {money(fare * b.seats)} (commission éventuelle : voir le reçu).</Body>}
-                <Body muted>Conducteur : {b.driver.firstName ?? '—'}</Body>
+                <Row gap={12}>
+                  <Avatar name={b.driver.firstName} size={40} />
+                  <Body muted style={{ flex: 1 }}>Conducteur : {b.driver.firstName ?? '—'}</Body>
+                </Row>
                 {b.pickupLabel && <Body muted>Prise en charge : {b.pickupLabel}</Body>}
-                {b.vehicle && <Body muted>{b.vehicle.brand} {b.vehicle.model} {b.vehicle.color}{trip.data?.vehicle?.plate ? ` · plaque ${trip.data.vehicle.plate}` : ''}</Body>}
+                {b.vehicle && (
+                  <Row gap={12}>
+                    <IconCircle name="truck" tint="blue" size={40} />
+                    <Body muted style={{ flex: 1 }}>{b.vehicle.brand} {b.vehicle.model} {b.vehicle.color}{trip.data?.vehicle?.plate ? ` · plaque ${trip.data.vehicle.plate}` : ''}</Body>
+                  </Row>
+                )}
                 {b.status === 'ACCEPTED' && trip.data?.vehicle?.plate && <Body small muted>Vérifie le véhicule et la plaque avant de monter.</Body>}
               </Card>
 

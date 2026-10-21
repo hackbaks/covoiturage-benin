@@ -3,17 +3,20 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, Share, View } from 'react-native';
 import { acceptBooking, apiErrorMessage, completeTrip, getTrip, markNoShow, rejectBooking, shareTrip, startTrip, tripBookings, type TripV3 } from '../../../src/api';
 import { useTripTracking } from '../../../src/driver/useTripTracking';
-import { formatDateTime } from '../../../src/lib/datetime';
+import { formatDateTime, formatTime } from '../../../src/lib/datetime';
 import { bookingModeLabel } from '../../../src/lib/booking-mode';
 import { formatXof, TRIP_LABELS, tripTone } from '../../../src/lib/format';
 import { BookingCard, SeatsBlock } from '../../../src/trips/DriverTripBlocks';
 import { othersOf, pendingOf } from '../../../src/trips/driverTrip';
 import { formatMoney } from '../../../src/trips/policy';
-import { Badge, Banner, Body, Button, H1, H2, Row, Screen } from '../../../src/ui/kit';
+import { Icon, ListRow, RouteStops, SectionTitle } from '../../../src/ui/components';
+import { Badge, Banner, Body, Button, Card, Num, PageTitle, Row, Screen } from '../../../src/ui/kit';
+import { useTheme } from '../../../src/ui/theme';
 import { QueryView } from '../../../src/ui/QueryView';
 
 export default function DriverTrip() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const th = useTheme();
   const qc = useQueryClient();
   const trip = useQuery({ queryKey: ['trip', id], queryFn: () => getTrip(id) });
   const bookings = useQuery({ queryKey: ['trip-bookings', id], queryFn: () => tripBookings(id), refetchInterval: 20_000 });
@@ -50,15 +53,25 @@ export default function DriverTrip() {
           const manual = t.bookingMode === 'MANUAL';
           return (
           <>
-            <Row wrap>
-              <Badge text={TRIP_LABELS[t.status]} tone={tripTone(t.status)} />
-              {t.bookingMode && <Badge text={bookingModeLabel(t.bookingMode)} tone="neutral" />}
-            </Row>
-            <H1>{t.originLabel} → {t.destinationLabel}</H1>
-            <Body>{formatDateTime(t.departureAt)}</Body>
-            <Body muted>{t.fareXof === 0 ? 'Gratuit' : `${t.currencyCode ? formatMoney(t.fareXof ?? 0, t.currencyCode) : formatXof(t.fareXof)} par personne`}</Body>
-            {t.vehicle && <Body muted>{t.vehicle.brand} {t.vehicle.model}{t.vehicle.plate ? ` · ${t.vehicle.plate}` : ''}</Body>}
+            <PageTitle eyebrow="Trajet">Mon trajet</PageTitle>
+            <Card>
+              <Row wrap>
+                <Badge text={TRIP_LABELS[t.status]} tone={tripTone(t.status)} />
+                {t.bookingMode && <Badge text={bookingModeLabel(t.bookingMode)} tone="neutral" />}
+                <View style={{ flex: 1 }} />
+                <Num strong size={18} color={th.primary}>{t.fareXof === 0 ? 'Gratuit' : t.currencyCode ? formatMoney(t.fareXof ?? 0, t.currencyCode) : formatXof(t.fareXof)}</Num>
+              </Row>
+              <RouteStops origin={t.originLabel} destination={t.destinationLabel} originTime={formatTime(t.departureAt)} />
+              <Row>
+                <Icon name="calendar" size={16} color={th.muted} />
+                <Body muted>{formatDateTime(t.departureAt)}</Body>
+              </Row>
+              {t.fareXof !== 0 && <Body muted small>par personne</Body>}
+            </Card>
             <SeatsBlock trip={t} />
+            {t.vehicle && (
+              <ListRow icon="truck" tint="blue" title={`${t.vehicle.brand} ${t.vehicle.model}`} detail={t.vehicle.plate ? `Immatriculation ${t.vehicle.plate}` : undefined} />
+            )}
 
             {t.status === 'IN_PROGRESS' && (
               <Banner tone={tracking === 'on' ? 'good' : 'warn'}>
@@ -89,11 +102,11 @@ export default function DriverTrip() {
                   <>
                     {(manual || pending.length > 0) && (
                       <>
-                        <H2>{`Demandes en attente${pending.length ? ` (${pending.length})` : ''}`}</H2>
+                        <SectionTitle title="Demandes en attente" count={pending.length || undefined} />
                         {pending.length === 0 ? <Body muted>Aucune demande en attente.</Body> : <View style={{ gap: 12 }}>{pending.map(card)}</View>}
                       </>
                     )}
-                    <H2>Passagers</H2>
+                    <SectionTitle title="Passagers" count={others.length || undefined} countTone="blue" />
                     {others.length === 0 && pending.length === 0 && <Body muted>Aucune demande pour l’instant.</Body>}
                     {others.length === 0 && pending.length > 0 && <Body muted>Aucun passager confirmé pour l’instant.</Body>}
                     {others.length > 0 && <View style={{ gap: 12 }}>{others.map(card)}</View>}

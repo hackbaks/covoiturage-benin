@@ -3,6 +3,8 @@ import type { Quote, SearchResult, Trip } from '../api/types';
 import { formatRating, formatXof } from '../lib/format';
 import { preferenceLabels } from '../lib/labels';
 import { describeCancellationPolicy } from '../lib/money';
+import { Avatar } from '../ui/Avatar';
+import { IconCircle } from '../ui/components';
 import { KeyValue, PhotoGallery } from '../ui/extras';
 import { Badge, Body, Button, Card, H2, Row } from '../ui/kit';
 
@@ -13,9 +15,9 @@ export function QuoteBlock({ quote, loading }: { quote: Quote | undefined; loadi
   return (
     <Card accessibilityLabel="Détail du prix">
       <H2>Prix</H2>
-      <KeyValue label={`${formatXof(quote.priceXof)} × ${quote.seats} place${quote.seats > 1 ? 's' : ''}`} value={formatXof(quote.subtotalXof)} />
-      {passengerFee && quote.commissionXof > 0 && <KeyValue label="Commission de la plateforme" value={formatXof(quote.commissionXof)} />}
-      <KeyValue strong label="Total à payer" value={formatXof(quote.passengerPaysXof)} />
+      <KeyValue numeric label={`${formatXof(quote.priceXof)} × ${quote.seats} place${quote.seats > 1 ? 's' : ''}`} value={formatXof(quote.subtotalXof)} />
+      {passengerFee && quote.commissionXof > 0 && <KeyValue numeric label="Commission de la plateforme" value={formatXof(quote.commissionXof)} />}
+      <KeyValue numeric strong label="Total à payer" value={formatXof(quote.passengerPaysXof)} />
       {!passengerFee && quote.commissionXof > 0 && <Body muted small>La commission de la plateforme est prélevée sur la part du conducteur : elle n’augmente pas ton total.</Body>}
       {!quote.paymentRequired && <Body muted small>{quote.priceXof === 0 ? 'Trajet gratuit : aucun paiement.' : 'Le paiement dans l’application n’est pas activé : le règlement se fait avec le conducteur.'}</Body>}
     </Card>
@@ -30,7 +32,8 @@ export function VehicleBlock({ vehicle }: { vehicle: Trip['vehicle'] }) {
       <H2>Véhicule</H2>
       <PhotoGallery photos={vehicle.photos ?? []} label="Photos du véhicule" />
       <Row wrap>
-        <Body>{vehicle.brand} {vehicle.model} · {vehicle.color}</Body>
+        <IconCircle name="truck" tint="blue" />
+        <Body style={{ flex: 1 }}>{vehicle.brand} {vehicle.model} · {vehicle.color}</Body>
         {vehicle.verified && <Badge text="Véhicule vérifié" tone="good" />}
       </Row>
       {(vehicle.photos?.length ?? 0) === 0 && <Body muted small>Le conducteur n’a pas encore ajouté de photo.</Body>}
@@ -53,7 +56,8 @@ export function DriverBlock({ trip, summary }: { trip: Trip; summary: DriverSumm
     <Card accessibilityLabel="Conducteur">
       <H2>Conducteur</H2>
       <Row wrap>
-        <Body>{d?.firstName ?? 'Conducteur'}</Body>
+        <Avatar name={d?.firstName} size={48} />
+        <Body style={{ fontWeight: '700' }}>{d?.firstName ?? 'Conducteur'}</Body>
         {d?.verified && <Badge text="Dossier vérifié" tone="good" />}
         {d?.identityVerified && <Badge text="Identité vérifiée" tone="good" />}
       </Row>

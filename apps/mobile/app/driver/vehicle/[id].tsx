@@ -7,8 +7,8 @@ import type { VehicleDetail } from '../../../src/api/types';
 import { isLocalError, pickImage, uploadImage } from '../../../src/lib/files';
 import { vehicleError } from '../../../src/lib/input';
 import { VEHICLE_VERIFICATION_LABELS, vehicleTone } from '../../../src/lib/labels';
-import { StatusPill } from '../../../src/ui/components';
-import { Badge, Banner, Body, Button, Card, Chips, H1, H2, Row, Screen, TextField } from '../../../src/ui/kit';
+import { SectionTitle, StatusPill } from '../../../src/ui/components';
+import { Badge, Banner, Body, Button, Card, Chips, PageTitle, Row, Screen, TextField } from '../../../src/ui/kit';
 import { QueryView } from '../../../src/ui/QueryView';
 import { cardRadius, space, useTheme } from '../../../src/ui/theme';
 import { DocumentDeposit } from '../../../src/vehicles/DocumentDeposit';
@@ -87,7 +87,7 @@ function Editor({ v, onChanged }: { v: VehicleDetail; onChanged: () => void }) {
       </Row>
       {v.verification === 'REJECTED' && v.rejectionReason && <Banner>{v.rejectionReason}</Banner>}
 
-      <H2>Photos ({v.photos.length}/{MAX_PHOTOS})</H2>
+      <SectionTitle title={`Photos (${v.photos.length}/${MAX_PHOTOS})`} />
       <Body small muted>Ajoute 1 à {MAX_PHOTOS} photos récentes : les passagers reconnaissent ainsi ton véhicule au départ.</Body>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {v.photos.map((p, i) => (
@@ -100,7 +100,7 @@ function Editor({ v, onChanged }: { v: VehicleDetail; onChanged: () => void }) {
       {v.photos.length < MAX_PHOTOS && <Button title="Ajouter une photo" variant="secondary" onPress={choosePhoto} disabled={busy} />}
 
       <Card>
-        <H2>Informations</H2>
+        <SectionTitle title="Informations" />
         <TextField label="Plaque d’immatriculation" value={plate} onChangeText={setPlate} autoCapitalize="characters" maxLength={15} editable={!verified} hint={verified ? 'La plaque d’un véhicule vérifié ne peut plus être modifiée : enregistre un nouveau véhicule.' : undefined} />
         <TextField label="Marque" value={brand} onChangeText={setBrand} maxLength={40} />
         <TextField label="Modèle" value={model} onChangeText={setModel} maxLength={40} />
@@ -127,7 +127,7 @@ function VehicleFixes({ vehicleId, onChanged }: { vehicleId: string; onChanged: 
       <StatusPill text={VEHICLE_STATE_LABEL[view.state]} tone={VEHICLE_STATE_TONE[view.state]} dot />
       {view.state === 'BLOCKED' && <Banner>{view.vehicle.verification === 'REJECTED' ? 'Ce véhicule a été refusé.' : 'Ton compte conducteur est bloqué : ce véhicule ne peut pas servir à publier.'}</Banner>}
       {view.state === 'INACTIVE' && <Banner tone="warn">Ce véhicule est désactivé : réactive-le pour publier un trajet.</Banner>}
-      {view.issues.length > 0 && <H2>À corriger</H2>}
+      {view.issues.length > 0 && <SectionTitle title="À corriger" count={view.issues.length} />}
       {view.issues.map((issue) =>
         issue.needsUpload ? (
           <View key={issue.type} style={{ gap: space.xs }}>
@@ -159,7 +159,7 @@ export default function VehicleScreen() {
       <QueryView query={query}>
         {(v) => (
           <>
-            <H1>{v.brand} {v.model}</H1>
+            <PageTitle eyebrow="Véhicule">{v.brand} {v.model}</PageTitle>
             <VehicleFixes vehicleId={v.id} onChanged={changed} />
             {status.data && status.data.photoCount === 0 && <Banner tone="warn">Ajoute au moins une photo pour faciliter la vérification.</Banner>}
             <Editor key={`${v.verification}-${v.photos.length}`} v={v} onChanged={changed} />

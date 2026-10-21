@@ -64,9 +64,10 @@ export default function RootLayout() {
   const onboarding = signedIn && needsOnboarding(user);
   const ready = signedIn && !onboarding;
   const header = {
-    headerStyle: { backgroundColor: theme.surface },
+    // Fond de la page ; l'ombre native de l'en-tête (très légère) remplace le filet d'avant.
+    headerStyle: { backgroundColor: theme.bg },
     headerTintColor: theme.text,
-    headerShadowVisible: false,
+    headerShadowVisible: true,
     headerBackTitle: 'Retour',
     headerTitleStyle: { fontFamily: fontSet.heading, fontSize: 18 },
   };

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { apiErrorMessage, cancelTrip, getTrip, tripBookings } from '../../../src/api';
 import type { TripBooking } from '../../../src/api/types';
 import { formatDateTime } from '../../../src/lib/datetime';
-import { Banner, Body, Button, Card, H1, H2, Screen } from '../../../src/ui/kit';
+import { Banner, Body, Button, Card, H2, PageTitle, Screen } from '../../../src/ui/kit';
 import { QueryView } from '../../../src/ui/QueryView';
 
 /** Passagers concernés par l'annulation (demandes en attente et réservations acceptées). */
@@ -33,7 +33,7 @@ export default function DriverCancel() {
   if (done !== null) {
     return (
       <Screen>
-        <H1>Trajet annulé</H1>
+        <PageTitle eyebrow="Trajet">Trajet annulé</PageTitle>
         <Banner tone="good">{done > 0 ? `${done} passager(s) prévenu(s) et remboursé(s) intégralement.` : 'Aucun passager n’était concerné.'}</Banner>
         <Button title="Retour à mes trajets" onPress={() => router.replace('/driver/trips')} />
       </Screen>
@@ -47,7 +47,7 @@ export default function DriverCancel() {
           const affected = affectedPassengers(bookings.data ?? []);
           return (
             <>
-              <H1>Annuler ce trajet ?</H1>
+              <PageTitle eyebrow="Trajet">Annuler ce trajet ?</PageTitle>
               <Body>{t.originLabel} → {t.destinationLabel}</Body>
               <Body muted>{formatDateTime(t.departureAt)}</Body>
               <Banner>Attention : l’annulation d’un trajet confirmé pénalise fortement ta fiabilité et peut limiter tes prochaines publications.</Banner>

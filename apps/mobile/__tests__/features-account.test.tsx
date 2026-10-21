@@ -506,14 +506,17 @@ describe('évaluations', () => {
 });
 
 describe('interface commune', () => {
-  it('onglet actif : fond accent-soft, trait de 2 px, 48 dp minimum, état annoncé', async () => {
+  it('onglet actif : fond de la page, trait supérieur d\'accent de 2 px, 48 dp minimum, état annoncé', async () => {
     const press = jest.fn();
     await renderWithClient(<TabBarButton accessibilityState={{ selected: true }} accessibilityLabel="Accueil" onPress={press}><></></TabBarButton>);
     const tab = screen.getByLabelText('Accueil');
     expect(tab.props.accessibilityState.selected).toBe(true);
     const style = Array.isArray(tab.props.style) ? Object.assign({}, ...tab.props.style) : tab.props.style;
-    expect(style.backgroundColor).toBe(lightTheme.accentSoft);
+    expect(style.backgroundColor).toBe('transparent');
     expect(style.minHeight).toBe(MIN_TOUCH);
+    // Maquette : plus de fond teinté ; l'état est porté par le bleu d'accent ET par un trait (pas par la couleur seule).
+    const bar = (screen.toJSON() as unknown as { children: { props: { style: { height: number; backgroundColor: string } } }[] }).children[0].props.style;
+    expect(bar).toMatchObject({ height: 2, backgroundColor: lightTheme.primary });
     await fireEvent.press(tab);
     expect(press).toHaveBeenCalled();
   });

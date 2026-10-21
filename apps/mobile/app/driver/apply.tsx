@@ -7,7 +7,7 @@ import { useAuth } from '../../src/auth/store';
 import { CheckRow } from '../../src/ui/CheckRow';
 import { mentionsCappedFee } from '../../src/lib/labels';
 import { paragraphLine } from '../../src/lib/format';
-import { Banner, Body, Button, Card, H1, H2, Loading, Screen } from '../../src/ui/kit';
+import { Banner, Body, Button, Card, H2, Loading, PageTitle, Screen } from '../../src/ui/kit';
 import { ListRow, SectionTitle } from '../../src/ui/components';
 import { QueryView } from '../../src/ui/QueryView';
 
@@ -47,7 +47,7 @@ export default function DriverApply() {
         {(d) =>
           !d ? (
             <>
-              <H1>Devenir conducteur</H1>
+              <PageTitle eyebrow="Conducteur">Devenir conducteur</PageTitle>
               <Body>Tu proposes les places libres d’un trajet que tu fais déjà, et tu fixes toi-même le prix de tes trajets. Ce n’est pas un service de taxi.</Body>
               <Body muted>Nous vérifions ta pièce d’identité, ton permis et ton véhicule avant ta première publication.</Body>
               <SectionTitle title="Pièces à fournir" />

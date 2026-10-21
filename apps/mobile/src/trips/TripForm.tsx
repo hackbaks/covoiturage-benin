@@ -4,7 +4,8 @@ import { BOOKING_MODE_HELP, BOOKING_MODE_LABEL, type BookingMode } from '../lib/
 import { SegmentedControl } from '../ui/components';
 import { CheckRow } from '../ui/CheckRow';
 import { DateTimeField } from '../ui/DateTimeField';
-import { Banner, Body, Button, Chips, H2, TextField } from '../ui/kit';
+import { SectionTitle } from '../ui/components';
+import { Banner, Body, Button, Chips, PageTitle, TextField } from '../ui/kit';
 import { PlaceField, PlaceValue } from '../ui/PlaceField';
 import { nextSlot, WEEKDAYS } from '../lib/datetime';
 import { Toggle } from '../ui/extras';
@@ -89,11 +90,12 @@ export function TripForm({ mode, vehicles, initial, error, busy, fareError, onSu
 
   return (
     <>
+      <PageTitle eyebrow="Trajet">{mode === 'create' ? 'Proposer un trajet' : 'Modifier le trajet'}</PageTitle>
       {mode === 'create' && (
         <>
           <PlaceField label="Départ" value={origin} onChange={setOrigin} hint="Choisis plutôt un lieu public qu’une adresse de domicile." />
           <PlaceField label="Destination" value={destination} onChange={setDestination} allowCurrentLocation={false} />
-          <H2>Étapes (facultatif)</H2>
+          <SectionTitle title="Étapes (facultatif)" />
           {waypoints.map((w, i) => (
             <PlaceField key={i} label={`Étape ${i + 1}`} value={w} onChange={(v) => setWaypoints((cur) => cur.map((x, j) => (j === i ? v : x)))} allowCurrentLocation={false} />
           ))}
@@ -122,7 +124,7 @@ export function TripForm({ mode, vehicles, initial, error, busy, fareError, onSu
 
       {mode === 'create' && selector.visible && corridors && (
         <>
-          <H2>{selector.required ? 'Corridor (obligatoire)' : 'Corridor'}</H2>
+          <SectionTitle title={selector.required ? 'Corridor (obligatoire)' : 'Corridor'} />
           <Chips
             label="Corridor"
             options={[...(selector.required ? [] : [{ value: '', label: 'Détection automatique' }]), ...corridors.map((c) => ({ value: c.id, label: corridorLabel(c) }))]}
@@ -136,7 +138,7 @@ export function TripForm({ mode, vehicles, initial, error, busy, fareError, onSu
         <Body muted>Corridor : {corridorLabel(corridors.find((c) => c.id === initial.corridorId)!)}</Body>
       )}
 
-      <H2>Mode de réservation</H2>
+      <SectionTitle title="Mode de réservation" />
       <SegmentedControl<BookingMode>
         label="Mode de réservation"
         options={(['AUTOMATIC', 'MANUAL'] as const).map((m) => ({ value: m, label: BOOKING_MODE_LABEL[m] }))}
@@ -146,13 +148,13 @@ export function TripForm({ mode, vehicles, initial, error, busy, fareError, onSu
       <Body small muted>{BOOKING_MODE_HELP[bookingMode]}</Body>
       {mode === 'edit' && <Body small muted>Le changement vaut pour les nouvelles demandes : les réservations déjà acceptées gardent leur mode.</Body>}
 
-      <H2>Places proposées</H2>
+      <SectionTitle title="Places proposées" />
       <Chips options={Array.from({ length: seatChoices }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} value={seats} onChange={setSeats} label="Places proposées" />
       {mode === 'edit' && (initial?.reservedSeats ?? 0) > 0 && (
         <Body small muted>Déjà réservées : {initial?.reservedSeats} place{(initial?.reservedSeats ?? 0) > 1 ? 's' : ''}. Tu ne peux pas descendre en dessous.</Body>
       )}
 
-      <H2>Détour accepté</H2>
+      <SectionTitle title="Détour accepté" />
       <Chips options={[5, 10, 15, 20].map((n) => ({ value: n, label: `${n} min` }))} value={detour} onChange={setDetour} label="Détour accepté" />
 
       <TextField
@@ -169,7 +171,7 @@ export function TripForm({ mode, vehicles, initial, error, busy, fareError, onSu
 
       <TextField label="Précisions (facultatif)" value={notes} onChangeText={setNotes} multiline maxLength={300} placeholder="Point de rendez-vous, bagages…" />
 
-      <H2>Préférences (facultatif)</H2>
+      <SectionTitle title="Préférences (facultatif)" />
       <PreferencesEditor value={preferences} onChange={setPreferences} />
 
       {mode === 'create' && (

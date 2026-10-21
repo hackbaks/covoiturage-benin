@@ -6,7 +6,7 @@ import type { CancelledTripItem } from '../../src/api';
 import { formatDateTime } from '../../src/lib/datetime';
 import { isDriverBlocked } from '../../src/lib/driver-status';
 import { Icon, InfoPanel, SectionTitle, StatusPill } from '../../src/ui/components';
-import { Body, Button, Card, Empty, H1, Screen } from '../../src/ui/kit';
+import { Body, Button, Card, Empty, PageTitle, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { Text } from '../../src/ui/Text';
 import { space, useTheme } from '../../src/ui/theme';
@@ -48,7 +48,7 @@ export default function CancelledTrips() {
   const plates: Record<string, string> = Object.fromEntries((driver.data?.vehicles ?? []).map((v) => [v.id, v.plate]));
   return (
     <Screen>
-      <H1>Trajets annulés par blocage</H1>
+      <PageTitle eyebrow="Trajet">Trajets annulés par blocage</PageTitle>
       {blocked && <InfoPanel icon="info" title="Compte bloqué">À la suspension du compte, les trajets à venir sont annulés automatiquement et les passagers prévenus.</InfoPanel>}
       <QueryView query={trips}>
         {(items) =>

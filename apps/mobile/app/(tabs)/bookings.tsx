@@ -8,7 +8,7 @@ import { BUCKET_LABELS, BookingBucket, bucketOf, paidByTrip } from '../../src/li
 import { formatCountdown } from '../../src/lib/countdown';
 import { formatDateTime } from '../../src/lib/datetime';
 import { BOOKING_LABELS, bookingTone, formatXof } from '../../src/lib/format';
-import { Badge, Body, Button, Card, Chips, Empty, H1 } from '../../src/ui/kit';
+import { Badge, Body, Button, Card, Chips, Empty, PageTitle } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { useCountdown } from '../../src/ui/useCountdown';
 import { useTheme } from '../../src/ui/theme';
@@ -45,7 +45,7 @@ export default function Bookings() {
       contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => { void query.refetch(); void payments.refetch(); }} />}
     >
-      <H1>Mes réservations</H1>
+      <PageTitle eyebrow="Réservation">Mes réservations</PageTitle>
       <Chips options={(Object.keys(BUCKET_LABELS) as BookingBucket[]).map((k) => ({ value: k, label: BUCKET_LABELS[k] }))} value={bucket} onChange={setBucket} label="Filtrer les réservations" />
       <Button title="Mes transactions" variant="quiet" onPress={() => router.push('/transactions')} />
       <QueryView query={query}>

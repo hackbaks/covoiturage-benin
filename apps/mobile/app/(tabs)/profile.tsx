@@ -6,7 +6,10 @@ import { useAuth } from '../../src/auth/store';
 import { displayName, formatRating } from '../../src/lib/format';
 import { IDENTITY_LABELS, identityTone } from '../../src/lib/labels';
 import { formatPhone } from '../../src/lib/phone';
+import { Avatar } from '../../src/ui/Avatar';
+import { Eyebrow } from '../../src/ui/Eyebrow';
 import { Badge, Body, Button, Card, H1, H2, Row, Screen } from '../../src/ui/kit';
+import { View } from 'react-native';
 
 export default function Profile() {
   const { user, signOut } = useAuth();
@@ -29,8 +32,14 @@ export default function Profile() {
 
   return (
     <Screen>
-      <H1>{displayName(user)}</H1>
-      <Body muted>{user ? formatPhone(user.phone) : ''}</Body>
+      <Row gap={16}>
+        <Avatar name={[user?.firstName, user?.lastName].filter(Boolean).join(" ")} size={64} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Eyebrow>Compte</Eyebrow>
+          <H1>{displayName(user)}</H1>
+          <Body muted>{user ? formatPhone(user.phone) : ''}</Body>
+        </View>
+      </Row>
 
       <Card>
         <H2>Ma réputation</H2>

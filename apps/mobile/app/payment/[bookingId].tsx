@@ -11,7 +11,7 @@ import { formatDateTime } from '../../src/lib/datetime';
 import { formatMoney } from '../../src/search/money';
 import { Attempt, attemptAfter, isValidPayPhone, methodLabel, PAYMENT_METHODS, startAttempt, viewOf } from '../../src/lib/payment';
 import { DemoBanner, KeyValue } from '../../src/ui/extras';
-import { Banner, Body, Button, Card, Chips, H1, H2, Screen, TextField } from '../../src/ui/kit';
+import { Banner, Body, Button, Card, Chips, H2, PageTitle, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { useCountdown } from '../../src/ui/useCountdown';
 
@@ -68,14 +68,14 @@ export default function Payment() {
           if (view === 'confirmed' && outcome) {
             return (
               <>
-                <H1>Paiement confirmé</H1>
+                <PageTitle eyebrow="Paiement">Paiement confirmé</PageTitle>
                 <Banner tone="good">
                   {outcome.bookingStatus === 'ACCEPTED'
                     ? `Ton paiement de ${money(outcome.amounts.passengerPaysXof)} est en sécurité. Ta place est confirmée.`
                     : `Ton paiement de ${money(outcome.amounts.passengerPaysXof)} est en sécurité. Le conducteur va répondre à ta demande.`}
                 </Banner>
                 <Card>
-                  <KeyValue label="Montant" value={money(outcome.amounts.passengerPaysXof)} strong />
+                  <KeyValue numeric label="Montant" value={money(outcome.amounts.passengerPaysXof)} strong />
                   <KeyValue label="Moyen de paiement" value={`${methodLabel(outcome.method)}${outcome.payerPhoneMasked ? ` · ${outcome.payerPhoneMasked}` : ''}`} />
                   {rulesLine && <Body small muted>{rulesLine}</Body>}
                 </Card>
@@ -95,7 +95,7 @@ export default function Payment() {
           if (view === 'refunded' && outcome) {
             return (
               <>
-                <H1>Paiement remboursé</H1>
+                <PageTitle eyebrow="Paiement">Paiement remboursé</PageTitle>
                 <Banner tone="warn">{outcome.failureReason ?? 'La réservation n’était plus ouverte : tu seras remboursé(e).'}</Banner>
                 <Button title="Retour à mes réservations" onPress={() => router.replace('/(tabs)/bookings')} />
               </>
@@ -104,7 +104,7 @@ export default function Payment() {
           if (b.status !== 'AWAITING_PAYMENT') {
             return (
               <>
-                <H1>Paiement</H1>
+                <PageTitle eyebrow="Paiement">Paiement</PageTitle>
                 <Banner tone="warn">Cette réservation n’attend plus de paiement.</Banner>
                 <Button title="Voir ma réservation" onPress={() => router.replace({ pathname: '/booking/[id]', params: { id: b.id } })} />
               </>
@@ -112,7 +112,7 @@ export default function Payment() {
           }
           return (
             <>
-              <H1>Payer ma réservation</H1>
+              <PageTitle eyebrow="Paiement">Payer ma réservation</PageTitle>
               <Body>{b.trip.originLabel} → {b.trip.destinationLabel}</Body>
               <Body muted>{formatDateTime(b.trip.departureAt)} · {b.seats} place{b.seats > 1 ? 's' : ''}</Body>
 
@@ -126,9 +126,9 @@ export default function Payment() {
                 {(q) => (
                   <Card accessibilityLabel="Montant à payer">
                     <H2>Montant</H2>
-                    <KeyValue label={`${money(q.priceXof)} × ${q.seats} place${q.seats > 1 ? 's' : ''}`} value={money(q.subtotalXof)} />
-                    {q.commission.chargedTo === 'PASSENGER' && <KeyValue label="Commission" value={money(q.commissionXof)} />}
-                    <KeyValue strong label="Total à payer" value={money(q.passengerPaysXof)} />
+                    <KeyValue numeric label={`${money(q.priceXof)} × ${q.seats} place${q.seats > 1 ? 's' : ''}`} value={money(q.subtotalXof)} />
+                    {q.commission.chargedTo === 'PASSENGER' && <KeyValue numeric label="Commission" value={money(q.commissionXof)} />}
+                    <KeyValue numeric strong label="Total à payer" value={money(q.passengerPaysXof)} />
                     {rulesLine && <Body small muted>{rulesLine}</Body>}
                   </Card>
                 )}

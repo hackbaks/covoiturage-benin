@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { getDriverV2 } from '../../../src/api';
 import { docKind, documentTitle, SLOT_LABEL, SLOT_TONE } from '../../../src/driver/dossier';
-import { Banner, Body, Button, Card, Empty, H1, Screen } from '../../../src/ui/kit';
+import { Banner, Body, Button, Card, Empty, PageTitle, Screen } from '../../../src/ui/kit';
 import { KeyValue } from '../../../src/ui/extras';
 import { StatusPill } from '../../../src/ui/components';
 import { QueryView } from '../../../src/ui/QueryView';
@@ -25,7 +25,7 @@ export default function PieceDetail() {
           const canRedo = kind === 'REJECTED' || kind === 'EXPIRED' || kind === 'NO_EXPIRY' || kind === 'TO_COMPLETE';
           return (
             <>
-              <H1>{documentTitle(doc.type)}</H1>
+              <PageTitle eyebrow="Dossier conducteur">{documentTitle(doc.type)}</PageTitle>
               <StatusPill text={SLOT_LABEL[kind]} tone={SLOT_TONE[kind]} dot />
               {kind === 'REJECTED' && <Banner>{doc.reviewNote?.trim() ? `Motif du refus : ${doc.reviewNote.trim()}` : 'Cette pièce a été refusée. Aucun motif n’a été indiqué.'}</Banner>}
               {kind === 'TO_COMPLETE' && <Banner tone="warn">{doc.reviewNote?.trim() ? `Complément demandé : ${doc.reviewNote.trim()}` : 'Un complément est demandé pour cette pièce.'}</Banner>}

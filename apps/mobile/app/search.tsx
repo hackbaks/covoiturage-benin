@@ -6,7 +6,8 @@ import { apiErrorMessage, deleteSavedSearch, listSavedSearches } from '../src/ap
 import type { SavedSearch } from '../src/api/types';
 import { nextSlot } from '../src/lib/datetime';
 import { savedSearchTitle } from '../src/lib/search';
-import { Body, Button, Card, Chips, H2, Row, Screen } from '../src/ui/kit';
+import { SectionTitle } from '../src/ui/components';
+import { Body, Button, Card, Chips, PageTitle, Row, Screen } from '../src/ui/kit';
 import { DateTimeField } from '../src/ui/DateTimeField';
 import { PlaceField, PlaceValue } from '../src/ui/PlaceField';
 import { filterToMode, MODE_FILTER_OPTIONS, modeToFilter, parseMode, type ModeFilter } from '../src/search/mode';
@@ -57,6 +58,7 @@ export default function Search() {
 
   return (
     <Screen>
+      <PageTitle eyebrow="Recherche">Chercher un trajet</PageTitle>
       <PlaceField label="Départ" value={origin} onChange={setOrigin} />
       <PlaceField label="Destination" value={destination} onChange={setDestination} allowCurrentLocation={false} />
       <DateTimeField label="Départ souhaité" value={departAt} onChange={setDepartAt} minimum={new Date()} />
@@ -70,7 +72,7 @@ export default function Search() {
 
       {(saved.data?.length ?? 0) > 0 && (
         <View style={{ gap: 12 }}>
-          <H2>Recherches sauvegardées</H2>
+          <SectionTitle title="Recherches sauvegardées" count={saved.data!.length} />
           {saved.data!.map((s) => (
             <Card key={s.id}>
               <Body>{savedSearchTitle(s)}</Body>

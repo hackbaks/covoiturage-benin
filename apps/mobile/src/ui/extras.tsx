@@ -3,7 +3,7 @@ import { Image, Pressable, ScrollView, View } from 'react-native';
 import { DEMO_MODE } from '../config';
 import { Banner, Body } from './kit';
 import { Text } from './Text';
-import { cardRadius, space, useTheme } from './theme';
+import { cardRadius, space, useFontSet, useTheme } from './theme';
 
 /** Bandeau de démonstration : rappelle qu'aucun argent réel ne circule. */
 export function DemoBanner() {
@@ -11,13 +11,14 @@ export function DemoBanner() {
   return <Banner tone="warn">Mode démonstration : aucun argent réel n’est débité.</Banner>;
 }
 
-/** Ligne « libellé : valeur » alignée (montants, détails). */
-export function KeyValue({ label, value, strong }: { label: string; value: ReactNode; strong?: boolean }) {
+/** Ligne « libellé : valeur » alignée (montants, détails) ; `numeric` : valeur en Geist à chiffres tabulaires (montants, nombres). */
+export function KeyValue({ label, value, strong, numeric }: { label: string; value: ReactNode; strong?: boolean; numeric?: boolean }) {
   const t = useTheme();
+  const f = useFontSet();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }} accessible accessibilityLabel={`${label} : ${typeof value === 'string' ? value : ''}`}>
       <Text style={{ color: t.muted, fontSize: 14, flexShrink: 1 }}>{label}</Text>
-      <Text style={{ color: t.text, fontSize: 16, fontWeight: strong ? '700' : '500', textAlign: 'right' }}>{value}</Text>
+      <Text style={[{ color: t.text, fontSize: 16, fontWeight: strong ? '700' : '500', textAlign: 'right' }, numeric ? { fontFamily: strong ? f.headingBold : f.numeric, fontVariant: ['tabular-nums'] } : null]}>{value}</Text>
     </View>
   );
 }

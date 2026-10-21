@@ -2,6 +2,8 @@ import { ReactNode, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Tone } from '../lib/format';
+import { Eyebrow } from './Eyebrow';
+import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 import { MIN_TOUCH, cardRadius, radius, space, useFontSet, useTheme } from './theme';
 
@@ -30,6 +32,23 @@ export function H2({ children }: { children: ReactNode }) {
   return <Text accessibilityRole="header" style={{ color: t.text, fontSize: 20, lineHeight: 26, fontWeight: '700', fontFamily: f.heading }}>{children}</Text>;
 }
 
+/** Titre d'écran avec son étiquette eyebrow (contenu court et réel : « Trajet », « Réservation »…). */
+export function PageTitle({ eyebrow, children }: { eyebrow: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: space.xs }}>
+      <Eyebrow>{eyebrow}</Eyebrow>
+      <H1>{children}</H1>
+    </View>
+  );
+}
+
+/** Nombre ou montant : Geist à chiffres tabulaires (colonnes alignées), jamais le corps en empattements. */
+export function Num({ children, size = 16, strong, color, style }: { children: ReactNode; size?: number; strong?: boolean; color?: string; style?: object }) {
+  const t = useTheme();
+  const f = useFontSet();
+  return <Text style={[{ color: color ?? t.text, fontSize: size, lineHeight: Math.round(size * 1.4), fontWeight: strong ? '700' : '500', fontFamily: strong ? f.headingBold : f.numeric, fontVariant: ['tabular-nums'] }, style]}>{children}</Text>;
+}
+
 /** `reading` : longs textes (textes juridiques, charte) en sans-serif Geist pour le confort de lecture, comme le demande le design system. */
 export function Body({ children, muted, small, reading, style }: { children: ReactNode; muted?: boolean; small?: boolean; reading?: boolean; style?: object }) {
   const t = useTheme();
@@ -39,7 +58,7 @@ export function Body({ children, muted, small, reading, style }: { children: Rea
 
 export function Card({ children, onPress, accessibilityLabel, style }: { children: ReactNode; onPress?: () => void; accessibilityLabel?: string; style?: ViewStyle }) {
   const t = useTheme();
-  const base: ViewStyle = { backgroundColor: t.surface, borderColor: t.border, borderWidth: 1, borderRadius: cardRadius, padding: space.lg, gap: space.sm };
+  const base: ViewStyle = { backgroundColor: t.surfaceRaised, borderColor: t.border, borderWidth: 1, borderRadius: cardRadius, padding: space.lg, gap: space.sm };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => [base, style, pressed && { opacity: 0.85 }]}>
@@ -57,6 +76,7 @@ export function Button({
   loading,
   disabled,
   accessibilityLabel,
+  icon,
 }: {
   title: string;
   onPress: () => void;
@@ -64,19 +84,21 @@ export function Button({
   loading?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
+  /** Icône décorative à gauche du libellé (le libellé reste obligatoire). */
+  icon?: IconName;
 }) {
   const t = useTheme();
   const inactive = disabled || loading;
   // Contrat du design system : primaire (accent), secondaire (fond atténué), contour, discret, danger.
   const look = {
     primary: { bg: t.primary, fg: t.onPrimary, border: t.primary, pressed: t.accentHover },
-    secondary: { bg: t.bgSubtle, fg: t.text, border: t.border, pressed: t.surfaceMuted },
-    outline: { bg: t.surface, fg: t.text, border: t.borderControl, pressed: t.bgSubtle },
+    secondary: { bg: t.surfaceMuted, fg: t.text, border: t.surfaceMuted, pressed: t.border },
+    outline: { bg: t.surfaceRaised, fg: t.text, border: t.borderControl, pressed: t.bgSubtle },
     quiet: { bg: 'transparent', fg: t.primary, border: 'transparent', pressed: t.accentSoft },
-    danger: { bg: t.surface, fg: t.danger, border: t.danger, pressed: t.status.danger.bg },
+    danger: { bg: t.surfaceRaised, fg: t.danger, border: t.danger, pressed: t.status.danger.bg },
   }[variant];
   // Désactivé : couleur ET contraste distincts (jamais seulement une baisse d'opacité). Le chargement garde l'aspect et la largeur.
-  const disabledLook = disabled && !loading ? { bg: t.surfaceMuted, fg: t.muted, border: t.border } : null;
+  const disabledLook = disabled && !loading ? { bg: t.bgSubtle, fg: t.textDisabled, border: t.border } : null;
   const fg = disabledLook?.fg ?? look.fg;
   return (
     <Pressable
@@ -90,7 +112,14 @@ export function Button({
         { backgroundColor: disabledLook?.bg ?? (pressed ? look.pressed : look.bg), borderColor: disabledLook?.border ?? look.border },
       ]}
     >
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontSize: 16, fontWeight: '700' }}>{title}</Text>}
+      {loading ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          {icon ? <Icon name={icon} size={18} color={fg} /> : null}
+          <Text style={{ color: fg, fontSize: 16, fontWeight: '700' }}>{title}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -129,12 +158,13 @@ export function TextField({ label, error, hint, ...props }: TextInputProps & { l
   );
 }
 
-export function Badge({ text, tone = 'neutral' }: { text: string; tone?: Tone }) {
+/** Pastille de statut : petite, point de la teinte + libellé (le libellé double toujours la couleur). */
+export function Badge({ text, tone = 'neutral', dot = true }: { text: string; tone?: Tone; dot?: boolean }) {
   const t = useTheme();
   const pair = { good: t.status.success, warn: t.status.warning, bad: t.status.danger, neutral: t.status.neutral }[tone];
-  // Fond de statut + texte de la variante foncée (contraste AA) ; le libellé double toujours la couleur.
   return (
-    <View style={{ alignSelf: 'flex-start', backgroundColor: pair.bg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 }}>
+    <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: pair.bg, borderRadius: 999, paddingHorizontal: space.sm + 2, paddingVertical: 2 }}>
+      {dot ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: pair.text }} /> : null}
       <Text style={{ color: pair.text, fontSize: 12, fontWeight: '700' }}>{text}</Text>
     </View>
   );

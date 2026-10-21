@@ -6,7 +6,7 @@ import { apiErrorMessage, archiveTrip, deleteTrip, listMyTrips, myPayouts, publi
 import type { DriverTripItem } from '../../src/api/types';
 import { formatDateTime } from '../../src/lib/datetime';
 import { formatXof, TRIP_LABELS, tripTone } from '../../src/lib/format';
-import { Badge, Body, Button, Card, Chips, Empty, H1, H2, Row } from '../../src/ui/kit';
+import { Badge, Body, Button, Card, Chips, Empty, H2, PageTitle, Row } from '../../src/ui/kit';
 import { KeyValue } from '../../src/ui/extras';
 import { QueryView } from '../../src/ui/QueryView';
 import { useTheme } from '../../src/ui/theme';
@@ -77,7 +77,7 @@ export default function DriverTrips() {
 
   return (
     <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
-      <H1>Mes trajets</H1>
+      <PageTitle eyebrow="Trajet">Mes trajets</PageTitle>
       <Chips
         label="Type de trajets"
         options={[{ value: 'upcoming' as Tab, label: 'À venir' }, { value: 'past' as Tab, label: 'Passés' }, { value: 'drafts' as Tab, label: 'Brouillons' }]}
@@ -89,9 +89,9 @@ export default function DriverTrips() {
       {tab === 'past' && payouts.data && (
         <Card accessibilityLabel="Mes revenus">
           <H2>Mes revenus</H2>
-          <KeyValue label="Déjà reversé" value={formatXof(payouts.data.paidXof)} strong />
-          <KeyValue label="À venir" value={formatXof(payouts.data.upcomingXof)} />
-          {payouts.data.frozenXof > 0 && <KeyValue label="Gelé (litige)" value={formatXof(payouts.data.frozenXof)} />}
+          <KeyValue numeric label="Déjà reversé" value={formatXof(payouts.data.paidXof)} strong />
+          <KeyValue numeric label="À venir" value={formatXof(payouts.data.upcomingXof)} />
+          {payouts.data.frozenXof > 0 && <KeyValue numeric label="Gelé (litige)" value={formatXof(payouts.data.frozenXof)} />}
           <Button title="Voir les reversements" variant="secondary" onPress={() => router.push('/payouts')} />
         </Card>
       )}

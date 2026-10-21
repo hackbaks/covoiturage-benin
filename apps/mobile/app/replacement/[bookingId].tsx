@@ -10,7 +10,9 @@ import { refundableXof } from '../../src/booking/request';
 import { formatDateTime } from '../../src/lib/datetime';
 import { formatRating } from '../../src/lib/format';
 import { formatMoney } from '../../src/search/money';
-import { Badge, Banner, Body, Button, Card, Empty, H1, H2, Row, Screen } from '../../src/ui/kit';
+import { Avatar } from '../../src/ui/Avatar';
+import { SectionTitle } from '../../src/ui/components';
+import { Badge, Banner, Body, Button, Card, Empty, PageTitle, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 
 function Offer({ o, onAccept, busy, currencyCode: fallbackCurrency }: { o: ReplacementOfferB; onAccept: () => void; busy: boolean; currencyCode?: string | null }) {
@@ -21,7 +23,10 @@ function Offer({ o, onAccept, busy, currencyCode: fallbackCurrency }: { o: Repla
         <Badge text={`${o.seatsAvailable} place${o.seatsAvailable > 1 ? 's' : ''} restante${o.seatsAvailable > 1 ? 's' : ''}`} tone={o.seatsAvailable > 0 ? 'good' : 'bad'} />
       </Row>
       <Body>{o.originLabel} → {o.destinationLabel}</Body>
-      <Body muted>{formatDateTime(o.departureAt)} · {o.driverFirstName ?? 'Conducteur'} · {formatRating(o.driverRating, o.driverRating === null ? 0 : 1)}</Body>
+      <Row gap={12}>
+        <Avatar name={o.driverFirstName} size={40} />
+        <Body muted style={{ flex: 1 }}>{formatDateTime(o.departureAt)} · {o.driverFirstName ?? 'Conducteur'} · {formatRating(o.driverRating, o.driverRating === null ? 0 : 1)}</Body>
+      </Row>
       <Body muted small>Prix : {o.fareXof === null ? 'non indiqué' : formatMoney(o.fareXof, currencyCode)} par place. Aucun supplément n’est prélevé sans ton accord.</Body>
       <Button title="Accepter ce trajet" onPress={onAccept} loading={busy} disabled={o.seatsAvailable <= 0} />
     </Card>
@@ -66,7 +71,7 @@ export default function Replacement() {
   if (done?.tone === 'good') {
     return (
       <Screen>
-        <H1>C’est fait</H1>
+        <PageTitle eyebrow="Remplacement">C’est fait</PageTitle>
         <Banner tone="good">{done.text}</Banner>
         <Button title="Retour à mes réservations" onPress={() => router.replace('/(tabs)/bookings')} />
       </Screen>
@@ -75,7 +80,7 @@ export default function Replacement() {
 
   return (
     <Screen>
-      <H1>Trajet annulé</H1>
+      <PageTitle eyebrow="Remplacement">Trajet annulé</PageTitle>
       <Banner tone="warn">{cancelCauseMessage(parseCancelCause(detail.data?.cancelCause))} Voici des alternatives proches de ton trajet initial.</Banner>
       {done && <Banner>{done.text}</Banner>}
       <QueryView query={query}>
@@ -84,7 +89,7 @@ export default function Replacement() {
             <Empty title="Aucune alternative trouvée" text="Aucun trajet compatible pour le moment. Tu peux demander le remboursement intégral." />
           ) : (
             <View style={{ gap: 12 }}>
-              <H2>{offers.length} proposition{offers.length > 1 ? 's' : ''}</H2>
+              <SectionTitle title={`${offers.length} proposition${offers.length > 1 ? 's' : ''}`} />
               {offers.map((o) => <Offer key={o.id} o={o} currencyCode={currency} onAccept={() => accept.mutate(o.id)} busy={accept.isPending && accept.variables === o.id} />)}
             </View>
           )

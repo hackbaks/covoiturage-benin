@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { controlSize, fontFamiliesLoaded, lightTheme, radius as radiusTokens, spacing } from '../design/tokens.generated';
+import { controlSize, fontFamiliesLoaded, headerShadow, lightTheme, radius as radiusTokens, spacing, typographyEyebrow, typographyNative } from '../design/tokens.generated';
 
 /**
  * Thème de l'application : design system unique de Covoiturage Bénin (mode clair, palette et style des maquettes Figma de l'étape 8).
@@ -16,6 +16,18 @@ export const space = { xs: spacing[1], sm: spacing[2], md: spacing[3], lg: spaci
 /** Rayon des contrôles (boutons, champs). La référence est carrée : les cartes n'ont pas de rayon. */
 export const radius = radiusTokens.control;
 export const cardRadius = radiusTokens.none;
+/** Très légère ombre de l'en-tête (seul élément ombré avec la barre d'onglets : jamais sur les cartes). */
+export const headerShadowStyle = headerShadow;
+/** Même ombre pour la barre d'onglets, projetée vers le haut. */
+export const tabBarShadowStyle = { ...headerShadow, shadowOffset: { width: 0, height: -headerShadow.shadowOffset.height } };
+/** Tailles de texte du design system (étiquette eyebrow, petit libellé d'onglet, grand nombre). */
+export const textSize = typographyNative.size;
+/** Rôle eyebrow : taille, interlettrage (en em dans le jeton, converti en points) et graisse. */
+export const eyebrowStyle = {
+  fontSize: typographyEyebrow.size,
+  lineHeight: Math.round(typographyEyebrow.size * typographyEyebrow.lineHeight),
+  letterSpacing: Math.round(typographyEyebrow.size * parseFloat(typographyEyebrow.letterSpacing) * 100) / 100,
+} as const;
 /** Zone tactile minimale recommandée (48 dp) : l'application est utilisée en marchant, souvent d'une main. */
 export const MIN_TOUCH = controlSize.nativeTapTarget;
 

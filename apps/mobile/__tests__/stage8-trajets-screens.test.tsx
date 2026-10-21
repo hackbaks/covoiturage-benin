@@ -150,7 +150,9 @@ describe('B9 — détail conducteur', () => {
     await renderWithClient(<DriverTrip />);
     expect(await screen.findByText('Sur demande')).toBeTruthy();
     expect(screen.getByText(/2 places restantes/)).toBeTruthy();
-    expect(await screen.findByText('Demandes en attente (1)')).toBeTruthy();
+    // Titre de section + compteur dans une pastille ronde (maquette) : le libellé accessible garde « (1) ».
+    expect(await screen.findByLabelText('Demandes en attente (1)')).toBeTruthy();
+    expect(screen.getByText('Demandes en attente')).toBeTruthy();
     await waitFor(() => expect(api.ratingSummary).toHaveBeenCalledWith('p1'));
     await fireEvent.press(screen.getByLabelText('Accepter'));
     await waitFor(() => expect(api.acceptBooking.mock.calls[0][0]).toBe('b1'));

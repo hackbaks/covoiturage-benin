@@ -5,7 +5,7 @@ import { Alert, Image, Linking, View } from 'react-native';
 import { apiErrorMessage, documentUploadUrl, getDriverV2, registerDocument, uploadToPresigned } from '../../src/api';
 import { documentTitle, isDocumentType, resetsReview, validateDeposit } from '../../src/driver/dossier';
 import { PermissionDenied, pickDocument, type PickedDocument } from '../../src/driver/pick';
-import { Banner, Body, Button, Card, H1, Row, Screen, TextField } from '../../src/ui/kit';
+import { Banner, Body, Button, Card, PageTitle, Row, Screen, TextField } from '../../src/ui/kit';
 import { InfoPanel, SectionTitle } from '../../src/ui/components';
 import { QueryView } from '../../src/ui/QueryView';
 import { cardRadius, space, useTheme } from '../../src/ui/theme';
@@ -69,7 +69,7 @@ export default function PieceNew() {
   if (!type) {
     return (
       <Screen>
-        <H1>Déposer une pièce</H1>
+        <PageTitle eyebrow="Dossier conducteur">Déposer une pièce</PageTitle>
         <Banner>Type de pièce inconnu. Reviens à la liste de tes pièces.</Banner>
         <Button title="Mes pièces" variant="secondary" onPress={() => router.replace('/driver/pieces' as never)} />
       </Screen>
@@ -78,7 +78,7 @@ export default function PieceNew() {
 
   return (
     <Screen>
-      <H1>Déposer une pièce</H1>
+      <PageTitle eyebrow="Dossier conducteur">Déposer une pièce</PageTitle>
       <QueryView query={query}>
         {(p) => {
           const expiryRequired = p.requiredDocuments.expiryRequired.includes(type);

@@ -8,6 +8,8 @@ import { BOOKING_LABELS, bookingTone, displayName } from '../../src/lib/format';
 import { nextPaymentDue } from '../../src/lib/bookings';
 import { formatCountdown } from '../../src/lib/countdown';
 import { DemoBanner } from '../../src/ui/extras';
+import { SectionTitle } from '../../src/ui/components';
+import { Eyebrow } from '../../src/ui/Eyebrow';
 import { Badge, Body, Button, Card, H1, H2, Row, Screen } from '../../src/ui/kit';
 import { useCountdown } from '../../src/ui/useCountdown';
 
@@ -33,7 +35,7 @@ export default function Home() {
     <Screen>
       <DemoBanner />
       <Row wrap>
-        <View style={{ flex: 1 }}><H1>Bonjour {displayName(user, '')}</H1></View>
+        <View style={{ flex: 1, gap: 4 }}><Eyebrow>Accueil</Eyebrow><H1>Bonjour {displayName(user, '')}</H1></View>
         <Button title={unread > 0 ? `Notifications (${unread})` : 'Notifications'} variant="outline" accessibilityLabel={unread > 0 ? `Notifications, ${unread} non lue${unread > 1 ? 's' : ''}` : 'Notifications'} onPress={() => router.push('/notifications')} />
       </Row>
       <Body muted>Tu vas quelque part ? Ne fais pas forcément le trajet seul.</Body>
@@ -50,7 +52,7 @@ export default function Home() {
 
       {next && (
         <>
-          <H2>Prochain trajet</H2>
+          <SectionTitle title="Prochain trajet" />
           <Card onPress={() => router.push({ pathname: '/booking/[id]', params: { id: next.id } })} accessibilityLabel="Ouvrir ma prochaine réservation">
             <Row wrap>
               <Badge text={BOOKING_LABELS[next.status]} tone={bookingTone(next.status)} />

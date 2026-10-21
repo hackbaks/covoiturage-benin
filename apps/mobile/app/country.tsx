@@ -6,7 +6,7 @@ import { apiErrorMessage } from '../src/api';
 import { getMeV2, listCountries, updateMyCountry } from '../src/api/stage8-passenger-a';
 import { countryLine } from '../src/booking/countries';
 import { Icon } from '../src/ui/components';
-import { Banner, Body, Button, Card, Empty, H1, Screen } from '../src/ui/kit';
+import { Banner, Body, Button, Card, Empty, PageTitle, Screen } from '../src/ui/kit';
 import { QueryView } from '../src/ui/QueryView';
 import { Text } from '../src/ui/Text';
 import { space, useTheme } from '../src/ui/theme';
@@ -30,7 +30,7 @@ export default function Country() {
 
   return (
     <Screen>
-      <H1>Choisir mon pays</H1>
+      <PageTitle eyebrow="Compte">Choisir mon pays</PageTitle>
       <Body muted>Pays où le service est ouvert. Ce choix ne change pas tes trajets et réservations existants.</Body>
       <QueryView query={query}>
         {(countries) =>

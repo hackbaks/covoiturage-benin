@@ -7,7 +7,8 @@ import { driverStatusSummary } from '../../src/driver/dossier';
 import { formatDateTime, weekdaysLabel } from '../../src/lib/datetime';
 import { isDriverBlocked, type DriverStatus } from '../../src/lib/driver-status';
 import { TRIP_LABELS, tripTone, VERIFICATION_LABELS, verificationTone } from '../../src/lib/format';
-import { Badge, Banner, Body, Button, Card, Empty, H1, H2, Row } from '../../src/ui/kit';
+import { SeatSegments, SectionTitle } from '../../src/ui/components';
+import { Badge, Banner, Body, Button, Card, Empty, H2, PageTitle, Row } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { useTheme } from '../../src/ui/theme';
 
@@ -61,7 +62,7 @@ export default function Drive() {
       contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={driver.isRefetching} onRefresh={() => { void driver.refetch(); void trips.refetch(); void rules.refetch(); }} />}
     >
-      <H1>Conduire</H1>
+      <PageTitle eyebrow="Conducteur">Conduire</PageTitle>
       <QueryView query={driver}>
         {(d) =>
           !d ? (
@@ -76,7 +77,7 @@ export default function Drive() {
               <Button title="Mes reversements" variant="secondary" onPress={() => router.push('/payouts')} />
               {!d.eligibility.eligible && <Body small muted>La publication est disponible dès que ton dossier est vérifié et complet.</Body>}
 
-              <H2>Mes prochains trajets</H2>
+              <SectionTitle title="Mes prochains trajets" count={upcoming.length || undefined} />
               {upcoming.length === 0 ? (
                 <Body muted>Aucun trajet à venir.</Body>
               ) : (
@@ -85,11 +86,12 @@ export default function Drive() {
                     <Badge text={TRIP_LABELS[x.status]} tone={tripTone(x.status)} />
                     <Body>{x.originLabel} → {x.destinationLabel}</Body>
                     <Body muted>{formatDateTime(x.departureAt)} · {x.seatsTotal - x.seatsAvailable}/{x.seatsTotal} place(s) réservée(s)</Body>
+                    <SeatSegments total={x.seatsTotal} booked={x.seatsTotal - x.seatsAvailable} label={`${x.seatsTotal - x.seatsAvailable} place(s) réservée(s) sur ${x.seatsTotal}`} />
                   </Card>
                 ))
               )}
 
-              {(rules.data ?? []).filter((r) => r.active).length > 0 && <H2>Trajets réguliers</H2>}
+              {(rules.data ?? []).filter((r) => r.active).length > 0 && <SectionTitle title="Trajets réguliers" />}
               {(rules.data ?? []).filter((r) => r.active).map((r) => (
                 <Card key={r.id}>
                   <Body>{r.originLabel} → {r.destinationLabel}</Body>

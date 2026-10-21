@@ -8,7 +8,7 @@ import { compatibilityLabel, formatRating } from '../lib/format';
 import { formatMoney } from '../search/money';
 import { modeBadge } from '../search/mode';
 import { VehicleThumb } from './extras';
-import { Badge, Body, Card, H2, Row } from './kit';
+import { Badge, Body, Card, H2, Num, Row } from './kit';
 import { space, useTheme } from './theme';
 
 const LIVE_REFRESH_MS = 20_000;
@@ -46,7 +46,7 @@ export function TripCard({ r, onOpen, onWhy, showWhy }: { r: SearchResultB; onOp
           <Body muted>{formatRelativeDay(r.departureAt)}</Body>
           <View style={{ flex: 1 }} />
           <View style={{ alignItems: 'flex-end' }}>
-            <Body style={{ fontWeight: '700' }}>{total === null ? '—' : formatMoney(total, r.currencyCode)}</Body>
+            <Num strong size={18}>{total === null ? '—' : formatMoney(total, r.currencyCode)}</Num>
             <Body muted small>{seatsRequested > 1 ? `total pour ${seatsRequested} places` : 'par personne'}</Body>
           </View>
         </Row>

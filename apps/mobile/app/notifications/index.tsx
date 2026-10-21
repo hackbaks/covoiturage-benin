@@ -7,9 +7,8 @@ import type { AppNotification } from '../../src/api/types';
 import { formatDateTime } from '../../src/lib/datetime';
 import { notificationExtraLine, notificationMeta } from '../../src/lib/labels';
 import { routeForNotification } from '../../src/lib/notificationRoute';
-import { Icon } from '../../src/ui/components';
-import { useTheme } from '../../src/ui/theme';
-import { Badge, Body, Button, Card, Chips, Empty, H1, Row, Screen } from '../../src/ui/kit';
+import { IconCircle } from '../../src/ui/components';
+import { Badge, Body, Button, Card, Chips, Empty, PageTitle, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 
 export const isUnread = (n: AppNotification) => n.readAt === null;
@@ -17,7 +16,6 @@ export const isUnread = (n: AppNotification) => n.readAt === null;
 type Filter = 'all' | 'unread';
 
 function Item({ n, onChange }: { n: AppNotification; onChange: () => void }) {
-  const t = useTheme();
   const meta = notificationMeta(n.type);
   const extra = notificationExtraLine(n.type, n.payload);
   const fail = (e: unknown) => Alert.alert('Action impossible', apiErrorMessage(e));
@@ -33,7 +31,7 @@ function Item({ n, onChange }: { n: AppNotification; onChange: () => void }) {
   return (
     <Card onPress={open} accessibilityLabel={`${isUnread(n) ? 'Non lue : ' : ''}${n.title}. ${n.body}`}>
       <Row wrap>
-        <Icon name={meta.icon} size={18} color={t.text} />
+        <IconCircle name={meta.icon} tint={isUnread(n) ? 'orange' : 'blue'} size={32} />
         <Body small muted>{meta.label}</Body>
         {isUnread(n) ? <Badge text="Non lue" tone="warn" /> : <Badge text="Lue" tone="neutral" />}
         <Body muted small>{formatDateTime(n.createdAt)}</Body>
@@ -57,7 +55,7 @@ export default function Notifications() {
   const refresh = () => void qc.invalidateQueries({ queryKey: ['notifications'] });
   return (
     <Screen>
-      <H1>Notifications</H1>
+      <PageTitle eyebrow="Compte">Notifications</PageTitle>
       <Chips options={[{ value: 'all' as Filter, label: 'Toutes' }, { value: 'unread' as Filter, label: 'Non lues' }]} value={filter} onChange={setFilter} label="Filtrer les notifications" />
       <Button title="Préférences de notification" variant="secondary" onPress={() => router.push('/notifications/preferences')} />
       <QueryView query={query}>

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { getDriverV2 } from '../../src/api';
 import { ProgressSummary, SlotRow, go } from '../../src/driver/components';
 import { docKind, documentTitle, otherDocuments, SLOT_ICON, SLOT_LABEL, SLOT_TONE, slotDetail, driverSlots, vehicleSlots, TYPE_ICON } from '../../src/driver/dossier';
-import { Body, Button, Card, Empty, H1, Screen } from '../../src/ui/kit';
+import { Body, Button, Card, Empty, PageTitle, Screen } from '../../src/ui/kit';
 import { ListRow, SectionTitle } from '../../src/ui/components';
 import { QueryView } from '../../src/ui/QueryView';
 import { space } from '../../src/ui/theme';
@@ -14,7 +14,7 @@ export default function Pieces() {
   const query = useQuery({ queryKey: ['driver', 'v2'], queryFn: getDriverV2 });
   return (
     <Screen>
-      <H1>Mes pièces</H1>
+      <PageTitle eyebrow="Dossier conducteur">Mes pièces</PageTitle>
       <QueryView query={query}>
         {(p) => {
           const own = driverSlots(p);

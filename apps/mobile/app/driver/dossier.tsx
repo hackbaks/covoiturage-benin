@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { getDriverV2 } from '../../src/api';
 import { ProgressSummary, go } from '../../src/driver/components';
 import { criteriaToFix, driverStatusSummary, publishCriteria, requiredSlots } from '../../src/driver/dossier';
-import { Banner, Body, Button, Card, Empty, H1, Screen } from '../../src/ui/kit';
+import { Banner, Body, Button, Card, Empty, PageTitle, Screen } from '../../src/ui/kit';
 import { ListRow, SectionTitle, StatusPill } from '../../src/ui/components';
 import { QueryView } from '../../src/ui/QueryView';
 import { isDriverBlocked } from '../../src/lib/driver-status';
@@ -15,7 +15,7 @@ export default function Dossier() {
   const query = useQuery({ queryKey: ['driver', 'v2'], queryFn: getDriverV2 });
   return (
     <Screen>
-      <H1>Mon dossier conducteur</H1>
+      <PageTitle eyebrow="Dossier conducteur">Mon dossier conducteur</PageTitle>
       <QueryView query={query}>
         {(p) => {
           const summary = driverStatusSummary(p.status, p.complementsRequested);

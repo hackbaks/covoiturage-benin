@@ -8,7 +8,8 @@ import type { NotificationPreferences } from '../../src/api/types';
 import { mutableGroups } from '../../src/lib/labels';
 import { parseHm } from '../../src/lib/search';
 import { Toggle } from '../../src/ui/extras';
-import { Banner, Body, Button, H1, H2, Screen, TextField } from '../../src/ui/kit';
+import { SectionTitle } from '../../src/ui/components';
+import { Banner, Body, Button, PageTitle, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 
 /** Valide la plage silencieuse « HH:MM » → « HH:MM » ; renvoie un message d'erreur ou null. */
@@ -35,7 +36,7 @@ function Editor({ initial }: { initial: NotificationPreferencesB }) {
 
   return (
     <>
-      <H2>Types de notification</H2>
+      <SectionTitle title="Types de notification" />
       {groups.map((g) => (
         <View key={g.key}>
           <Toggle label={g.label} value={groupOn(g.types)} onChange={(on) => toggleGroup(g.types, on)} />
@@ -44,13 +45,13 @@ function Editor({ initial }: { initial: NotificationPreferencesB }) {
       ))}
       <Body small muted>Toujours envoyés, sans interrupteur : paiements et remboursements, rappel de départ, annulation d’un trajet par le conducteur, alertes d’urgence.</Body>
 
-      <H2>Canaux</H2>
+      <SectionTitle title="Canaux" />
       <Toggle label="Notifications sur le téléphone" value={prefs.channels.push} onChange={(v) => setPrefs((p) => ({ ...p, channels: { ...p.channels, push: v } }))} />
       <Toggle label="SMS pour les événements importants" value={prefs.channels.sms} onChange={(v) => setPrefs((p) => ({ ...p, channels: { ...p.channels, sms: v } }))} />
       <Toggle label="E-mail" value={prefs.channels.email} onChange={(v) => setPrefs((p) => ({ ...p, channels: { ...p.channels, email: v } }))} />
       <Body small muted>Les alertes de sécurité et les paiements importants peuvent toujours t’être envoyés.</Body>
 
-      <H2>Plage silencieuse</H2>
+      <SectionTitle title="Plage silencieuse" />
       <Toggle label="Ne pas me déranger la nuit" value={prefs.quietHours.enabled} onChange={(v) => setPrefs((p) => ({ ...p, quietHours: { ...p.quietHours, enabled: v } }))} />
       {prefs.quietHours.enabled && (
         <>
@@ -68,7 +69,7 @@ export default function NotificationPreferencesScreen() {
   const query = useQuery({ queryKey: ['notification-preferences'], queryFn: getNotificationPreferencesB });
   return (
     <Screen>
-      <H1>Préférences</H1>
+      <PageTitle eyebrow="Notifications">Préférences</PageTitle>
       <QueryView query={query}>{(p) => <Editor initial={p} />}</QueryView>
     </Screen>
   );

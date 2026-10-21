@@ -8,7 +8,7 @@ import { DOCUMENT_LABELS } from '../../src/lib/format';
 import { vehicleError } from '../../src/lib/input';
 import { ProgressBar, SectionTitle } from '../../src/ui/components';
 import { KeyValue } from '../../src/ui/extras';
-import { Banner, Body, Button, Card, Chips, H1, Screen, TextField } from '../../src/ui/kit';
+import { Banner, Body, Button, Card, Chips, PageTitle, Screen, TextField } from '../../src/ui/kit';
 import { Text } from '../../src/ui/Text';
 import { space, useTheme } from '../../src/ui/theme';
 import { MAX_VEHICLE_PHOTOS, newProgress, StepError, submitNewVehicle, type PendingDocument } from '../../src/vehicles/create';
@@ -105,7 +105,7 @@ export default function VehicleNew() {
         <Text style={{ color: t.muted, fontSize: 13 }}>{`Étape ${step + 1} sur ${STEPS.length} · ${STEPS[step]}`}</Text>
         <ProgressBar value={(step + 1) / STEPS.length} label={`Étape ${step + 1} sur ${STEPS.length}`} />
       </View>
-      <H1>{step === 3 ? 'Vérifie avant d’enregistrer' : 'Ajouter un véhicule'}</H1>
+      <PageTitle eyebrow="Véhicule">{step === 3 ? 'Vérifie avant d’enregistrer' : 'Ajouter un véhicule'}</PageTitle>
 
       {step === 0 && (
         <>

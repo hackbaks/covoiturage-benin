@@ -11,7 +11,7 @@ import { hoursUntil, refundOnCancel } from '../../src/lib/money';
 import { formatMoney } from '../../src/search/money';
 import { StatusPill } from '../../src/ui/components';
 import { KeyValue } from '../../src/ui/extras';
-import { Banner, Body, Button, Card, H1, H2, Row, Screen } from '../../src/ui/kit';
+import { Banner, Body, Button, Card, H2, PageTitle, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 
 /** « 3 h 20 » ou « 45 min » avant le départ. */
@@ -47,7 +47,7 @@ export default function CancelBooking() {
   if (result) {
     return (
       <Screen>
-        <H1>Réservation annulée</H1>
+        <PageTitle eyebrow="Annulation">Réservation annulée</PageTitle>
         {result.refund ? (
           <Banner tone="good">
             {money(result.refund.refundXof)} te seront remboursés{result.refund.penaltyXof > 0 ? ` (pénalité retenue : ${money(result.refund.penaltyXof)})` : ''}.
@@ -75,7 +75,7 @@ export default function CancelBooking() {
           const serverRefund = frozen ? frozen.refundIfCancelledNowXof : null;
           return (
             <>
-              <H1>{awaitingDriver ? 'Annuler ma demande ?' : 'Annuler la réservation ?'}</H1>
+              <PageTitle eyebrow="Annulation">{awaitingDriver ? 'Annuler ma demande ?' : 'Annuler la réservation ?'}</PageTitle>
               <Body>{b.trip.originLabel} → {b.trip.destinationLabel}</Body>
               <Body muted>{formatDateTime(b.trip.departureAt)} · il reste {hoursLabel(hours)}</Body>
 
@@ -88,9 +88,9 @@ export default function CancelBooking() {
                 ) : frozen ? (
                   serverRefund !== null ? (
                     <>
-                      <KeyValue label="Montant payé" value={money(paid)} />
-                      <KeyValue label="Montant retenu" value={money(Math.max(0, paid - serverRefund))} />
-                      <KeyValue strong label="Tu seras remboursé(e)" value={money(serverRefund)} />
+                      <KeyValue numeric label="Montant payé" value={money(paid)} />
+                      <KeyValue numeric label="Montant retenu" value={money(Math.max(0, paid - serverRefund))} />
+                      <KeyValue numeric strong label="Tu seras remboursé(e)" value={money(serverRefund)} />
                       {b.status !== 'ACCEPTED' && <Body small muted>Le conducteur n’a pas encore accepté : aucune pénalité.</Body>}
                     </>
                   ) : (
@@ -98,9 +98,9 @@ export default function CancelBooking() {
                   )
                 ) : outcome ? (
                   <>
-                    <KeyValue label="Montant payé" value={money(paid)} />
-                    <KeyValue label={`Pénalité${outcome.penaltyPct ? ` (${outcome.penaltyPct} %)` : ''}`} value={money(outcome.penaltyXof)} />
-                    <KeyValue strong label="Tu seras remboursé(e)" value={money(outcome.refundXof)} />
+                    <KeyValue numeric label="Montant payé" value={money(paid)} />
+                    <KeyValue numeric label={`Pénalité${outcome.penaltyPct ? ` (${outcome.penaltyPct} %)` : ''}`} value={money(outcome.penaltyXof)} />
+                    <KeyValue numeric strong label="Tu seras remboursé(e)" value={money(outcome.refundXof)} />
                     {b.status !== 'ACCEPTED' && <Body small muted>Le conducteur n’a pas encore accepté : aucune pénalité.</Body>}
                   </>
                 ) : (

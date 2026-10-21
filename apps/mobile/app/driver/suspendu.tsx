@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { DRIVER_VEHICLES_KEY, getDriverForVehicles } from '../../src/api';
 import { DRIVER_STATUS_LABEL, DRIVER_STATUS_TONE, isDriverBlocked } from '../../src/lib/driver-status';
 import { Icon, ListRow, SectionTitle, StatusPill } from '../../src/ui/components';
-import { Body, Button, Card, Empty, H1, Screen } from '../../src/ui/kit';
+import { Body, Button, Card, Empty, PageTitle, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { Text } from '../../src/ui/Text';
 import { space, useTheme } from '../../src/ui/theme';
@@ -32,7 +32,7 @@ export default function Suspended() {
           return (
             <>
               <StatusPill text={DRIVER_STATUS_LABEL[driver.status]} tone={DRIVER_STATUS_TONE[driver.status]} dot />
-              <H1>{suspensionTitle(driver.status)}</H1>
+              <PageTitle eyebrow="Compte">{suspensionTitle(driver.status)}</PageTitle>
 
               <Card>
                 <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>

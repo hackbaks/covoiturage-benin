@@ -6,6 +6,7 @@ import { formatDateTime } from '../../src/lib/datetime';
 import { BOOKING_MODE_HELP } from '../../src/lib/booking-mode';
 import { parseMode, reservationOutcome } from '../../src/search/mode';
 import { Icon } from '../../src/ui/components';
+import { Eyebrow } from '../../src/ui/Eyebrow';
 import { Banner, Body, Button, Card, H1, Screen } from '../../src/ui/kit';
 import { Text } from '../../src/ui/Text';
 import { space, useTheme } from '../../src/ui/theme';
@@ -21,6 +22,7 @@ export default function ReservationDone() {
     <Screen>
       <View accessibilityRole="summary" style={{ gap: space.sm }}>
         <Icon name={outcome.tone === 'good' ? 'check-circle' : 'send'} size={32} color={outcome.tone === 'good' ? t.status.success.text : t.status.warning.text} />
+        <Eyebrow>Réservation</Eyebrow>
         <H1>{outcome.title}</H1>
         <Body>{outcome.text}</Body>
       </View>

@@ -12,8 +12,9 @@ interface Props {
 }
 
 /**
- * Onglet de la barre de navigation (maquette Figma) : l'onglet actif a le fond `accent-soft` et un trait supérieur
- * de 2 px en couleur d'accent ; icône + libellé, hauteur d'au moins 48 dp. L'état actif est aussi annoncé (`selected`).
+ * Onglet de la barre de navigation (maquette Figma) : fond de la page, icône et petit libellé ; l'onglet actif est en bleu
+ * d'accent et porte aussi un trait supérieur de 2 px (l'état n'est jamais porté par la couleur seule) et l'état `selected`.
+ * Hauteur d'au moins 48 dp.
  */
 export function TabBarButton({ children, onPress, onLongPress, accessibilityState, accessibilityLabel, testID }: Props) {
   const t = useTheme();
@@ -26,7 +27,7 @@ export function TabBarButton({ children, onPress, onLongPress, accessibilityStat
       testID={testID}
       onPress={onPress}
       onLongPress={onLongPress ?? undefined}
-      style={{ flex: 1, minHeight: MIN_TOUCH, backgroundColor: selected ? t.accentSoft : 'transparent' }}
+      style={{ flex: 1, minHeight: MIN_TOUCH, backgroundColor: 'transparent' }}
     >
       <View style={{ height: 2, backgroundColor: selected ? t.primary : 'transparent' }} />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 4 }}>{children}</View>

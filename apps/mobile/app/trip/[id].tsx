@@ -11,7 +11,7 @@ import { CancellationRules } from '../../src/search/CancellationRules';
 import { QuoteCard } from '../../src/search/QuoteCard';
 import { bookingHint, parseMode } from '../../src/search/mode';
 import { CompatibilityBlock, DriverBlock, PoliciesBlock, VehicleBlock } from '../../src/trips/TripDetailBlocks';
-import { Badge, Banner, Body, Button, Card, Chips, H1, H2, Row, Screen, TextField } from '../../src/ui/kit';
+import { Badge, Banner, Body, Button, Card, Chips, H2, PageTitle, Row, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { useLiveSeats } from '../../src/ui/TripCard';
 
@@ -47,7 +47,7 @@ export default function TripDetail() {
           const mode = parseMode((t as TripB).bookingMode);
           return (
             <>
-              <H1>{t.originLabel} → {t.destinationLabel}</H1>
+              <PageTitle eyebrow="Trajet">{t.originLabel} → {t.destinationLabel}</PageTitle>
               <Body>{formatDateTime(t.departureAt)}</Body>
               <Row wrap>
                 <Badge text={open ? `${live.seats} place${live.seats > 1 ? 's' : ''} restante${live.seats > 1 ? 's' : ''}` : 'Complet'} tone={open ? 'good' : 'bad'} />
