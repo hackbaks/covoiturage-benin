@@ -29,6 +29,23 @@
   --color-on-accent: #ffffff;
   --color-accent-warm: #bc5215;
   --color-focus-ring: #205ea6;
+  /* Carte : palette claire et désaturée (src/maps.ts, `mapPalette`). Les routes et marqueurs ressortent, la géographie reste lisible. */
+  --color-map-land: #f7f4ea;
+  --color-map-water: #e4effb;
+  --color-map-park: #e8eedc;
+  --color-map-road: #fffcf0;
+  --color-map-road-border: #d6d3c8;
+  --color-map-arterial: #e5e2d8;
+  --color-map-label: #575653;
+  --color-map-label-stroke: #f7f4ea;
+  --color-map-boundary: #d6d3c8;
+  --color-map-poi-label: #6b6a63;
+  --color-map-route: #205ea6;
+  --color-map-route-outline: #fffcf0;
+  --color-map-origin: #205ea6;
+  --color-map-destination: #100f0f;
+  --color-map-meeting-point: #bc5215;
+  --color-map-selected-halo: #e4effb;
   --color-overlay: rgb(16 15 15 / 42%);
   --color-success-text: #48631f;
   --color-success-bg: #e8eedc;

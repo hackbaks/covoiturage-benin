@@ -10,6 +10,7 @@ import WhereWeDrivePage from '@/app/ou-nous-roulons/page';
 import TripDetailPage from '@/app/trajets/[id]/page';
 import SearchPage from '@/app/recherche/page';
 import { Footer } from '@/components/Footer';
+import { CorridorMap } from '@/components/Stage8Map';
 import { DEMO_TRIPS } from '@/data/demo-trips';
 import { INFO_NAV } from '@/lib/site';
 import { fetchCancellationPolicy, getPublic } from '@/lib/stage8-api';
@@ -191,5 +192,13 @@ describe('navigation et design system', () => {
     for (const f of ['components/Stage8Map.tsx', 'components/DocumentRequirements.tsx', 'app/ou-nous-roulons/page.tsx', 'app/regles-annulation/page.tsx']) {
       expect(readFileSync(path.resolve(__dirname, '..', f), 'utf8')).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(/);
     }
+  });
+});
+
+describe('carte des corridors : palette cartographique du design system', () => {
+  it('utilise les variables --color-map-* et aucune valeur écrite en dur', () => {
+    const html = render(<CorridorMap corridors={CORRIDORS} label="Corridors ouverts" />);
+    for (const name of ['land', 'boundary', 'route', 'origin', 'label', 'label-stroke', 'route-outline']) expect(html).toContain(`var(--color-map-${name})`);
+    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
   });
 });

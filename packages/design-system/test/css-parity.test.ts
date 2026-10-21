@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { palette, colors, controlSize, radius, spacing, typography, zIndex } from '../src/tokens';
 import { motion } from '../src/motion';
+import { mapPalette } from '../src/maps';
 
 const css = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8');
 
@@ -34,6 +35,11 @@ describe('theme.css reste cohérent avec tokens.ts', () => {
       ['--color-accent-warm', colors.accentWarm], ['--color-focus-ring', colors.focusRing],
     ];
     for (const [name, token] of pairs) expect(get(name).toLowerCase(), name).toBe(token.toLowerCase());
+  });
+
+  it('palette cartographique', () => {
+    const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    for (const [key, value] of Object.entries(mapPalette)) expect(get(`--color-map-${kebab(key)}`).toLowerCase(), key).toBe(value.toLowerCase());
   });
 
   it('statuts', () => {
