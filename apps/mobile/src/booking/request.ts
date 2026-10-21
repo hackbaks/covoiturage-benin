@@ -22,7 +22,7 @@ export function requestSteps(b: Pick<ReservationDetailV2, 'createdAt' | 'expires
   return [
     { key: 'sent', title: 'Demande envoyée', detail: formatDateTime(b.createdAt), state: 'done' },
     { key: 'answer', title: 'Réponse du conducteur', detail: deadline, state: 'current' },
-    { key: 'confirmed', title: 'Réservation confirmée', detail: `Dès que ${name} accepte votre demande.`, state: 'todo' },
+    { key: 'confirmed', title: 'Réservation confirmée', detail: `Dès que ${name} accepte ta demande.`, state: 'todo' },
   ];
 }
 

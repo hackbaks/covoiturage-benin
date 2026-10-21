@@ -111,7 +111,7 @@ export default function CancelBooking() {
               {frozen && b.status !== 'AWAITING_PAYMENT' && (
                 <Card accessibilityLabel="Règles d’annulation de ta réservation">
                   <H2>Règles d’annulation de ta réservation</H2>
-                  <Body small muted>Ces règles sont celles du jour de votre réservation.{typeof frozen.version === 'number' ? ` (version ${frozen.version})` : ''}</Body>
+                  <Body small muted>Ces règles sont celles du jour de ta réservation.{typeof frozen.version === 'number' ? ` (version ${frozen.version})` : ''}</Body>
                   {buildFrozenTierRows(frozen, { paidXof: paid > 0 ? paid : null, highlight: b.status === 'ACCEPTED' }).map((row) => (
                     <Card key={row.key} accessibilityLabel={`${row.window} : ${row.label}${row.active ? ', palier actuel' : ''}`}>
                       <Row wrap>

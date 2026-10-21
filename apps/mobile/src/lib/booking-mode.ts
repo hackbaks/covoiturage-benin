@@ -8,7 +8,7 @@ export const BOOKING_MODE_LABEL: Record<BookingMode, string> = {
 
 /** Explication courte, à afficher sous le choix ou sur la fiche du trajet. */
 export const BOOKING_MODE_HELP: Record<BookingMode, string> = {
-  AUTOMATIC: 'Votre place est confirmée dès le paiement.',
+  AUTOMATIC: 'Ta place est confirmée dès le paiement.',
   MANUAL: 'Le conducteur examine chaque demande et la confirme ou la refuse.',
 };
 

@@ -16,15 +16,13 @@ function CancelledCard({ trip, plate }: { trip: CancelledTripItem; plate?: strin
   const t = useTheme();
   return (
     <Card>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.sm }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-            <Icon name="clock" size={16} color={t.muted} />
-            <Text style={{ color: t.text, fontSize: 16, fontWeight: '700' }}>{formatDateTime(trip.departureAt)}</Text>
-          </View>
-          {plate ? <Text style={{ color: t.muted, fontSize: 13 }}>{`Véhicule ${plate}`}</Text> : null}
+      <StatusPill text={cancelCauseLabel(trip.cancelReason)} tone="bad" dot />
+      <View style={{ gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+          <Icon name="clock" size={16} color={t.muted} />
+          <Text style={{ color: t.text, fontSize: 16, fontWeight: '700', flexShrink: 1 }}>{formatDateTime(trip.departureAt)}</Text>
         </View>
-        <StatusPill text={cancelCauseLabel(trip.cancelReason)} tone="bad" dot />
+        {plate ? <Text style={{ color: t.muted, fontSize: 13 }}>{`Véhicule ${plate}`}</Text> : null}
       </View>
       <Text style={{ color: t.text, fontSize: 16, fontWeight: '500' }}>{`${trip.originLabel} → ${trip.destinationLabel}`}</Text>
       {trip.cancelledAt ? <Text style={{ color: t.muted, fontSize: 13 }}>{`Annulé le ${formatDateTime(trip.cancelledAt)}`}</Text> : null}

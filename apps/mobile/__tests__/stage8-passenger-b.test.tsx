@@ -103,7 +103,7 @@ describe('C1 — règles figées à l’annulation', () => {
     api.reservationDetail.mockResolvedValue(reservation({ ...paid, cancellationPolicy: frozen() }));
     await renderWithClient(<CancelBooking />);
     expect(await screen.findByText('Palier actuel')).toBeTruthy();
-    expect(screen.getByText(/Ces règles sont celles du jour de votre réservation/)).toBeTruthy();
+    expect(screen.getByText(/Ces règles sont celles du jour de ta réservation/)).toBeTruthy();
     expect(screen.getAllByText(/1.600/).length).toBeGreaterThan(0);
     expect(screen.queryByText('Barème d’annulation en vigueur')).toBeNull();
     expect(api.getCancellationPolicy).not.toHaveBeenCalled();

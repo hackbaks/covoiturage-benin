@@ -1,12 +1,13 @@
 import { Tabs } from 'expo-router';
 import { ColorValue } from 'react-native';
+import { Icon, type IconName } from '../../src/ui/components';
 import { useFontSet, useTheme } from '../../src/ui/theme';
 import { TabBarButton } from '../../src/ui/TabBarButton';
-import { Text } from '../../src/ui/Text';
 
-const icon = (glyph: string) =>
+/** Icône d'onglet : jeu Feather (une seule famille d'icônes), teinte d'accent quand l'onglet est actif. */
+const icon = (name: IconName) =>
   function TabIcon({ color }: { color: ColorValue }) {
-    return <Text style={{ color, fontSize: 20 }} importantForAccessibility="no">{glyph}</Text>;
+    return <Icon name={name} size={22} color={String(color)} />;
   };
 
 export default function TabsLayout() {
@@ -26,10 +27,10 @@ export default function TabsLayout() {
         headerShadowVisible: false,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Accueil', tabBarIcon: icon('🏠') }} />
-      <Tabs.Screen name="bookings" options={{ title: 'Réservations', tabBarIcon: icon('🎫') }} />
-      <Tabs.Screen name="drive" options={{ title: 'Conduire', tabBarIcon: icon('🚗') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profil', tabBarIcon: icon('👤') }} />
+      <Tabs.Screen name="index" options={{ title: 'Accueil', tabBarIcon: icon('home') }} />
+      <Tabs.Screen name="bookings" options={{ title: 'Réservations', tabBarIcon: icon('calendar') }} />
+      <Tabs.Screen name="drive" options={{ title: 'Conduire', tabBarIcon: icon('truck') }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profil', tabBarIcon: icon('user') }} />
     </Tabs>
   );
 }

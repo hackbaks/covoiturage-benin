@@ -108,7 +108,7 @@ describe('fiche trajet : réservation et annulation', () => {
   });
   it('explique le mode et replie les règles d’annulation', async () => {
     await renderWithClient(<TripDetail />);
-    expect(await screen.findByText('Votre place est confirmée dès le paiement.')).toBeTruthy();
+    expect(await screen.findByText('Ta place est confirmée dès le paiement.')).toBeTruthy();
     expect(screen.getByText('Confirmation immédiate')).toBeTruthy();
     expect(screen.queryByText(/en vigueur aujourd’hui/)).toBeNull();
     await fireEvent.press(screen.getByLabelText('Règles d’annulation'));
