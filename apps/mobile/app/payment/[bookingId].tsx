@@ -3,11 +3,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { apiErrorMessage, getQuote, httpStatus, processPayment, reservationDetail } from '../../src/api';
 import type { PaymentMethod, PaymentOutcome } from '../../src/api/types';
-import type { ReservationDetailV2 } from '../../src/api';
+import type { QuoteB, ReservationDetailB } from '../../src/api/stage8-passenger-b';
 import { useAuth } from '../../src/auth/store';
 import { formatCountdown } from '../../src/lib/countdown';
 import { formatDateTime } from '../../src/lib/datetime';
-import { formatXof } from '../../src/lib/format';
+import { formatMoney } from '../../src/search/money';
 import { Attempt, attemptAfter, isValidPayPhone, methodLabel, PAYMENT_METHODS, startAttempt, viewOf } from '../../src/lib/payment';
 import { DemoBanner, KeyValue } from '../../src/ui/extras';
 import { Banner, Body, Button, Card, Chips, H1, H2, Screen, TextField } from '../../src/ui/kit';
@@ -23,8 +23,11 @@ export default function Payment() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const qc = useQueryClient();
   const user = useAuth((s) => s.user);
-  const booking = useQuery({ queryKey: ['reservation', bookingId], queryFn: () => reservationDetail(bookingId) });
+  const booking = useQuery({ queryKey: ['reservation', bookingId], queryFn: () => reservationDetail(bookingId) as Promise<ReservationDetailB> });
   const quote = useQuery({ queryKey: ['quote', booking.data?.tripId, booking.data?.seats], queryFn: () => getQuote(booking.data!.tripId, booking.data!.seats), enabled: !!booking.data });
+  const currency = (quote.data as QuoteB | undefined)?.currencyCode;
+  const money = (v: number) => formatMoney(v, currency);
+  const rulesLine = typeof booking.data?.commissionVersion === 'number' ? `Règles appliquées : commission v${booking.data.commissionVersion}` : null;
   const [method, setMethod] = useState<PaymentMethod>('MTN_MOMO');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [attempt, setAttempt] = useState<Attempt>(() => startAttempt());
@@ -66,20 +69,21 @@ export default function Payment() {
                 <H1>Paiement confirmé</H1>
                 <Banner tone="good">
                   {outcome.bookingStatus === 'ACCEPTED'
-                    ? `Ton paiement de ${formatXof(outcome.amounts.passengerPaysXof)} est en sécurité. Ta place est confirmée.`
-                    : `Ton paiement de ${formatXof(outcome.amounts.passengerPaysXof)} est en sécurité. Le conducteur va répondre à ta demande.`}
+                    ? `Ton paiement de ${money(outcome.amounts.passengerPaysXof)} est en sécurité. Ta place est confirmée.`
+                    : `Ton paiement de ${money(outcome.amounts.passengerPaysXof)} est en sécurité. Le conducteur va répondre à ta demande.`}
                 </Banner>
                 <Card>
-                  <KeyValue label="Montant" value={formatXof(outcome.amounts.passengerPaysXof)} strong />
+                  <KeyValue label="Montant" value={money(outcome.amounts.passengerPaysXof)} strong />
                   <KeyValue label="Moyen de paiement" value={`${methodLabel(outcome.method)}${outcome.payerPhoneMasked ? ` · ${outcome.payerPhoneMasked}` : ''}`} />
+                  {rulesLine && <Body small muted>{rulesLine}</Body>}
                 </Card>
-                <Button title="Voir le reçu" variant="secondary" onPress={() => router.push({ pathname: '/receipt/[paymentId]', params: { paymentId: outcome.paymentId } })} />
+                <Button title="Voir le reçu" variant="secondary" onPress={() => router.push({ pathname: '/receipt/[paymentId]', params: { paymentId: outcome.paymentId, ...(currency ? { currency } : {}), ...(typeof b.commissionVersion === 'number' ? { commissionVersion: String(b.commissionVersion) } : {}) } })} />
                 <Button
                   title="Continuer"
                   onPress={() =>
                     router.replace({
                       pathname: '/reserver/[tripId]',
-                      params: { tripId: b.tripId, bookingId: b.id, status: outcome.bookingStatus, mode: (b as ReservationDetailV2).bookingModeSnapshot ?? '' },
+                      params: { tripId: b.tripId, bookingId: b.id, status: outcome.bookingStatus, mode: b.bookingModeSnapshot ?? '' },
                     })
                   }
                 />
@@ -120,9 +124,10 @@ export default function Payment() {
                 {(q) => (
                   <Card accessibilityLabel="Montant à payer">
                     <H2>Montant</H2>
-                    <KeyValue label={`${formatXof(q.priceXof)} × ${q.seats} place${q.seats > 1 ? 's' : ''}`} value={formatXof(q.subtotalXof)} />
-                    {q.commission.chargedTo === 'PASSENGER' && <KeyValue label="Commission" value={formatXof(q.commissionXof)} />}
-                    <KeyValue strong label="Total à payer" value={formatXof(q.passengerPaysXof)} />
+                    <KeyValue label={`${money(q.priceXof)} × ${q.seats} place${q.seats > 1 ? 's' : ''}`} value={money(q.subtotalXof)} />
+                    {q.commission.chargedTo === 'PASSENGER' && <KeyValue label="Commission" value={money(q.commissionXof)} />}
+                    <KeyValue strong label="Total à payer" value={money(q.passengerPaysXof)} />
+                    {rulesLine && <Body small muted>{rulesLine}</Body>}
                   </Card>
                 )}
               </QueryView>
@@ -136,7 +141,7 @@ export default function Payment() {
               <TextField label="Numéro Mobile Money à débiter" value={phone} onChangeText={setPhone} keyboardType="phone-pad" hint="Ce numéro n’est conservé que masqué." />
               {error && <Banner>{error}</Banner>}
               <Button
-                title={view === 'failed' ? 'Réessayer' : error?.startsWith('La connexion') ? 'Relancer' : `Payer${quote.data ? ` ${formatXof(quote.data.passengerPaysXof)}` : ''}`}
+                title={view === 'failed' ? 'Réessayer' : error?.startsWith('La connexion') ? 'Relancer' : `Payer${quote.data ? ` ${money(quote.data.passengerPaysXof)}` : ''}`}
                 onPress={pay}
                 loading={busy}
                 disabled={expired}

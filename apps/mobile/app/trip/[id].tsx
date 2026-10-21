@@ -2,14 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { apiErrorMessage, createReservation, getQuote, getReputation, getTrip } from '../../src/api';
-import type { TripB } from '../../src/api/stage8-passenger-b';
+import type { QuoteB, TripB } from '../../src/api/stage8-passenger-b';
 import type { SearchResult } from '../../src/api/types';
 import { formatDateTime } from '../../src/lib/datetime';
 import { searchHintKey } from '../../src/lib/search';
 import { BookingModeSection } from '../../src/search/BookingModeSection';
 import { CancellationRules } from '../../src/search/CancellationRules';
+import { QuoteCard } from '../../src/search/QuoteCard';
 import { bookingHint, parseMode } from '../../src/search/mode';
-import { CompatibilityBlock, DriverBlock, PoliciesBlock, QuoteBlock, VehicleBlock } from '../../src/trips/TripDetailBlocks';
+import { CompatibilityBlock, DriverBlock, PoliciesBlock, VehicleBlock } from '../../src/trips/TripDetailBlocks';
 import { Badge, Banner, Body, Button, Card, Chips, H1, H2, Row, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { useLiveSeats } from '../../src/ui/TripCard';
@@ -54,7 +55,7 @@ export default function TripDetail() {
               </Row>
 
               <BookingModeSection mode={mode} />
-              <QuoteBlock quote={quote.data} loading={quote.isPending && quote.fetchStatus !== 'idle'} />
+              <QuoteCard quote={quote.data as QuoteB | undefined} loading={quote.isPending && quote.fetchStatus !== 'idle'} currencyCode={(t as TripB).currencyCode} />
               <CompatibilityBlock hint={hint} />
               <VehicleBlock vehicle={t.vehicle} />
               <DriverBlock

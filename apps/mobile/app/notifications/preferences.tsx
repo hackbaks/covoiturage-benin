@@ -1,8 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { apiErrorMessage, getNotificationPreferences, saveNotificationPreferences } from '../../src/api';
+import { View } from 'react-native';
+import { apiErrorMessage, saveNotificationPreferences } from '../../src/api';
+import { getNotificationPreferencesB } from '../../src/api/stage8-passenger-b';
+import type { NotificationPreferencesB } from '../../src/api/stage8-passenger-b';
 import type { NotificationPreferences } from '../../src/api/types';
-import { NOTIFICATION_TYPES } from '../../src/lib/labels';
+import { mutableGroups } from '../../src/lib/labels';
 import { parseHm } from '../../src/lib/search';
 import { Toggle } from '../../src/ui/extras';
 import { Banner, Body, Button, H1, H2, Screen, TextField } from '../../src/ui/kit';
@@ -14,23 +17,32 @@ export function quietHoursError(q: NotificationPreferences['quietHours']): strin
   return parseHm(q.start) === null || parseHm(q.end) === null ? 'Heures invalides. Exemple : 22:00 et 07:00.' : null;
 }
 
-function Editor({ initial }: { initial: NotificationPreferences }) {
+function Editor({ initial }: { initial: NotificationPreferencesB }) {
   const [prefs, setPrefs] = useState(initial);
+  const groups = mutableGroups(initial.mutableTypes);
   const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
   useEffect(() => setPrefs(initial), [initial]);
   const save = useMutation({
-    mutationFn: () => saveNotificationPreferences(prefs),
+    mutationFn: () => saveNotificationPreferences({ disabledTypes: prefs.disabledTypes, channels: prefs.channels, quietHours: prefs.quietHours }),
     onSuccess: () => setMessage({ tone: 'good', text: 'Préférences enregistrées.' }),
     onError: (e) => setMessage({ tone: 'bad', text: apiErrorMessage(e) }),
   });
-  const typeOn = (type: string) => !prefs.disabledTypes.includes(type);
-  const toggleType = (type: string, on: boolean) => setPrefs((p) => ({ ...p, disabledTypes: on ? p.disabledTypes.filter((t) => t !== type) : [...p.disabledTypes, type] }));
+  // Un groupe est actif tant qu'aucun de ses types n'est coupé ; l'interrupteur coupe / rétablit tous ses types.
+  const groupOn = (types: string[]) => types.every((t) => !prefs.disabledTypes.includes(t));
+  const toggleGroup = (types: string[], on: boolean) =>
+    setPrefs((p) => ({ ...p, disabledTypes: on ? p.disabledTypes.filter((t) => !types.includes(t)) : [...new Set([...p.disabledTypes, ...types])] }));
   const error = quietHoursError(prefs.quietHours);
 
   return (
     <>
       <H2>Types de notification</H2>
-      {NOTIFICATION_TYPES.map((t) => <Toggle key={t.type} label={t.label} value={typeOn(t.type)} onChange={(on) => toggleType(t.type, on)} />)}
+      {groups.map((g) => (
+        <View key={g.key}>
+          <Toggle label={g.label} value={groupOn(g.types)} onChange={(on) => toggleGroup(g.types, on)} />
+          {g.hint ? <Body small muted>{g.hint}</Body> : null}
+        </View>
+      ))}
+      <Body small muted>Toujours envoyés, sans interrupteur : paiements et remboursements, rappel de départ, annulation d’un trajet par le conducteur, alertes d’urgence.</Body>
 
       <H2>Canaux</H2>
       <Toggle label="Notifications sur le téléphone" value={prefs.channels.push} onChange={(v) => setPrefs((p) => ({ ...p, channels: { ...p.channels, push: v } }))} />
@@ -53,7 +65,7 @@ function Editor({ initial }: { initial: NotificationPreferences }) {
 }
 
 export default function NotificationPreferencesScreen() {
-  const query = useQuery({ queryKey: ['notification-preferences'], queryFn: getNotificationPreferences });
+  const query = useQuery({ queryKey: ['notification-preferences'], queryFn: getNotificationPreferencesB });
   return (
     <Screen>
       <H1>Préférences</H1>

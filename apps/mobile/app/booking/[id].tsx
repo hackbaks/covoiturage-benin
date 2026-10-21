@@ -3,34 +3,36 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Share } from 'react-native';
 import { apiErrorMessage, changeSeats, getTrip, reservationDetail, shareTrip } from '../../src/api';
-import type { ReservationDetailV2 } from '../../src/api/stage8-passenger-a';
+import type { ReservationDetailB, TripB } from '../../src/api/stage8-passenger-b';
 import type { ReservationItem } from '../../src/api/types';
-import { cancelledByDriver, refundableXof, requestSteps } from '../../src/booking/request';
+import { cancelCauseMessage, cancelFollowUp, parseCancelCause } from '../../src/booking/cancelCause';
+import { cancelledByDriver, refundableXof, refundDone, requestSteps } from '../../src/booking/request';
 import { StepList } from '../../src/booking/StepList';
 import { bookingModeLabel } from '../../src/lib/booking-mode';
 import { formatCountdown } from '../../src/lib/countdown';
 import { formatDateTime } from '../../src/lib/datetime';
-import { BOOKING_LABELS, bookingTone, formatXof, TRIP_LABELS, tripTone } from '../../src/lib/format';
+import { BOOKING_LABELS, bookingTone, TRIP_LABELS, tripTone } from '../../src/lib/format';
+import { formatMoney } from '../../src/search/money';
 import { Badge, Banner, Body, Button, Card, Chips, H1, H2, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 import { useCountdown } from '../../src/ui/useCountdown';
 
 /** Message clair pour l'ajustement du paiement après un changement de places. */
-export function adjustmentMessage(adj: { deltaXof: number; handled: boolean } | null): string {
+export function adjustmentMessage(adj: { deltaXof: number; handled: boolean } | null, currencyCode?: string | null): string {
   if (!adj || adj.deltaXof === 0) return 'Nombre de places modifié.';
-  const amount = formatXof(Math.abs(adj.deltaXof));
+  const amount = formatMoney(Math.abs(adj.deltaXof), currencyCode);
   const what = adj.deltaXof > 0 ? `un complément de ${amount} est dû` : `${amount} te seront remboursés`;
   return `Nombre de places modifié : ${what}.${adj.handled ? '' : ' L’ajustement du paiement sera traité par l’équipe.'}`;
 }
 
-function SeatsEditor({ b }: { b: ReservationItem }) {
+function SeatsEditor({ b, currencyCode }: { b: ReservationItem; currencyCode?: string | null }) {
   const qc = useQueryClient();
   const [seats, setSeats] = useState(b.seats);
   const [message, setMessage] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
   const change = useMutation({
     mutationFn: () => changeSeats(b.id, seats),
     onSuccess: async (r) => {
-      setMessage({ tone: 'good', text: r.changed ? adjustmentMessage(r.paymentAdjustment) : 'Aucun changement.' });
+      setMessage({ tone: 'good', text: r.changed ? adjustmentMessage(r.paymentAdjustment, currencyCode) : 'Aucun changement.' });
       await qc.invalidateQueries({ queryKey: ['reservation', b.id] });
       await qc.invalidateQueries({ queryKey: ['reservations'] });
     },
@@ -49,8 +51,10 @@ function SeatsEditor({ b }: { b: ReservationItem }) {
 
 export default function BookingDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const booking = useQuery({ queryKey: ['reservation', id], queryFn: () => reservationDetail(id) as Promise<ReservationDetailV2> });
+  const booking = useQuery({ queryKey: ['reservation', id], queryFn: () => reservationDetail(id) as Promise<ReservationDetailB> });
   const trip = useQuery({ queryKey: ['trip', booking.data?.tripId], queryFn: () => getTrip(booking.data!.tripId), enabled: !!booking.data });
+  const currency = (trip.data as TripB | undefined)?.currencyCode;
+  const money = (v: number) => formatMoney(v, currency);
   const [message, setMessage] = useState<string | null>(null);
   const countdown = useCountdown(booking.data && (booking.data.status === 'AWAITING_PAYMENT' || booking.data.status === 'PENDING') ? booking.data.expiresAt : null);
 
@@ -103,29 +107,29 @@ export default function BookingDetail() {
               )}
               {b.trip.status === 'CANCELLED' && b.status === 'CANCELLED' && (
                 <>
-                  <Banner>Le conducteur a annulé ce trajet.</Banner>
+                  <Banner tone="warn">{cancelCauseMessage(parseCancelCause(b.cancelCause))}</Banner>
                   {cancelledByDriver(b) && (
                     <Card accessibilityLabel="Que faire maintenant">
                       <H2>Que faire maintenant ?</H2>
-                      <Body>Choisis un trajet de remplacement, ou demande le remboursement.</Body>
-                      {refundableXof(b) !== null && <Body muted>Remboursement possible : {formatXof(refundableXof(b))}.</Body>}
+                      <Body>{refundDone(b) ? 'Ton remboursement a été effectué.' : 'Choisis un trajet de remplacement, ou demande le remboursement.'}</Body>
+                      {(refundableXof(b) !== null || refundDone(b)) && <Body muted>{cancelFollowUp({ refundXof: refundableXof(b), refundDone: refundDone(b) }, money)}</Body>}
                     </Card>
                   )}
-                  <Button title="Voir les trajets de remplacement" onPress={() => router.push({ pathname: '/replacement/[bookingId]', params: { bookingId: b.id } })} />
+                  {!refundDone(b) && <Button title="Voir les trajets de remplacement" onPress={() => router.push({ pathname: '/replacement/[bookingId]', params: { bookingId: b.id } })} />}
                 </>
               )}
 
               <Card>
                 <H2>Détails</H2>
-                <Body>{b.seats} place{b.seats > 1 ? 's' : ''} · {fare === null ? 'prix non indiqué' : fare === 0 ? 'gratuit' : `${formatXof(fare)} par personne`}</Body>
-                {fare !== null && fare > 0 && <Body muted small>Prix du trajet : {formatXof(fare * b.seats)} (commission éventuelle : voir le reçu).</Body>}
+                <Body>{b.seats} place{b.seats > 1 ? 's' : ''} · {fare === null ? 'prix non indiqué' : fare === 0 ? 'gratuit' : `${money(fare)} par personne`}</Body>
+                {fare !== null && fare > 0 && <Body muted small>Prix du trajet : {money(fare * b.seats)} (commission éventuelle : voir le reçu).</Body>}
                 <Body muted>Conducteur : {b.driver.firstName ?? '—'}</Body>
                 {b.pickupLabel && <Body muted>Prise en charge : {b.pickupLabel}</Body>}
                 {b.vehicle && <Body muted>{b.vehicle.brand} {b.vehicle.model} {b.vehicle.color}{trip.data?.vehicle?.plate ? ` · plaque ${trip.data.vehicle.plate}` : ''}</Body>}
                 {b.status === 'ACCEPTED' && trip.data?.vehicle?.plate && <Body small muted>Vérifie le véhicule et la plaque avant de monter.</Body>}
               </Card>
 
-              {(b.status === 'PENDING' || b.status === 'ACCEPTED') && upcoming && <SeatsEditor b={b} />}
+              {(b.status === 'PENDING' || b.status === 'ACCEPTED') && upcoming && <SeatsEditor b={b} currencyCode={currency} />}
 
               {(b.status === 'PENDING' || b.status === 'ACCEPTED') && (
                 <Button title="Messages avec le conducteur" onPress={() => router.push({ pathname: '/chat/[bookingId]', params: { bookingId: b.id } })} />

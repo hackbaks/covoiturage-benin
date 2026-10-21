@@ -1,9 +1,9 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() }, useLocalSearchParams: jest.fn() }));
 jest.mock('../src/api', () => require('../test-utils/setup').createApiMock());
-jest.mock('../src/api/stage8-passenger-a', () => ({ listCountries: jest.fn() }));
+jest.mock('../src/api/stage8-passenger-a', () => ({ listCountries: jest.fn(), getMeV2: jest.fn(), updateMyCountry: jest.fn() }));
 jest.mock('../src/auth/store', () => ({ useAuth: (select?: (s: unknown) => unknown) => { const s = { user: { id: 'me', phone: '+2290197000000' } }; return select ? select(s) : s; } }));
 
 import * as routerModule from 'expo-router';
@@ -20,7 +20,7 @@ import { future, quote, renderWithClient, reservation } from '../test-utils/setu
 
 const api = apiModule as unknown as Record<string, jest.Mock>;
 const { useLocalSearchParams } = routerModule as unknown as { useLocalSearchParams: jest.Mock };
-const countries = stage8 as unknown as { listCountries: jest.Mock };
+const countries = stage8 as unknown as { listCountries: jest.Mock; getMeV2: jest.Mock; updateMyCountry: jest.Mock };
 const NBSP = ' ';
 const policy = quote().cancellationPolicy;
 
@@ -115,14 +115,54 @@ describe('C3 — demande en attente', () => {
 });
 
 describe('C4 — choix du pays', () => {
-  it('liste les pays ouverts, sélectionne, et garde « Continuer » désactivé sans route d’enregistrement', async () => {
-    countries.listCountries.mockResolvedValue([{ id: 'c1', isoCode: 'BJ', name: 'Bénin', currencyCode: 'XOF', timezone: 'Africa/Porto-Novo' }]);
-    await renderWithClient(<Country />);
-    await fireEvent.press(await screen.findByLabelText('Bénin · XOF'));
-    expect(screen.getByLabelText('Bénin · XOF, sélectionné')).toBeTruthy();
-    expect(screen.getByLabelText('Continuer').props.accessibilityState?.disabled).toBe(true);
-    expect(screen.getByText(/pas encore disponible/)).toBeTruthy();
+  const benin = { id: 'c1', isoCode: 'BJ', name: 'Bénin', currencyCode: 'XOF', timezone: 'Africa/Porto-Novo' };
+  const togo = { id: 'c2', isoCode: 'TG', name: 'Togo', currencyCode: 'XOF', timezone: 'Africa/Lome' };
+  beforeEach(() => {
+    countries.getMeV2.mockReset();
+    countries.updateMyCountry.mockReset();
+    countries.getMeV2.mockResolvedValue({ id: 'me', countryId: 'c1', country: benin });
   });
+
+  it('présélectionne le pays du profil, enregistre le nouveau choix et revient', async () => {
+    countries.listCountries.mockResolvedValue([benin, togo]);
+    countries.updateMyCountry.mockResolvedValue({});
+    await renderWithClient(<Country />);
+    expect(await screen.findByLabelText('Bénin · XOF, sélectionné')).toBeTruthy();
+    expect(screen.queryByText(/pas encore disponible/)).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Togo · XOF'));
+    expect(screen.getByLabelText('Togo · XOF, sélectionné')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Continuer'));
+    await waitFor(() => expect(countries.updateMyCountry).toHaveBeenCalledWith('c2'));
+    await waitFor(() => expect((routerModule as unknown as { router: { back: jest.Mock } }).router.back).toHaveBeenCalled());
+  });
+
+  it('affiche le message de l’API quand le pays est fermé (400)', async () => {
+    countries.listCountries.mockResolvedValue([benin, togo]);
+    countries.updateMyCountry.mockRejectedValue(new Error('Le service n’est pas ouvert dans ce pays'));
+    await renderWithClient(<Country />);
+    await fireEvent.press(await screen.findByLabelText('Togo · XOF'));
+    await fireEvent.press(screen.getByLabelText('Continuer'));
+    expect(await screen.findByText('Le service n’est pas ouvert dans ce pays')).toBeTruthy();
+  });
+
+  it('« Continuer » reste désactivé tant qu’aucun pays n’est choisi (profil sans pays)', async () => {
+    countries.getMeV2.mockResolvedValue({ id: 'me', countryId: null, country: null });
+    countries.listCountries.mockResolvedValue([benin]);
+    await renderWithClient(<Country />);
+    const first = await screen.findByLabelText('Bénin · XOF');
+    expect(screen.getByLabelText('Continuer').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(first);
+    expect(screen.getByLabelText('Continuer').props.accessibilityState?.disabled).toBe(false);
+  });
+
+  it('erreur réseau avec « Réessayer »', async () => {
+    countries.listCountries.mockRejectedValueOnce(new Error('Réseau indisponible')).mockResolvedValue([benin]);
+    await renderWithClient(<Country />);
+    expect(await screen.findByText('Réseau indisponible')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Réessayer'));
+    expect(await screen.findByLabelText(/Bénin · XOF/)).toBeTruthy();
+  });
+
   it('état vide', async () => {
     countries.listCountries.mockResolvedValue([]);
     await renderWithClient(<Country />);

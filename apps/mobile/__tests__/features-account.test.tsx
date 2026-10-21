@@ -13,6 +13,7 @@ jest.mock('expo-image-picker', () => ({
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null, DateTimePickerAndroid: { open: jest.fn() } }));
 jest.mock('../src/api', () => require('../test-utils/setup').createApiMock());
+jest.mock('../src/api/stage8-passenger-b', () => ({ getNotificationPreferencesB: jest.fn() }));
 jest.mock('../src/auth/store', () => ({ useAuth: (select?: (s: unknown) => unknown) => { const s = { user: { id: 'me', phone: '+2290197000000', identityStatus: 'NONE' } }; return select ? select(s) : s; } }));
 
 import * as routerModule from 'expo-router';
@@ -40,6 +41,7 @@ import { lightTheme } from '../src/design/tokens.generated';
 import { future, quote, renderWithClient, reservation } from '../test-utils/setup';
 
 const api = apiModule as unknown as Record<string, jest.Mock>;
+const prefsApi = require('../src/api/stage8-passenger-b') as { getNotificationPreferencesB: jest.Mock };
 const { router, useLocalSearchParams } = routerModule as unknown as { router: { push: jest.Mock; replace: jest.Mock }; useLocalSearchParams: jest.Mock };
 const NBSP = ' ';
 
@@ -247,7 +249,8 @@ describe('notifications', () => {
   });
 
   it('préférences : types, canaux, plage silencieuse validée puis enregistrée', async () => {
-    api.getNotificationPreferences.mockResolvedValue({ disabledTypes: [], channels: { push: true, sms: true, email: false }, quietHours: { enabled: false, start: '22:00', end: '07:00' } });
+    // Les types envoyés à l'API sont les vrais types de notification (pas des catégories), jamais les types toujours envoyés.
+    prefsApi.getNotificationPreferencesB.mockResolvedValue({ disabledTypes: [], channels: { push: true, sms: true, email: false }, quietHours: { enabled: false, start: '22:00', end: '07:00' }, mutableTypes: null, alwaysDeliveredTypes: [] });
     api.saveNotificationPreferences.mockResolvedValue({});
     await renderWithClient(<NotificationPreferencesScreen />);
     await fireEvent.press(await screen.findByLabelText('Évaluations'));
@@ -258,7 +261,7 @@ describe('notifications', () => {
     await fireEvent.changeText(screen.getByLabelText('À (HH:MM)'), '06:30');
     await fireEvent.press(screen.getByLabelText('Enregistrer'));
     expect(await screen.findByText('Préférences enregistrées.')).toBeTruthy();
-    expect(api.saveNotificationPreferences.mock.calls[0][0]).toMatchObject({ disabledTypes: ['REVIEW'], quietHours: { enabled: true, end: '06:30' } });
+    expect(api.saveNotificationPreferences.mock.calls[0][0]).toMatchObject({ disabledTypes: ['REVIEW_REQUEST'], quietHours: { enabled: true, end: '06:30' } });
     expect(quietHoursError({ enabled: false, start: 'x', end: 'y' })).toBeNull();
   });
 });

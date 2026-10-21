@@ -5,9 +5,10 @@
 import type { BookingMode } from '../lib/booking-mode';
 import type { TripSearchParams } from './features';
 import { apiClient } from './instance';
-import type { SearchResponse, SearchResult, Trip } from './types';
+import { normalizePreferences } from './pending';
+import type { CancellationPolicy, NotificationPreferences, Quote, ReservationItem, SearchResponse, SearchResult, Trip } from './types';
 
-/** Résultat de recherche enrichi : `bookingMode` est renvoyé par l'API ; la devise n'y figure pas (voir rapport). */
+/** Résultat de recherche enrichi : `bookingMode` et `currencyCode` (devise du pays du trajet) sont renvoyés par l'API. */
 export type SearchResultB = SearchResult & { bookingMode?: BookingMode; currencyCode?: string };
 /** Détail d'un trajet : `bookingMode` et `currencyCode` viennent de la ligne du trajet renvoyée par GET /trips/:id. */
 export type TripB = Trip & { bookingMode?: BookingMode; currencyCode?: string };
@@ -27,4 +28,76 @@ export async function searchTripsByBookingMode(p: TripSearchParamsB): Promise<Se
     },
   });
   return r.data;
+}
+
+// ---- Étape 8 (C1, C2, C6, C7, C9) : règles figées, cause d'annulation, devise, version des règles
+
+/** Palier du barème FIGÉ d'une réservation (`GET /reservations/:id`) : `maxHours` est null pour le palier le plus long. */
+export interface FrozenCancellationTier {
+  minHours: number;
+  maxHours: number | null;
+  refundPercent: number;
+}
+
+/** Règles d'annulation acceptées à la réservation (jamais celles en vigueur aujourd'hui) + simulation « si j'annule maintenant ». */
+export interface FrozenCancellationPolicy {
+  version: number;
+  tiers: FrozenCancellationTier[];
+  /** Valeur brute utilisée par le barème (peut être négative après le départ). */
+  hoursBeforeDeparture: number;
+  /** Montant remboursé si le passager annule maintenant ; null si l'annulation n'est plus possible, ou pour le conducteur. */
+  refundIfCancelledNowXof: number | null;
+}
+
+export type CancelCause = 'DRIVER_SUSPENDED' | 'DOCUMENT_EXPIRED' | 'ADMIN' | 'DRIVER';
+
+/** Montant payé / remboursé (vue passager) ; redéclaré ici pour ne pas dépendre de `stage8-passenger-a`. */
+export interface ReservationPaymentViewB {
+  id: string;
+  status: string;
+  totalXof: number;
+  refundedXof: number;
+  paidXof: number;
+}
+
+/**
+ * `GET /reservations/:id` : réservation + règles figées. Redéclare les champs de `ReservationDetailV2` (autre fichier)
+ * pour que cet écran ne dépende que de ce fichier.
+ */
+export type ReservationDetailB = ReservationItem & {
+  bookingModeSnapshot?: 'AUTOMATIC' | 'MANUAL' | null;
+  cancelledBy?: 'PASSENGER' | 'DRIVER' | 'SYSTEM' | null;
+  /** Renseignée seulement pour une annulation côté conducteur ou administration. */
+  cancelCause?: CancelCause | null;
+  decidedAt?: string | null;
+  payment?: ReservationPaymentViewB | null;
+  paymentStatus?: string | null;
+  cancellationPolicy?: FrozenCancellationPolicy;
+  /** Numéro de la version de commission acceptée à la réservation. */
+  commissionVersion?: number;
+};
+
+/** Devis `GET /bookings/quote` : devise du trajet et numéros de version des règles en vigueur. */
+export type QuoteB = Quote & { currencyCode?: string; commissionVersion?: number; cancellationVersion?: number };
+
+/** Barème avec ou sans numéro de version (repli : barème en vigueur). */
+export type CancellationPolicyB = CancellationPolicy & { version?: number };
+
+/** Préférences + listes renvoyées par `GET /notifications/preferences` (types désactivables / toujours envoyés). */
+export interface NotificationPreferencesB extends NotificationPreferences {
+  /** Types que l'API accepte de désactiver ; null si la réponse ne le précise pas. */
+  mutableTypes: string[] | null;
+  alwaysDeliveredTypes: string[];
+}
+
+const strings = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null);
+
+export function normalizePreferencesB(raw: unknown): NotificationPreferencesB {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  return { ...normalizePreferences(raw), mutableTypes: strings(r.mutableTypes), alwaysDeliveredTypes: strings(r.alwaysDeliveredTypes) ?? [] };
+}
+
+export async function getNotificationPreferencesB(): Promise<NotificationPreferencesB> {
+  const r = await apiClient().http.get<unknown>('/notifications/preferences');
+  return normalizePreferencesB(r.data);
 }

@@ -1,4 +1,4 @@
-import type { ReservationDetailV2 } from '../api/stage8-passenger-a';
+import type { ReservationDetailB as ReservationDetailV2 } from '../api/stage8-passenger-b';
 import { formatDateTime } from '../lib/datetime';
 import { formatCountdown } from '../lib/countdown';
 
@@ -26,9 +26,15 @@ export function requestSteps(b: Pick<ReservationDetailV2, 'createdAt' | 'expires
   ];
 }
 
-/** Trajet annulé par le conducteur : l'API n'indique pas le motif (suspension, pièce expirée…), le texte reste neutre. */
+/** Trajet annulé côté conducteur ou administration (la cause précise, si connue, vient de `cancelCause`). */
 export const cancelledByDriver = (b: Pick<ReservationDetailV2, 'status' | 'trip' | 'cancelledBy'>): boolean =>
   b.status === 'CANCELLED' && b.trip.status === 'CANCELLED' && b.cancelledBy !== 'PASSENGER';
+
+/** Remboursement déjà effectué : plus rien de payé en attente, mais un montant remboursé. */
+export function refundDone(b: Pick<ReservationDetailV2, 'payment'>): boolean {
+  const p = b.payment;
+  return !!p && p.paidXof <= 0 && p.refundedXof > 0;
+}
 
 /** Montant à rembourser connu de l'API pour une réservation annulée (payé net des remboursements déjà décidés, sinon total payé). */
 export function refundableXof(b: Pick<ReservationDetailV2, 'payment'>): number | null {

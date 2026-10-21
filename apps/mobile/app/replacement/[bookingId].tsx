@@ -2,16 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { apiErrorMessage, requestReplacementRefund, reservationDetail, searchAlternatives, transferReservation } from '../../src/api';
-import type { ReservationDetailV2 } from '../../src/api/stage8-passenger-a';
+import { apiErrorMessage, getTrip, requestReplacementRefund, reservationDetail, searchAlternatives, transferReservation } from '../../src/api';
+import type { ReservationDetailB, TripB } from '../../src/api/stage8-passenger-b';
+import { cancelCauseMessage, parseCancelCause } from '../../src/booking/cancelCause';
 import { refundableXof } from '../../src/booking/request';
 import type { ReplacementOffer } from '../../src/api/types';
 import { formatDateTime } from '../../src/lib/datetime';
-import { formatRating, formatXof } from '../../src/lib/format';
+import { formatRating } from '../../src/lib/format';
+import { formatMoney } from '../../src/search/money';
 import { Badge, Banner, Body, Button, Card, Empty, H1, H2, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 
-function Offer({ o, onAccept, busy }: { o: ReplacementOffer; onAccept: () => void; busy: boolean }) {
+function Offer({ o, onAccept, busy, currencyCode }: { o: ReplacementOffer; onAccept: () => void; busy: boolean; currencyCode?: string | null }) {
   return (
     <Card accessibilityLabel={`Trajet de remplacement ${o.originLabel} vers ${o.destinationLabel}`}>
       <Row wrap>
@@ -19,7 +21,7 @@ function Offer({ o, onAccept, busy }: { o: ReplacementOffer; onAccept: () => voi
       </Row>
       <Body>{o.originLabel} → {o.destinationLabel}</Body>
       <Body muted>{formatDateTime(o.departureAt)} · {o.driverFirstName ?? 'Conducteur'} · {formatRating(o.driverRating, o.driverRating === null ? 0 : 1)}</Body>
-      <Body muted small>Prix : {formatXof(o.fareXof)} par place. Aucun supplément n’est prélevé sans ton accord.</Body>
+      <Body muted small>Prix : {o.fareXof === null ? 'non indiqué' : formatMoney(o.fareXof, currencyCode)} par place. Aucun supplément n’est prélevé sans ton accord.</Body>
       <Button title="Accepter ce trajet" onPress={onAccept} loading={busy} disabled={o.seatsAvailable <= 0} />
     </Card>
   );
@@ -31,7 +33,10 @@ export default function Replacement() {
   const qc = useQueryClient();
   const query = useQuery({ queryKey: ['alternatives', bookingId], queryFn: () => searchAlternatives(bookingId) });
   // Montant remboursable connu de l'API (facultatif : l'écran fonctionne sans).
-  const detail = useQuery({ queryKey: ['reservation', bookingId], queryFn: () => reservationDetail(bookingId) as Promise<ReservationDetailV2> });
+  const detail = useQuery({ queryKey: ['reservation', bookingId], queryFn: () => reservationDetail(bookingId) as Promise<ReservationDetailB> });
+  // Devise du trajet initial (les propositions sont proches de lui) : l'API des alternatives ne la précise pas.
+  const trip = useQuery({ queryKey: ['trip', detail.data?.tripId], queryFn: () => getTrip(detail.data!.tripId), enabled: !!detail.data });
+  const currency = (trip.data as TripB | undefined)?.currencyCode;
   const refundXof = detail.data ? refundableXof(detail.data) : null;
   const [done, setDone] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
 
@@ -46,7 +51,7 @@ export default function Replacement() {
   });
   const refund = useMutation({
     mutationFn: () => requestReplacementRefund(bookingId),
-    onSuccess: () => after('Remboursement intégral demandé. Il est traité sous 24 à 48 heures.'),
+    onSuccess: () => after('Remboursement intégral demandé.'),
     onError: (e) => setDone({ tone: 'bad', text: apiErrorMessage(e) }),
   });
 
@@ -70,7 +75,7 @@ export default function Replacement() {
   return (
     <Screen>
       <H1>Trajet annulé</H1>
-      <Banner tone="warn">Le conducteur a annulé ce trajet. Voici des alternatives proches de ton trajet initial.</Banner>
+      <Banner tone="warn">{cancelCauseMessage(parseCancelCause(detail.data?.cancelCause))} Voici des alternatives proches de ton trajet initial.</Banner>
       {done && <Banner>{done.text}</Banner>}
       <QueryView query={query}>
         {(offers) =>
@@ -79,12 +84,12 @@ export default function Replacement() {
           ) : (
             <View style={{ gap: 12 }}>
               <H2>{offers.length} proposition{offers.length > 1 ? 's' : ''}</H2>
-              {offers.map((o) => <Offer key={o.id} o={o} onAccept={() => accept.mutate(o.id)} busy={accept.isPending && accept.variables === o.id} />)}
+              {offers.map((o) => <Offer key={o.id} o={o} currencyCode={currency} onAccept={() => accept.mutate(o.id)} busy={accept.isPending && accept.variables === o.id} />)}
             </View>
           )
         }
       </QueryView>
-      {refundXof !== null && <Body muted>Remboursement intégral : {formatXof(refundXof)}.</Body>}
+      {refundXof !== null && <Body muted>Remboursement intégral : {formatMoney(refundXof, currency)}.</Body>}
       <Button title="Demander le remboursement" variant="secondary" onPress={confirmRefund} loading={refund.isPending} />
       <Button title="Contacter le support" variant="quiet" onPress={() => router.push({ pathname: '/incident/new', params: { bookingId, category: 'BOOKING_DISPUTE' } })} />
     </Screen>

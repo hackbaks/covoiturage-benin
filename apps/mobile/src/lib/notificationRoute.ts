@@ -13,14 +13,16 @@ export function routeForNotification(data: Record<string, unknown> | undefined):
   const bookingId = asId(data?.bookingId);
   const tripId = asId(data?.tripId);
   const incidentId = asId(data?.incidentId);
+  const vehicleId = asId(data?.vehicleId);
+  const documentId = asId(data?.documentId);
   switch (data?.type) {
     case 'NEW_MESSAGE':
       return bookingId ? { pathname: '/chat/[bookingId]', params: { bookingId } } : null;
     case 'REVIEW_REQUEST':
       return bookingId ? { pathname: '/review/[bookingId]', params: { bookingId } } : null;
     case 'TRIP_CANCELLED':
-      // Passager : propositions de remplacement ; conducteur : son trajet.
-      if (bookingId) return { pathname: '/replacement/[bookingId]', params: { bookingId } };
+      // Passager : sa réservation (cause, remboursement, accès aux remplacements) ; conducteur : son trajet.
+      if (bookingId) return { pathname: '/booking/[id]', params: { id: bookingId } };
       return tripId ? { pathname: '/driver/trip/[id]', params: { id: tripId } } : null;
     case 'REPLACEMENT_OFFERED':
       return bookingId ? { pathname: '/replacement/[bookingId]', params: { bookingId } } : null;
@@ -49,6 +51,19 @@ export function routeForNotification(data: Record<string, unknown> | undefined):
     case 'VEHICLE_VERIFIED':
     case 'VEHICLE_REJECTED':
       return { pathname: '/driver/vehicles' };
+    case 'DOCUMENT_VERIFIED':
+    case 'DOCUMENT_REJECTED':
+    case 'DOCUMENT_EXPIRING':
+      // Pièce du conducteur (documentId) ou pièce d'un véhicule (vehicleId) ; sans identifiant, la liste des pièces.
+      if (documentId) return { pathname: '/driver/piece/[id]', params: { id: documentId } };
+      if (vehicleId) return { pathname: '/driver/vehicle/[id]', params: { id: vehicleId } };
+      return { pathname: '/driver/pieces' };
+    case 'DOCUMENT_EXPIRED':
+      return { pathname: '/driver/pieces' };
+    case 'VEHICLE_DOCUMENTS_REQUIRED':
+      return vehicleId ? { pathname: '/driver/vehicle/[id]', params: { id: vehicleId } } : { pathname: '/driver/vehicles' };
+    case 'DRIVER_TRIPS_CANCELLED':
+      return { pathname: '/driver/trips-annules' };
     case 'INCIDENT_UPDATED':
     case 'INCIDENT_MESSAGE':
       return incidentId ? { pathname: '/incident/[id]', params: { id: incidentId } } : { pathname: '/incident' };

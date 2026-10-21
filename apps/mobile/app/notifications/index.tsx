@@ -5,7 +5,10 @@ import { Alert, View } from 'react-native';
 import { apiErrorMessage, archiveNotification, listNotifications, markNotificationRead, markNotificationUnread } from '../../src/api';
 import type { AppNotification } from '../../src/api/types';
 import { formatDateTime } from '../../src/lib/datetime';
+import { notificationExtraLine, notificationMeta } from '../../src/lib/labels';
 import { routeForNotification } from '../../src/lib/notificationRoute';
+import { Icon } from '../../src/ui/components';
+import { useTheme } from '../../src/ui/theme';
 import { Badge, Body, Button, Card, Chips, Empty, H1, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 
@@ -14,6 +17,9 @@ export const isUnread = (n: AppNotification) => n.readAt === null;
 type Filter = 'all' | 'unread';
 
 function Item({ n, onChange }: { n: AppNotification; onChange: () => void }) {
+  const t = useTheme();
+  const meta = notificationMeta(n.type);
+  const extra = notificationExtraLine(n.type, n.payload);
   const fail = (e: unknown) => Alert.alert('Action impossible', apiErrorMessage(e));
   const read = useMutation({ mutationFn: () => (isUnread(n) ? markNotificationRead(n.id) : markNotificationUnread(n.id)), onSuccess: onChange, onError: fail });
   const archive = useMutation({ mutationFn: () => archiveNotification(n.id), onSuccess: onChange, onError: fail });
@@ -27,11 +33,14 @@ function Item({ n, onChange }: { n: AppNotification; onChange: () => void }) {
   return (
     <Card onPress={open} accessibilityLabel={`${isUnread(n) ? 'Non lue : ' : ''}${n.title}. ${n.body}`}>
       <Row wrap>
+        <Icon name={meta.icon} size={18} color={t.text} />
+        <Body small muted>{meta.label}</Body>
         {isUnread(n) ? <Badge text="Non lue" tone="warn" /> : <Badge text="Lue" tone="neutral" />}
         <Body muted small>{formatDateTime(n.createdAt)}</Body>
       </Row>
       <Body style={{ fontWeight: '700' }}>{n.title}</Body>
       {n.body ? <Body>{n.body}</Body> : null}
+      {extra ? <Body muted>{extra}</Body> : null}
       <Row>
         <View style={{ flex: 1 }}><Button title={isUnread(n) ? 'Marquer comme lue' : 'Marquer comme non lue'} variant="secondary" onPress={() => read.mutate()} loading={read.isPending} /></View>
         <View style={{ flex: 1 }}><Button title="Archiver" variant="quiet" onPress={() => archive.mutate()} loading={archive.isPending} /></View>

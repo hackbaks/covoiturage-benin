@@ -257,8 +257,8 @@ describe('libellés', () => {
 });
 
 describe('notifications : destination au toucher (nouveaux types)', () => {
-  it('annulation côté passager : écran de remplacement ; côté conducteur : son trajet', () => {
-    expect(routeForNotification({ type: 'TRIP_CANCELLED', bookingId: 'b1', tripId: 't1' })).toEqual({ pathname: '/replacement/[bookingId]', params: { bookingId: 'b1' } });
+  it('annulation côté passager : sa réservation ; côté conducteur : son trajet', () => {
+    expect(routeForNotification({ type: 'TRIP_CANCELLED', bookingId: 'b1', tripId: 't1' })).toEqual({ pathname: '/booking/[id]', params: { id: 'b1' } });
     expect(routeForNotification({ type: 'TRIP_CANCELLED', tripId: 't1' })).toEqual({ pathname: '/driver/trip/[id]', params: { id: 't1' } });
   });
   it('paiement, remboursement, reversement, identité, incident', () => {
