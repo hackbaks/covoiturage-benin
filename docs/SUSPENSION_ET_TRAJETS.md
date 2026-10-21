@@ -76,3 +76,6 @@ WHERE d.suspended AND t.status = 'SCHEDULED';
 - Une pièce de **véhicule** expirée ou refusée bloque ce véhicule pour les nouvelles publications mais n'annule pas les trajets déjà publiés avec lui.
 - Un trajet **en cours** d'un conducteur suspendu n'est pas interrompu (sécurité des passagers à bord) ; la modération le traite.
 - Le délai de recherche de remplacement et l'offre aux passagers suivent les réglages existants (`replacement.*`).
+
+## 7. Compléments d'API
+La liste `GET /admin/drivers` expose `suspendedAt` et `suspensionReason` ; le filtre `status=SUSPENDED` / `EXPIRED` sépare suspension par un administrateur et suspension automatique pour pièce expirée. Voir `ETAPE8_CONTRATS_API.md`, « Compléments ».

@@ -60,3 +60,7 @@ Lecture : `GET /commissions/config` et `GET /cancellation-policy` (publics, `?co
 - Le barème d'annulation est lié à la réservation, mais **aucun texte contractuel** n'est encore associé à une version : les conditions générales doivent le citer (volet juridique).
 - Le back-office n'envoie pas encore de motif ni de date d'effet (étape 8) : ces champs sont facultatifs pour ne pas casser l'écran actuel.
 - Les offres de remplacement affichent leurs montants avec la commission du pays par défaut ; le transfert, lui, applique les règles figées.
+
+## 6. Lecture des versions figées et date d'effet
+- `GET /payments/:id` renvoie `commissionVersion`, `cancellationVersion` (numéros figés par la réservation, jamais ceux en vigueur) et `bookingModeSnapshot`.
+- `GET /commissions/config` et `GET /cancellation-policy` ajoutent `effectiveFrom` (ISO) : date d'effet de la version en vigueur.

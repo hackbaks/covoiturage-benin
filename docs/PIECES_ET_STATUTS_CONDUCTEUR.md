@@ -125,3 +125,9 @@ La règle de blocage est **la même** que celle de la publication : `vehicleDocu
 - Une pièce de véhicule qui expire ne suspend pas le conducteur et n'annule pas ses trajets futurs ; la suspension d'un conducteur annule en revanche ses trajets à venir (voir `SUSPENSION_ET_TRAJETS.md`).
 - L'application mobile et le back-office n'ont pas encore d'écran pour déposer les pièces d'un véhicule, voir les statuts ni passer les décisions pièce par pièce (étape 8) : l'API les fournit.
 - Aucun contrôle automatique de l'authenticité d'une pièce : la vérification est humaine.
+
+## 9. Compléments d'API (écrans du back-office)
+
+- `GET /admin/drivers` : `suspendedAt`, `suspensionReason`, et filtre `status` sur les statuts du cahier (§ 4), en plus des statuts de vérification historiques. `REJECTED` s'entend au sens du cahier (refusé et non suspendu).
+- **Aperçu de blocage** `POST /admin/countries/:id/document-requirements/preview` (SUPER_ADMIN, sans effet de bord) : donne `{ blockedDrivers, blockedVehicles }` pour une politique hypothétique, avec les règles de la publication (§ 6 : mesurer l'impact avant de déployer). Détail : `ETAPE8_CONTRATS_API.md`, « Compléments ».
+- `GET /admin/countries/:id/settings/effective` : valeur effective, valeur par défaut et origine (`country` | `global` | `default`) de `drivers.documents` et des autres réglages de pays.

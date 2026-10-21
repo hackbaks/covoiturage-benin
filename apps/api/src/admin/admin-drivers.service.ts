@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { VerificationStatus } from '@prisma/client';
+import { Prisma, VerificationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { driverStatusOf } from '../drivers/driver-status';
+import { DRIVER_STATUSES, DriverStatus, driverStatusOf } from '../drivers/driver-status';
 import { evaluateEligibility } from '../drivers/eligibility';
 import { SettingsService } from '../settings/settings.service';
 import { TripsService } from '../trips/trips.service';
@@ -19,11 +19,30 @@ export class AdminDriversService {
     @Optional() private readonly trips?: TripsService,
   ) {}
 
-  async list(status: VerificationStatus | undefined, take = 50, skip = 0) {
+  /**
+   * Traduit un statut du cahier en filtre de base de données. Miroir de `driverStatusOf` (un test compare les deux sur tous les
+   * cas) : suspendu (`suspendedFor` ≠ pièce expirée) / expiré (pièce expirée) d'abord, puis l'état de vérification.
+   */
+  static statusWhere(status: DriverStatus): Prisma.DriverWhereInput {
+    const active: Prisma.DriverWhereInput = { suspended: false };
+    const personalDocs = { documents: { some: { vehicleId: null } } };
+    switch (status) {
+      case 'EXPIRED': return { suspended: true, suspendedFor: 'DOCUMENT_EXPIRED' };
+      case 'SUSPENDED': return { suspended: true, OR: [{ suspendedFor: null }, { suspendedFor: { not: 'DOCUMENT_EXPIRED' } }] };
+      case 'APPROVED': return { ...active, verificationStatus: VerificationStatus.VERIFIED };
+      case 'REJECTED': return { ...active, verificationStatus: VerificationStatus.REJECTED };
+      case 'DRAFT': return { ...active, verificationStatus: VerificationStatus.SUBMITTED, NOT: personalDocs };
+      case 'PENDING_REVIEW':
+        return { ...active, OR: [{ verificationStatus: { in: [VerificationStatus.UNDER_REVIEW, VerificationStatus.TO_COMPLETE] } }, { verificationStatus: VerificationStatus.SUBMITTED, ...personalDocs }] };
+    }
+  }
+
+  async list(status: string | undefined, take = 50, skip = 0) {
     take = Math.min(Math.max(take, 1), 100);
     skip = Math.max(skip, 0);
     const rows = await this.prisma.driver.findMany({
-      where: status ? { verificationStatus: status } : undefined,
+      // Statut du cahier (calculé) ou, comme avant, statut de vérification stocké.
+      where: !status ? undefined : (DRIVER_STATUSES as readonly string[]).includes(status) ? AdminDriversService.statusWhere(status as DriverStatus) : { verificationStatus: status as VerificationStatus },
       orderBy: { createdAt: 'asc' },
       take,
       skip,
@@ -32,6 +51,8 @@ export class AdminDriversService {
         verificationStatus: true,
         suspended: true,
         suspendedFor: true,
+        suspendedAt: true,
+        suspensionReason: true,
         createdAt: true,
         user: { select: { firstName: true, lastName: true, phone: true } },
         _count: { select: { documents: { where: { vehicleId: null } } } },

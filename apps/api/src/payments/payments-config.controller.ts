@@ -21,13 +21,13 @@ export class PaymentsConfigController {
   async commission(@Query() q: CountryQuery) {
     const country = q.countryId ?? DEFAULT_COUNTRY_ID;
     const v = await this.settings.commissionVersion(country);
-    return { commission: v.policy, version: v.version, paymentsEnabled: await this.settings.paymentsEnabled(country) };
+    return { commission: v.policy, version: v.version, effectiveFrom: v.effectiveFrom.toISOString(), paymentsEnabled: await this.settings.paymentsEnabled(country) };
   }
 
   @Get('cancellation-policy')
   async cancellation(@Query() q: CountryQuery) {
     const v = await this.settings.cancellationVersion(q.countryId ?? DEFAULT_COUNTRY_ID);
-    return { ...v.policy, version: v.version };
+    return { ...v.policy, version: v.version, effectiveFrom: v.effectiveFrom.toISOString() };
   }
 
   /** Historique complet : chaque version, qui l'a publiée, quand elle prend effet, pourquoi. */

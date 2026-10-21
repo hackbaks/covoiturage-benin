@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { DRIVER_STATUSES } from '../drivers/driver-status';
 import { ReportStatus, VerificationStatus } from '@prisma/client';
 
 /**
@@ -20,6 +21,12 @@ export class ReportsQuery extends PageQuery {
   @IsOptional() @IsEnum(ReportStatus) status?: ReportStatus;
 }
 
+/**
+ * Filtre `status` de la liste des conducteurs : soit un statut de vérification stocké (historique : SUBMITTED, UNDER_REVIEW,
+ * VERIFIED, TO_COMPLETE, REJECTED), soit un statut du cahier des charges calculé (DRAFT, PENDING_REVIEW, APPROVED, REJECTED,
+ * SUSPENDED, EXPIRED). REJECTED existe dans les deux : il s'entend au sens du cahier (refusé et non suspendu).
+ */
+export const DRIVER_LIST_STATUSES = [...Object.values(VerificationStatus), ...DRIVER_STATUSES.filter((s) => !(s in VerificationStatus))] as const;
 export class DriversQuery extends PageQuery {
-  @IsOptional() @IsEnum(VerificationStatus) status?: VerificationStatus;
+  @IsOptional() @IsIn(DRIVER_LIST_STATUSES) status?: (typeof DRIVER_LIST_STATUSES)[number];
 }

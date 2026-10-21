@@ -11,6 +11,11 @@ import {
 } from '../payments/money';
 
 const TTL_MS = 60_000;
+/** Valeurs par défaut du code pour les réglages numériques par pays (source unique : lues par le service et par l'écran des réglages). */
+export const DEFAULT_BOOKING_RESPONSE_HOURS = 12;
+export const DEFAULT_TRIPS_PER_24H = 6;
+/** D'où vient la valeur effective d'un réglage : propre au pays, global, ou valeur par défaut du code. */
+export type SettingOrigin = 'country' | 'global' | 'default';
 const EPOCH = new Date(0);
 /** Reprises autorisées quand plusieurs publications visent le même numéro de version en même temps. */
 const MAX_PUBLISH_RETRIES = 6;
@@ -58,6 +63,17 @@ export class SettingsService {
     return value;
   }
 
+  /**
+   * Origine de la valeur effective d'une clé pour un pays : même ordre que `raw` (pays, puis global, puis défaut du code),
+   * lu directement en base (jamais dans le cache : l'écran d'administration doit montrer l'état réel).
+   */
+  async originOf(key: string, countryId: string): Promise<SettingOrigin> {
+    const local = await this.prisma.countrySetting.findUnique({ where: { countryId_key: { countryId, key } } });
+    if (local?.value !== undefined && local?.value !== null) return 'country';
+    const global = await this.prisma.setting.findUnique({ where: { key } });
+    return global?.value !== undefined && global?.value !== null ? 'global' : 'default';
+  }
+
   async fare(countryId?: string): Promise<FareSettings> {
     return { ...DEFAULT_FARE_SETTINGS, ...(await this.raw<Partial<FareSettings>>('fare', {}, countryId)) };
   }
@@ -90,12 +106,12 @@ export class SettingsService {
 
   /** Délai accordé au conducteur pour répondre à une demande de place (heures). */
   async bookingResponseHours(countryId?: string): Promise<number> {
-    return Number(await this.raw<number>('booking.responseHours', 12, countryId));
+    return Number(await this.raw<number>('booking.responseHours', DEFAULT_BOOKING_RESPONSE_HOURS, countryId));
   }
 
   /** Nombre maximal de trajets qu'un conducteur peut publier sur 24 h (anti-détournement en taxi). */
   async maxTripsPer24h(countryId?: string): Promise<number> {
-    return Number(await this.raw<number>('limits.tripsPer24h', 6, countryId));
+    return Number(await this.raw<number>('limits.tripsPer24h', DEFAULT_TRIPS_PER_24H, countryId));
   }
 
   /** Jours après lesquels un trajet terminé ou annulé est archivé automatiquement. */

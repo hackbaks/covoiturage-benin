@@ -5,7 +5,7 @@ import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsLatitude, IsLongitude, IsNotEmpty, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AdminRoles, RolesGuard } from '../auth/roles.guard';
-import { CountriesService } from './countries.service';
+import { CountriesService, parseHypotheticalRequirements } from './countries.service';
 
 class CreateCountryDto {
   @Matches(/^[A-Z]{2}$/) isoCode: string;
@@ -149,6 +149,20 @@ export class AdminCountriesController {
   @Get('countries/:id/settings')
   settings(@Param('id', ParseUUIDPipe) id: string) {
     return this.countries.countrySettings(id);
+  }
+
+  /** Pour chaque clé connue : valeur effective, valeur par défaut du serveur et origine (`country` | `global` | `default`). */
+  @Get('countries/:id/settings/effective')
+  effectiveSettings(@Param('id', ParseUUIDPipe) id: string) {
+    return this.countries.effectiveSettings(id);
+  }
+
+  /** Aperçu de blocage d'une politique de pièces hypothétique : lecture seule, aucune écriture. */
+  @Post('countries/:id/document-requirements/preview')
+  @HttpCode(200)
+  @AdminRoles()
+  previewDocumentRequirements(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.countries.previewDocumentRequirements(id, parseHypotheticalRequirements(body));
   }
 
   @Put('countries/:id/settings/:key')

@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, TripStatus } from '@prisma/client';
+import { CORRIDOR_LABEL_SELECT, corridorRef } from '../countries/corridor-label';
 import { aggregatePaymentStatus } from '../payments/payment-summary';
 import { PrismaService } from '../prisma/prisma.service';
 import { TripsService } from '../trips/trips.service';
@@ -94,6 +95,7 @@ export class AdminInsightsService {
         where, orderBy: { departureAt: 'desc' }, take: clamp(q.take ?? 50, 1, 100), skip: Math.max(q.skip ?? 0, 0),
         select: {
           id: true, originLabel: true, destinationLabel: true, departureAt: true, status: true, seatsTotal: true, seatsAvailable: true, fareXof: true,
+          bookingMode: true, currencyCode: true, distanceM: true, corridorId: true, corridor: { select: CORRIDOR_LABEL_SELECT },
           driver: { select: { userId: true, user: { select: { firstName: true } } } },
           _count: { select: { bookings: true } },
           bookings: { select: { payments: { select: { status: true }, orderBy: { createdAt: 'desc' }, take: 1 } } },
@@ -103,7 +105,7 @@ export class AdminInsightsService {
     ]);
     // Statut de paiement du trajet : le plus préoccupant parmi les dernières tentatives de ses réservations.
     return {
-      items: items.map(({ bookings, ...trip }) => ({ ...trip, paymentStatus: aggregatePaymentStatus(bookings.flatMap((b) => b.payments.map((p) => p.status))) })),
+      items: items.map(({ bookings, corridor, ...trip }) => ({ ...trip, corridor: corridorRef(corridor), paymentStatus: aggregatePaymentStatus(bookings.flatMap((b) => b.payments.map((p) => p.status))) })),
       total,
     };
   }
@@ -113,6 +115,7 @@ export class AdminInsightsService {
       where: { id },
       include: {
         vehicle: { select: { brand: true, model: true, color: true, plate: true } },
+        corridor: { select: CORRIDOR_LABEL_SELECT },
         bookings: {
           select: {
             id: true, status: true, seats: true, createdAt: true, passenger: { select: { id: true, firstName: true } },
@@ -123,8 +126,9 @@ export class AdminInsightsService {
       },
     });
     if (!trip) throw new NotFoundException();
+    const { corridor, ...rest } = trip;
     const bookings = trip.bookings.map(({ payments, ...b }) => ({ ...b, paymentStatus: payments[0]?.status ?? null }));
-    return { ...trip, bookings, paymentStatus: aggregatePaymentStatus(bookings.flatMap((b) => (b.paymentStatus ? [b.paymentStatus] : []))), coords: await this.trips.coords(id) };
+    return { ...rest, corridor: corridorRef(corridor), bookings, paymentStatus: aggregatePaymentStatus(bookings.flatMap((b) => (b.paymentStatus ? [b.paymentStatus] : []))), coords: await this.trips.coords(id) };
   }
 
   /** Annulation par l'administration : mêmes effets que l'annulation par le conducteur (places, notifications). */

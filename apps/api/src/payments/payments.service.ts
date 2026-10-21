@@ -223,9 +223,17 @@ export class PaymentsService {
     const isDriver = payment.driverId === userId;
     if (!isPayer && !isDriver && !(await canViewFinance(this.prisma, userId))) throw new NotFoundException();
 
+    // Règles figées par la réservation (numéros de version, jamais celles en vigueur aujourd'hui) et mode de réservation du trajet à la demande.
+    const [commission, cancellation, snapshot] = await Promise.all([
+      this.settings.commissionForBooking(payment.bookingId),
+      this.settings.cancellationForBooking(payment.bookingId),
+      this.prisma.booking.findUnique({ where: { id: payment.bookingId }, select: { bookingModeSnapshot: true } }),
+    ]);
+    const frozen = { commissionVersion: commission.version, cancellationVersion: cancellation.version, bookingModeSnapshot: snapshot?.bookingModeSnapshot ?? null };
+
     // Le numéro (même masqué) et la référence fournisseur ne sont communiqués qu'au payeur et à la finance ;
     // la clé d'idempotence n'est jamais exposée.
-    const shared: Omit<typeof payment, 'idempotencyKey'> & { idempotencyKey?: string } = { ...payment };
+    const shared: Omit<typeof payment, 'idempotencyKey'> & { idempotencyKey?: string } & typeof frozen = { ...payment, booking: { ...payment.booking, ...frozen }, ...frozen };
     delete shared.idempotencyKey;
     if (!isDriver || isPayer) return shared;
     const forDriver: Partial<typeof shared> = { ...shared };

@@ -1,16 +1,42 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import { ActivationStatus, Prisma } from '@prisma/client';
+import { ActivationStatus, Prisma, VerificationStatus } from '@prisma/client';
 import { AuditService } from '../admin/audit.service';
 import { SETTING_SCHEMAS, SettingKey } from '../admin/admin-settings.service';
 import { isValidTimeZone } from '../common/timezone';
 import { PrismaService } from '../prisma/prisma.service';
-import { SettingsService } from '../settings/settings.service';
-import { pickDocumentRequirements } from '../drivers/document-requirements';
+import { DEFAULT_BOOKING_RESPONSE_HOURS, DEFAULT_TRIPS_PER_24H, SettingOrigin, SettingsService } from '../settings/settings.service';
+import { DEFAULT_DOCUMENT_REQUIREMENTS, DocumentRequirements, pickDocumentRequirements } from '../drivers/document-requirements';
+import { evaluateEligibility, evaluateVehicles, withVehicles } from '../drivers/eligibility';
+import { DEFAULT_FARE_CAP } from '../trips/fare';
 import { CorridorLike, LatLngLike, decideCorridor } from './corridor-rules';
-import { ZERO_DECIMAL_CURRENCIES, isSupportedCurrency } from './countries.constants';
+import { DEFAULT_CORRIDOR_RADIUS_KM, ZERO_DECIMAL_CURRENCIES, isSupportedCurrency } from './countries.constants';
 
 const slugify = (name: string) =>
   name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+/** Clés de réglage par pays que l'écran d'administration montre avec leur valeur par défaut et l'origine de la valeur effective. */
+export const EFFECTIVE_SETTING_KEYS = ['fare.cap', 'corridors.required', 'corridors.radiusKm', 'limits.tripsPer24h', 'booking.responseHours', 'drivers.documents'] as const;
+export type EffectiveSettingKey = (typeof EFFECTIVE_SETTING_KEYS)[number];
+
+/** Valeur par défaut du code pour chaque clé (celle qui s'applique quand ni le pays ni le global ne la fixent). */
+export const SETTING_DEFAULT_VALUES: Record<EffectiveSettingKey, unknown> = {
+  'fare.cap': DEFAULT_FARE_CAP,
+  'corridors.required': false,
+  'corridors.radiusKm': DEFAULT_CORRIDOR_RADIUS_KM,
+  'limits.tripsPer24h': DEFAULT_TRIPS_PER_24H,
+  'booking.responseHours': DEFAULT_BOOKING_RESPONSE_HOURS,
+  'drivers.documents': pickDocumentRequirements(DEFAULT_DOCUMENT_REQUIREMENTS),
+};
+
+/** Politique de pièces hypothétique soumise à l'aperçu de blocage (la `version` n'a pas de sens : rien n'est publié). */
+export type HypotheticalRequirements = Pick<DocumentRequirements, 'driver' | 'vehicle' | 'expiryRequired'>;
+
+/** Valide le corps de l'aperçu avec le schéma du réglage `drivers.documents` (mêmes types admis, mêmes bornes), sans `version`. */
+export function parseHypotheticalRequirements(body: unknown): HypotheticalRequirements {
+  const parsed = SETTING_SCHEMAS['drivers.documents'].omit({ version: true }).safeParse(body);
+  if (!parsed.success) throw new BadRequestException(parsed.error.issues.map((i) => `${i.path.join('.') || 'corps'} : ${i.message}`));
+  return parsed.data;
+}
 
 export interface CountryInput {
   isoCode: string;
@@ -288,7 +314,76 @@ export class CountriesService {
   async countrySettings(countryId: string) {
     await this.get(countryId);
     const rows = await this.prisma.countrySetting.findMany({ where: { countryId }, orderBy: { key: 'asc' } });
-    return rows.map((r) => ({ key: r.key, value: r.value, updatedAt: r.updatedAt }));
+    // Les lignes restent celles des seuls réglages propres au pays ; `origin` et `default` s'y ajoutent (la liste complète est dans `effectiveSettings`).
+    return rows.map((r) => ({
+      key: r.key, value: r.value, updatedAt: r.updatedAt, origin: 'country' as SettingOrigin,
+      default: r.key in SETTING_DEFAULT_VALUES ? SETTING_DEFAULT_VALUES[r.key as EffectiveSettingKey] : null,
+    }));
+  }
+
+  /**
+   * Pour chaque clé connue : la valeur effective dans ce pays, la valeur par défaut du serveur et l'origine de la valeur
+   * effective (`country` | `global` | `default`). Les valeurs viennent des mêmes lecteurs que le reste de l'API.
+   */
+  async effectiveSettings(countryId: string) {
+    await this.get(countryId);
+    const [fareCap, required, radius, perDay, responseHours, documents] = await Promise.all([
+      this.settings.fareCap(countryId),
+      this.settings.corridorsRequired(countryId),
+      this.settings.corridorRadiusKm(countryId),
+      this.settings.maxTripsPer24h(countryId),
+      this.settings.bookingResponseHours(countryId),
+      this.settings.documentRequirements(countryId),
+    ]);
+    const values: Record<EffectiveSettingKey, unknown> = {
+      'fare.cap': fareCap, 'corridors.required': required, 'corridors.radiusKm': radius, 'limits.tripsPer24h': perDay,
+      'booking.responseHours': responseHours, 'drivers.documents': pickDocumentRequirements(documents),
+    };
+    const origins = await Promise.all(EFFECTIVE_SETTING_KEYS.map((k) => this.settings.originOf(k, countryId)));
+    return {
+      countryId,
+      effective: Object.fromEntries(EFFECTIVE_SETTING_KEYS.map((k, i) => [k, { value: values[k], default: SETTING_DEFAULT_VALUES[k], origin: origins[i] }])) as
+        Record<EffectiveSettingKey, { value: unknown; default: unknown; origin: SettingOrigin }>,
+    };
+  }
+
+  /**
+   * Aperçu de blocage (sans effet de bord, rien n'est écrit) : combien de conducteurs approuvés et non suspendus du pays, et de
+   * leurs véhicules actifs, deviendraient non publiables avec la politique de pièces proposée par rapport à l'actuelle.
+   * Aucune règle propre : `evaluateEligibility` + `evaluateVehicles` + `withVehicles`, exactement ce que contrôle la publication.
+   */
+  async previewDocumentRequirements(countryId: string, proposed: HypotheticalRequirements, now = new Date()) {
+    await this.get(countryId);
+    const current = await this.settings.documentRequirements(countryId);
+    const next: DocumentRequirements = { ...current, ...proposed };
+    let blockedDrivers = 0;
+    let blockedVehicles = 0;
+    let cursor: string | undefined;
+    for (;;) {
+      const drivers = await this.prisma.driver.findMany({
+        where: { verificationStatus: VerificationStatus.VERIFIED, suspended: false, user: { countryId, status: 'ACTIVE' } },
+        select: {
+          userId: true, verificationStatus: true, suspended: true,
+          vehicles: { select: { id: true, plate: true, active: true } },
+          documents: { select: { type: true, expiresAt: true, status: true, vehicleId: true, createdAt: true } },
+        },
+        orderBy: { userId: 'asc' },
+        take: 200,
+        ...(cursor ? { skip: 1, cursor: { userId: cursor } } : {}),
+      });
+      if (!drivers.length) break;
+      cursor = drivers[drivers.length - 1].userId;
+      for (const d of drivers) {
+        const publishable = (req: DocumentRequirements) => withVehicles(
+          evaluateEligibility({ verificationStatus: d.verificationStatus, suspended: d.suspended, vehicleCount: d.vehicles.length, documents: d.documents }, now, req.driver),
+          evaluateVehicles(d.vehicles, d.documents, req, now),
+        ).eligible;
+        if (publishable(current) && !publishable(next)) blockedDrivers++;
+        const before = new Map(evaluateVehicles(d.vehicles, d.documents, current, now).map((v) => [v.vehicleId, v.publishable]));
+        for (const v of evaluateVehicles(d.vehicles, d.documents, next, now)) if (before.get(v.vehicleId) && !v.publishable) blockedVehicles++;
+      }
+    }
+    return { blockedDrivers, blockedVehicles };
   }
 
   async setCountrySetting(adminId: string, countryId: string, key: string, value: unknown, reason?: string) {
