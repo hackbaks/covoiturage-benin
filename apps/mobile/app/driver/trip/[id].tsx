@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, Share, View } from 'react-native';
 import { acceptBooking, apiErrorMessage, completeTrip, getTrip, markNoShow, rejectBooking, shareTrip, startTrip, tripBookings, type TripV3 } from '../../../src/api';
 import { useTripTracking } from '../../../src/driver/useTripTracking';
-import { formatDateTime, formatTime } from '../../../src/lib/datetime';
+import { formatDateTime } from '../../../src/lib/datetime';
 import { bookingModeLabel } from '../../../src/lib/booking-mode';
 import { formatXof, TRIP_LABELS, tripTone } from '../../../src/lib/format';
 import { BookingCard, SeatsBlock } from '../../../src/trips/DriverTripBlocks';
@@ -61,7 +61,7 @@ export default function DriverTrip() {
                 <View style={{ flex: 1 }} />
                 <Num strong size={18} color={th.primary}>{t.fareXof === 0 ? 'Gratuit' : t.currencyCode ? formatMoney(t.fareXof ?? 0, t.currencyCode) : formatXof(t.fareXof)}</Num>
               </Row>
-              <RouteStops origin={t.originLabel} destination={t.destinationLabel} originTime={formatTime(t.departureAt)} />
+              <RouteStops origin={t.originLabel} destination={t.destinationLabel} />
               <Row>
                 <Icon name="calendar" size={16} color={th.muted} />
                 <Body muted>{formatDateTime(t.departureAt)}</Body>
