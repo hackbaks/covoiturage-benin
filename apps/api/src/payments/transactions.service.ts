@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../admin/audit.service';
 import { toCsv } from '../admin/csv';
 import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import { canViewFinance } from './access';
 import { FinanceAuditQuery, FinanceSummaryQuery, HistoryQuery, HistoryType } from './payments.dto';
 
@@ -46,10 +47,15 @@ const routeOf = (t: { originLabel: string; destinationLabel: string }) => `${t.o
 
 @Injectable()
 export class TransactionsService {
+  private readonly settings: SettingsService;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-  ) {}
+    @Optional() settings?: SettingsService,
+  ) {
+    this.settings = settings ?? new SettingsService(prisma);
+  }
 
   // ------------------------------------------------------------- historique
 
@@ -150,6 +156,8 @@ export class TransactionsService {
     if (p.payerId !== userId && p.driverId !== userId && !(await canViewFinance(this.prisma, userId))) throw new NotFoundException();
     const isDriverView = p.driverId === userId && p.payerId !== userId;
     const trip = p.booking.trip;
+    // Version de la commission FIGÉE par la réservation (jamais celle en vigueur aujourd'hui).
+    const commission = await this.settings.commissionForBooking(p.bookingId);
     return {
       receiptNumber: `REC-${p.heldAt.toISOString().slice(0, 7).replace('-', '')}-${p.id.slice(0, 8).toUpperCase()}`,
       issuedAt: p.heldAt,
@@ -163,6 +171,8 @@ export class TransactionsService {
       amounts: { subtotalXof: p.subtotalXof, commissionXof: p.commissionXof, passengerPaysXof: p.passengerPaysXof, driverNetXof: p.driverNetXof, refundedXof: p.refundedXof },
       refunds: p.refunds,
       payout: p.payout,
+      currencyCode: p.currencyCode,
+      commissionVersion: commission.version,
     };
   }
 

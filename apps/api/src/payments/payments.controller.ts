@@ -51,7 +51,8 @@ export class PaymentsController {
     return this.transactions.exportCsv(u.id, q);
   }
 
-  @Get('receipts/:paymentId')
+  // Alias REST « payments/:id/receipt » de la route historique « receipts/:paymentId ».
+  @Get(['payments/:paymentId/receipt', 'receipts/:paymentId'])
   receipt(@CurrentUser() u: AuthUser, @Param('paymentId', ParseUUIDPipe) paymentId: string) {
     return this.transactions.receipt(u.id, paymentId);
   }

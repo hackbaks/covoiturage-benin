@@ -44,7 +44,7 @@ run('Paiements (HTTP, PostGIS)', () => {
 
   afterAll(async () => {
     await s.settings.set('payouts.delayHours', 24);
-    await s.prisma.setting.deleteMany({ where: { key: { in: ['payouts.delayHours'] } } });
+    await s.prisma.setting.deleteMany({ where: { key: { in: ['payouts.delayHours', 'booking.responseHours'] } } });
     await app.close();
     await fx.cleanup();
     await resetPolicyVersions(s.prisma);

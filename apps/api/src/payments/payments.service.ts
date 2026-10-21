@@ -26,6 +26,7 @@ export interface PaymentOutcome {
   status: 'HELD' | 'FAILED' | 'REFUNDED';
   bookingStatus: string;
   amounts: { subtotalXof: number; commissionXof: number; passengerPaysXof: number; driverNetXof: number };
+  currencyCode: string;
   method: string;
   payerPhoneMasked: string | null;
   failureReason: string | null;
@@ -42,6 +43,7 @@ function toOutcome(p: PaymentRow, bookingStatus: string): PaymentOutcome {
     status: p.status === 'HELD' ? 'HELD' : p.status === 'FAILED' ? 'FAILED' : 'REFUNDED',
     bookingStatus,
     amounts: { subtotalXof: p.subtotalXof, commissionXof: p.commissionXof, passengerPaysXof: p.passengerPaysXof, driverNetXof: p.driverNetXof },
+    currencyCode: p.currencyCode,
     method: p.method,
     payerPhoneMasked: p.payerPhoneMasked,
     failureReason: p.failureReason,

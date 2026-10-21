@@ -25,6 +25,7 @@ const TRIP_SUMMARY = {
   departureAt: true,
   status: true,
   fareXof: true,
+  currencyCode: true,
   driverId: true,
   driver: { select: { user: { select: { firstName: true } } } },
   vehicle: { select: { brand: true, model: true, color: true } },
@@ -44,6 +45,8 @@ export function presentBooking(b: Row, userId: string, now = new Date()) {
   const received = reviews.find((r) => r.targetId === userId);
   return {
     ...booking,
+    // Devise de la réservation = celle du trajet.
+    currencyCode: trip.currencyCode,
     phase: trip.status === 'IN_PROGRESS' ? 'CURRENT' : trip.status === 'COMPLETED' || trip.status === 'CANCELLED' || trip.status === 'ARCHIVED' || trip.departureAt < now ? 'PAST' : 'UPCOMING',
     trip: {
       id: trip.id,
@@ -52,6 +55,7 @@ export function presentBooking(b: Row, userId: string, now = new Date()) {
       departureAt: trip.departureAt,
       status: trip.status,
       fareXof: trip.fareXof,
+      currencyCode: trip.currencyCode,
     },
     driver: { id: trip.driverId, firstName: trip.driver.user.firstName },
     vehicle: trip.vehicle,

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, TripStatus } from '@prisma/client';
+import { CancelCause, Prisma, TripStatus } from '@prisma/client';
 import { earningsByTrip, noEarnings } from '../payments/payment-summary';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
@@ -13,6 +13,8 @@ export type TripScope = 'past' | 'current' | 'upcoming';
 export interface TripListQuery {
   scope?: TripScope;
   status?: TripStatus;
+  /** Causes d'annulation retenues (OU) ; absent = pas de filtre. */
+  cancelReason?: CancelCause[];
   from?: Date;
   to?: Date;
   take?: number;
@@ -181,6 +183,7 @@ export class TripLifecycleService {
       AND: [
         { driverId: userId },
         ...(q.status ? [{ status: q.status }] : []),
+        ...(q.cancelReason?.length ? [{ cancelReason: { in: q.cancelReason } }] : []),
         ...(range ? [{ departureAt: range }] : []),
         ...[scopeWhere(q.scope, now), extra].filter((x): x is Prisma.TripWhereInput => x !== undefined),
       ],

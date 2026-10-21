@@ -35,6 +35,8 @@ run('Étape 8 : compléments d’API', () => {
   jest.setTimeout(240_000);
   beforeAll(async () => {
     await s.prisma.$connect();
+    // Réglages laissés par un autre fichier de test : on repart des valeurs par défaut.
+    await s.prisma.setting.deleteMany({ where: { key: { in: ['limits.tripsPer24h', 'booking.responseHours'] } } });
     kit = await bootApp(s);
     appSettings = kit.app.get(SettingsService);
     superAdmin = await fx.admin('SUPER_ADMIN');

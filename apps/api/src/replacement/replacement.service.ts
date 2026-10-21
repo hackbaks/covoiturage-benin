@@ -183,7 +183,7 @@ export class ReplacementService {
     const trips = await this.prisma.trip.findMany({
       where: { id: { in: offers.map((o) => o.tripId) } },
       select: {
-        id: true, originLabel: true, destinationLabel: true, departureAt: true, seatsAvailable: true, fareXof: true,
+        id: true, originLabel: true, destinationLabel: true, departureAt: true, seatsAvailable: true, fareXof: true, currencyCode: true,
         driver: { select: { user: { select: { firstName: true } } } },
       },
     });
@@ -199,7 +199,7 @@ export class ReplacementService {
         const newPays = computeAmounts(t.fareXof ?? 0, c.booking.seats, commission).passengerPaysXof;
         const deltaXof = payment ? newPays - paidXof : 0;
         return [{
-          offerId: o.id, tripId: t.id, expiresAt: o.expiresAt,
+          offerId: o.id, tripId: t.id, expiresAt: o.expiresAt, currencyCode: t.currencyCode,
           trip: { originLabel: t.originLabel, destinationLabel: t.destinationLabel, departureAt: t.departureAt, seatsAvailable: t.seatsAvailable, fareXof: t.fareXof },
           driver: { firstName: t.driver.user.firstName },
           payment: { newTotalXof: newPays, deltaXof, topUpRequired: deltaXof > 0, refundXof: deltaXof < 0 ? -deltaXof : 0 },
