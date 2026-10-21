@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Share } from 'react-native';
 import { apiErrorMessage, changeSeats, getTrip, reservationDetail, shareTrip } from '../../src/api';
+import { reservationCurrency } from '../../src/booking/currency';
 import type { ReservationDetailB, TripB } from '../../src/api/stage8-passenger-b';
 import type { ReservationItem } from '../../src/api/types';
 import { cancelCauseMessage, cancelFollowUp, parseCancelCause } from '../../src/booking/cancelCause';
@@ -52,8 +53,9 @@ function SeatsEditor({ b, currencyCode }: { b: ReservationItem; currencyCode?: s
 export default function BookingDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const booking = useQuery({ queryKey: ['reservation', id], queryFn: () => reservationDetail(id) as Promise<ReservationDetailB> });
-  const trip = useQuery({ queryKey: ['trip', booking.data?.tripId], queryFn: () => getTrip(booking.data!.tripId), enabled: !!booking.data });
-  const currency = (trip.data as TripB | undefined)?.currencyCode;
+  const trip = useQuery({ queryKey: ['trip', booking.data?.tripId], queryFn: () => getTrip(booking.data!.tripId), enabled: !!booking.data && !reservationCurrency(booking.data) });
+  // Devise fournie par la réservation ; repli sur le trajet si l'API ne la donne pas.
+  const currency = reservationCurrency(booking.data) ?? (trip.data as TripB | undefined)?.currencyCode;
   const money = (v: number) => formatMoney(v, currency);
   const [message, setMessage] = useState<string | null>(null);
   const countdown = useCountdown(booking.data && (booking.data.status === 'AWAITING_PAYMENT' || booking.data.status === 'PENDING') ? booking.data.expiresAt : null);

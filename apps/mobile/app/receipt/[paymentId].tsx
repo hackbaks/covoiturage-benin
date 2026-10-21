@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { Share } from 'react-native';
 import { getReceipt, getTrip } from '../../src/api';
-import type { TripB } from '../../src/api/stage8-passenger-b';
-import type { Receipt } from '../../src/api/types';
+import type { ReceiptB, TripB } from '../../src/api/stage8-passenger-b';
+import { commissionRulesLine } from '../../src/booking/currency';
 import { formatDateTime } from '../../src/lib/datetime';
 import { methodLabel } from '../../src/lib/payment';
 import { formatMoney } from '../../src/search/money';
@@ -12,7 +12,7 @@ import { Body, Button, Card, H1, H2, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 
 /** Texte du reçu, partageable tel quel. */
-export function receiptText(r: Receipt, currencyCode?: string | null, commissionVersion?: string | null): string {
+export function receiptText(r: ReceiptB, currencyCode?: string | null): string {
   const money = (v: number) => formatMoney(v, currencyCode);
   const lines = [
     `Reçu ${r.receiptNumber}`,
@@ -23,16 +23,17 @@ export function receiptText(r: Receipt, currencyCode?: string | null, commission
     `Commission de la plateforme : ${money(r.amounts.commissionXof)}`,
   ];
   if (r.amounts.refundedXof > 0) lines.push(`Remboursé : ${money(r.amounts.refundedXof)}`);
-  if (commissionVersion) lines.push(`Règles appliquées : commission v${commissionVersion}`);
+  const rules = commissionRulesLine(r.commissionVersion);
+  if (rules) lines.push(rules);
   return lines.join('\n');
 }
 
 export default function ReceiptScreen() {
-  const { paymentId, currency, commissionVersion } = useLocalSearchParams<{ paymentId: string; currency?: string; commissionVersion?: string }>();
-  const query = useQuery({ queryKey: ['receipt', paymentId], queryFn: () => getReceipt(paymentId) });
-  // Le reçu ne porte pas la devise : elle vient de l'écran de paiement, sinon du trajet.
-  const trip = useQuery({ queryKey: ['trip', query.data?.trip.id], queryFn: () => getTrip(query.data!.trip.id), enabled: !!query.data && !currency, retry: false });
-  const currencyCode = currency || (trip.data as TripB | undefined)?.currencyCode;
+  const { paymentId } = useLocalSearchParams<{ paymentId: string }>();
+  const query = useQuery({ queryKey: ['receipt', paymentId], queryFn: () => getReceipt(paymentId) as Promise<ReceiptB> });
+  // Le reçu porte sa devise et la version de commission ; repli sur le trajet si la devise manque.
+  const trip = useQuery({ queryKey: ['trip', query.data?.trip.id], queryFn: () => getTrip(query.data!.trip.id), enabled: !!query.data && !query.data.currencyCode, retry: false });
+  const currencyCode = query.data?.currencyCode || (trip.data as TripB | undefined)?.currencyCode;
   const money = (v: number) => formatMoney(v, currencyCode);
   return (
     <Screen>
@@ -51,9 +52,9 @@ export default function ReceiptScreen() {
               <KeyValue strong label="Total payé" value={money(r.amounts.passengerPaysXof)} />
               <KeyValue label="Moyen de paiement" value={`${methodLabel(r.method)}${r.payerPhoneMasked ? ` · ${r.payerPhoneMasked}` : ''}`} />
               {r.refunds.map((f) => <KeyValue key={f.id} label={`Remboursement${f.processedAt ? ` du ${formatDateTime(f.processedAt)}` : ''}`} value={money(f.amountXof)} />)}
-              {commissionVersion ? <Body small muted>Règles appliquées : commission v{commissionVersion}</Body> : null}
+              {commissionRulesLine(r.commissionVersion) ? <Body small muted>{commissionRulesLine(r.commissionVersion)}</Body> : null}
             </Card>
-            <Button title="Partager le reçu" variant="secondary" onPress={() => void Share.share({ message: receiptText(r, currencyCode, commissionVersion) })} />
+            <Button title="Partager le reçu" variant="secondary" onPress={() => void Share.share({ message: receiptText(r, currencyCode) })} />
           </>
         )}
       </QueryView>

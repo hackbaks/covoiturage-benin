@@ -10,7 +10,7 @@ const API_FUNCTIONS = [
   'archiveTrip', 'deleteTrip', 'updateTrip', 'createTripV2', 'createRecurring', 'getDriver', 'listMyVehicles', 'getVehicle', 'vehicleVerification', 'updateVehicle',
   'vehiclePhotoUploadUrl', 'addVehiclePhotos', 'removeVehiclePhoto', 'identityStatus', 'identityUploadUrl', 'submitIdentity', 'ratingSummary', 'userRatings',
   'disputeRating', 'rateBooking', 'listNotifications', 'markNotificationRead', 'markNotificationUnread', 'archiveNotification', 'getNotificationPreferences',
-  'saveNotificationPreferences', 'createIncident', 'listIncidents', 'getIncident', 'sendIncidentMessage', 'incidentUploadUrl', 'searchAlternatives',
+  'saveNotificationPreferences', 'createIncident', 'listIncidents', 'getIncident', 'sendIncidentMessage', 'incidentUploadUrl', 'searchAlternatives', 'searchAlternativesB',
   'transferReservation', 'requestReplacementRefund', 'tripBookings', 'cancelTrip', 'uploadToPresigned', 'getLegalTexts', 'getMe', 'acceptLegal', 'applyAsDriver',
   'documentUploadUrl', 'registerDocument', 'createVehicle', 'shareTrip', 'markNoShow', 'acceptBooking', 'rejectBooking', 'startTrip', 'completeTrip', 'getReputation',
 ];

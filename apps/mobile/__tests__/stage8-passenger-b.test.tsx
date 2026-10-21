@@ -134,7 +134,7 @@ describe('C2 — annulation par suspension', () => {
   });
   it('écran de remplacement : même message', async () => {
     useLocalSearchParams.mockReturnValue({ bookingId: 'b1' });
-    api.searchAlternatives.mockResolvedValue([]);
+    api.searchAlternativesB.mockResolvedValue([]);
     api.getTrip.mockResolvedValue({ id: 't1', currencyCode: 'XOF' });
     api.reservationDetail.mockResolvedValue(cancelled());
     await renderWithClient(<Replacement />);

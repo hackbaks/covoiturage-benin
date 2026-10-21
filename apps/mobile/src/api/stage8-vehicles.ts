@@ -78,21 +78,21 @@ export const isSuspensionCancellation = (t: Pick<CancelledTripItem, 'cancelReaso
   t.cancelReason === 'DRIVER_SUSPENDED' || t.cancelReason === 'DOCUMENT_EXPIRED';
 
 const PAGE = 50;
-const MAX_PAGES = 6;
 
-/** Trajets du conducteur au statut « annulé » (`GET /trips?status=CANCELLED`). Une page. */
-export const listCancelledTrips = (skip = 0) => data<Page<CancelledTripItem>>(h().get('/trips', { params: { status: 'CANCELLED', take: PAGE, skip } }));
+/** Causes d'annulation dues à un blocage du compte : filtre serveur `cancelReason` (valeurs séparées par des virgules). */
+export const SUSPENSION_CANCEL_REASONS = 'DRIVER_SUSPENDED,DOCUMENT_EXPIRED';
 
-/**
- * Trajets annulés par blocage du compte uniquement. L'API ne filtre pas sur la cause : on parcourt les trajets annulés
- * (6 pages de 50 au plus) et on garde `DRIVER_SUSPENDED` et `DOCUMENT_EXPIRED`.
- */
+/** Trajets du conducteur au statut « annulé » (`GET /trips?status=CANCELLED`), filtrables par cause (`cancelReason`). Une page. */
+export const listCancelledTrips = (skip = 0, cancelReason?: string) =>
+  data<Page<CancelledTripItem>>(h().get('/trips', { params: { status: 'CANCELLED', take: PAGE, skip, ...(cancelReason ? { cancelReason } : {}) } }));
+
+/** Trajets annulés par blocage du compte : le serveur filtre sur la cause, on pagine jusqu'au total. */
 export async function listSuspensionCancelledTrips(): Promise<CancelledTripItem[]> {
   const out: CancelledTripItem[] = [];
-  for (let i = 0; i < MAX_PAGES; i++) {
-    const page = await listCancelledTrips(i * PAGE);
-    out.push(...page.items.filter(isSuspensionCancellation));
-    if ((i + 1) * PAGE >= page.total || page.items.length === 0) break;
+  for (;;) {
+    const page = await listCancelledTrips(out.length, SUSPENSION_CANCEL_REASONS);
+    out.push(...page.items);
+    if (page.items.length === 0 || out.length >= page.total) break;
   }
   return out;
 }

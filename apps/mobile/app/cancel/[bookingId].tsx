@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { apiErrorMessage, cancelReservation, getCancellationPolicy, getQuote, reservationDetail } from '../../src/api';
 import type { QuoteB, ReservationDetailB } from '../../src/api/stage8-passenger-b';
+import { reservationCurrency } from '../../src/booking/currency';
 import type { CancelResult } from '../../src/api/types';
 import { buildFrozenTierRows, buildTierRows, hasFrozenPolicy } from '../../src/booking/cancellation';
 import { formatDateTime } from '../../src/lib/datetime';
@@ -29,7 +30,8 @@ export default function CancelBooking() {
   // Repli : le barème en vigueur n'est chargé que si le serveur ne donne pas les règles figées de la réservation.
   const policy = useQuery({ queryKey: ['cancellation-policy'], queryFn: getCancellationPolicy, staleTime: 5 * 60_000, enabled: booking.isSuccess && !hasFrozenPolicy(frozenPolicy) });
   const quote = useQuery({ queryKey: ['quote', booking.data?.tripId, booking.data?.seats], queryFn: () => getQuote(booking.data!.tripId, booking.data!.seats), enabled: !!booking.data });
-  const money = (v: number) => formatMoney(v, (quote.data as QuoteB | undefined)?.currencyCode);
+  // Devise de la réservation ; repli sur le devis si l'API ne la donne pas.
+  const money = (v: number) => formatMoney(v, reservationCurrency(booking.data) ?? (quote.data as QuoteB | undefined)?.currencyCode);
   const [result, setResult] = useState<CancelResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 

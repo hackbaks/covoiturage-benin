@@ -93,7 +93,7 @@ describe('C2 — trajet annulé', () => {
   });
   it('l’écran de remplacement affiche le montant du remboursement', async () => {
     useLocalSearchParams.mockReturnValue({ bookingId: 'b1' });
-    api.searchAlternatives.mockResolvedValue([]);
+    api.searchAlternativesB.mockResolvedValue([]);
     api.reservationDetail.mockResolvedValue(cancelled());
     await renderWithClient(<Replacement />);
     expect(await screen.findByText(new RegExp(`Remboursement intégral : 2.000${NBSP}FCFA`))).toBeTruthy();

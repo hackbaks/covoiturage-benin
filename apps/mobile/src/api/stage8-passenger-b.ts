@@ -5,8 +5,8 @@
 import type { BookingMode } from '../lib/booking-mode';
 import type { TripSearchParams } from './features';
 import { apiClient } from './instance';
-import { normalizePreferences } from './pending';
-import type { CancellationPolicy, NotificationPreferences, Quote, ReservationItem, SearchResponse, SearchResult, Trip } from './types';
+import { normalizeOffer, normalizePreferences, toList } from './pending';
+import type { CancellationPolicy, NotificationPreferences, PaymentOutcome, Quote, Receipt, ReplacementOffer, ReservationItem, SearchResponse, SearchResult, Trip } from './types';
 
 /** Résultat de recherche enrichi : `bookingMode` et `currencyCode` (devise du pays du trajet) sont renvoyés par l'API. */
 export type SearchResultB = SearchResult & { bookingMode?: BookingMode; currencyCode?: string };
@@ -64,7 +64,10 @@ export interface ReservationPaymentViewB {
  * `GET /reservations/:id` : réservation + règles figées. Redéclare les champs de `ReservationDetailV2` (autre fichier)
  * pour que cet écran ne dépende que de ce fichier.
  */
-export type ReservationDetailB = ReservationItem & {
+export type ReservationDetailB = Omit<ReservationItem, 'trip'> & {
+  /** Devise du trajet, à la racine et dans le résumé `trip` (`GET /reservations/:id` et historique). */
+  currencyCode?: string | null;
+  trip: ReservationItem['trip'] & { currencyCode?: string | null };
   bookingModeSnapshot?: 'AUTOMATIC' | 'MANUAL' | null;
   cancelledBy?: 'PASSENGER' | 'DRIVER' | 'SYSTEM' | null;
   /** Renseignée seulement pour une annulation côté conducteur ou administration. */
@@ -100,4 +103,27 @@ export function normalizePreferencesB(raw: unknown): NotificationPreferencesB {
 export async function getNotificationPreferencesB(): Promise<NotificationPreferencesB> {
   const r = await apiClient().http.get<unknown>('/notifications/preferences');
   return normalizePreferencesB(r.data);
+}
+
+/** Reçu `GET /receipts/:paymentId` : devise du paiement et version de commission figée par la réservation (0 = valeur par défaut du code). */
+export type ReceiptB = Receipt & { currencyCode?: string | null; commissionVersion?: number | null };
+
+/** Résultat de `POST /payments/process` : `currencyCode` peut manquer sur d'anciennes réponses idempotentes. */
+export type PaymentOutcomeB = PaymentOutcome & { currencyCode?: string | null };
+
+/** Proposition de remplacement : devise du trajet proposé. */
+export type ReplacementOfferB = ReplacementOffer & { currencyCode?: string | null };
+
+/** Propositions de remplacement (`GET /trips/search-alternatives/:bookingId`) avec la devise de chaque trajet proposé. */
+export async function searchAlternativesB(bookingId: string): Promise<ReplacementOfferB[]> {
+  const raw = (await apiClient().http.get<unknown>(`/trips/search-alternatives/${bookingId}`)).data;
+  const list = toList(raw);
+  const out: ReplacementOfferB[] = [];
+  for (const item of list) {
+    const o = normalizeOffer(item);
+    if (!o) continue;
+    const cur = (item as { currencyCode?: unknown }).currencyCode;
+    out.push({ ...o, currencyCode: typeof cur === 'string' && cur ? cur : null });
+  }
+  return out.slice(0, 3);
 }

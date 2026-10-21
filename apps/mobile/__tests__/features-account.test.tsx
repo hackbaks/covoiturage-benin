@@ -179,7 +179,7 @@ describe('remplacement', () => {
   beforeEach(() => useLocalSearchParams.mockReturnValue({ bookingId: 'b1' }));
 
   it('accepter une alternative', async () => {
-    api.searchAlternatives.mockResolvedValue([offer]);
+    api.searchAlternativesB.mockResolvedValue([offer]);
     api.transferReservation.mockResolvedValue({});
     await renderWithClient(<Replacement />);
     expect(await screen.findByText('1 proposition')).toBeTruthy();
@@ -190,7 +190,7 @@ describe('remplacement', () => {
 
   it('demander le remboursement (avec confirmation) et contacter le support', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.[1]?.onPress?.());
-    api.searchAlternatives.mockResolvedValue([]);
+    api.searchAlternativesB.mockResolvedValue([]);
     api.requestReplacementRefund.mockResolvedValue({});
     await renderWithClient(<Replacement />);
     expect(await screen.findByText('Aucune alternative trouvée')).toBeTruthy();
@@ -202,7 +202,7 @@ describe('remplacement', () => {
   });
 
   it('affiche l’erreur d’un transfert refusé', async () => {
-    api.searchAlternatives.mockResolvedValue([offer]);
+    api.searchAlternativesB.mockResolvedValue([offer]);
     api.transferReservation.mockRejectedValue(new Error('Plus de places'));
     await renderWithClient(<Replacement />);
     await fireEvent.press(await screen.findByLabelText('Accepter ce trajet'));

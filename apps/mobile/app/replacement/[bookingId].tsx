@@ -2,18 +2,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { apiErrorMessage, getTrip, requestReplacementRefund, reservationDetail, searchAlternatives, transferReservation } from '../../src/api';
-import type { ReservationDetailB, TripB } from '../../src/api/stage8-passenger-b';
+import { apiErrorMessage, getTrip, requestReplacementRefund, reservationDetail, searchAlternativesB, transferReservation } from '../../src/api';
+import type { ReplacementOfferB, ReservationDetailB, TripB } from '../../src/api/stage8-passenger-b';
+import { reservationCurrency } from '../../src/booking/currency';
 import { cancelCauseMessage, parseCancelCause } from '../../src/booking/cancelCause';
 import { refundableXof } from '../../src/booking/request';
-import type { ReplacementOffer } from '../../src/api/types';
 import { formatDateTime } from '../../src/lib/datetime';
 import { formatRating } from '../../src/lib/format';
 import { formatMoney } from '../../src/search/money';
 import { Badge, Banner, Body, Button, Card, Empty, H1, H2, Row, Screen } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
 
-function Offer({ o, onAccept, busy, currencyCode }: { o: ReplacementOffer; onAccept: () => void; busy: boolean; currencyCode?: string | null }) {
+function Offer({ o, onAccept, busy, currencyCode: fallbackCurrency }: { o: ReplacementOfferB; onAccept: () => void; busy: boolean; currencyCode?: string | null }) {
+  const currencyCode = o.currencyCode || fallbackCurrency;
   return (
     <Card accessibilityLabel={`Trajet de remplacement ${o.originLabel} vers ${o.destinationLabel}`}>
       <Row wrap>
@@ -31,12 +32,12 @@ function Offer({ o, onAccept, busy, currencyCode }: { o: ReplacementOffer; onAcc
 export default function Replacement() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const qc = useQueryClient();
-  const query = useQuery({ queryKey: ['alternatives', bookingId], queryFn: () => searchAlternatives(bookingId) });
+  const query = useQuery({ queryKey: ['alternatives', bookingId], queryFn: () => searchAlternativesB(bookingId) });
   // Montant remboursable connu de l'API (facultatif : l'écran fonctionne sans).
   const detail = useQuery({ queryKey: ['reservation', bookingId], queryFn: () => reservationDetail(bookingId) as Promise<ReservationDetailB> });
-  // Devise du trajet initial (les propositions sont proches de lui) : l'API des alternatives ne la précise pas.
-  const trip = useQuery({ queryKey: ['trip', detail.data?.tripId], queryFn: () => getTrip(detail.data!.tripId), enabled: !!detail.data });
-  const currency = (trip.data as TripB | undefined)?.currencyCode;
+  // Repli : devise du trajet initial, seulement si la réservation ne la donne pas (chaque proposition porte la sienne).
+  const trip = useQuery({ queryKey: ['trip', detail.data?.tripId], queryFn: () => getTrip(detail.data!.tripId), enabled: !!detail.data && !reservationCurrency(detail.data) });
+  const currency = reservationCurrency(detail.data) ?? (trip.data as TripB | undefined)?.currencyCode;
   const refundXof = detail.data ? refundableXof(detail.data) : null;
   const [done, setDone] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
 

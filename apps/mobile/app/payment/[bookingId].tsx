@@ -2,8 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { apiErrorMessage, getQuote, httpStatus, processPayment, reservationDetail } from '../../src/api';
-import type { PaymentMethod, PaymentOutcome } from '../../src/api/types';
-import type { QuoteB, ReservationDetailB } from '../../src/api/stage8-passenger-b';
+import type { PaymentMethod } from '../../src/api/types';
+import type { PaymentOutcomeB, QuoteB, ReservationDetailB } from '../../src/api/stage8-passenger-b';
+import { commissionRulesLine, reservationCurrency } from '../../src/booking/currency';
 import { useAuth } from '../../src/auth/store';
 import { formatCountdown } from '../../src/lib/countdown';
 import { formatDateTime } from '../../src/lib/datetime';
@@ -25,13 +26,14 @@ export default function Payment() {
   const user = useAuth((s) => s.user);
   const booking = useQuery({ queryKey: ['reservation', bookingId], queryFn: () => reservationDetail(bookingId) as Promise<ReservationDetailB> });
   const quote = useQuery({ queryKey: ['quote', booking.data?.tripId, booking.data?.seats], queryFn: () => getQuote(booking.data!.tripId, booking.data!.seats), enabled: !!booking.data });
-  const currency = (quote.data as QuoteB | undefined)?.currencyCode;
+  // Devise de la réservation, puis du résultat du paiement ; repli sur le devis.
+  const [outcome, setOutcome] = useState<PaymentOutcomeB | null>(null);
+  const currency = reservationCurrency(booking.data) ?? outcome?.currencyCode ?? (quote.data as QuoteB | undefined)?.currencyCode;
   const money = (v: number) => formatMoney(v, currency);
-  const rulesLine = typeof booking.data?.commissionVersion === 'number' ? `Règles appliquées : commission v${booking.data.commissionVersion}` : null;
+  const rulesLine = commissionRulesLine(booking.data?.commissionVersion);
   const [method, setMethod] = useState<PaymentMethod>('MTN_MOMO');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [attempt, setAttempt] = useState<Attempt>(() => startAttempt());
-  const [outcome, setOutcome] = useState<PaymentOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const remaining = useCountdown(booking.data?.status === 'AWAITING_PAYMENT' ? booking.data.expiresAt : null);
@@ -77,7 +79,7 @@ export default function Payment() {
                   <KeyValue label="Moyen de paiement" value={`${methodLabel(outcome.method)}${outcome.payerPhoneMasked ? ` · ${outcome.payerPhoneMasked}` : ''}`} />
                   {rulesLine && <Body small muted>{rulesLine}</Body>}
                 </Card>
-                <Button title="Voir le reçu" variant="secondary" onPress={() => router.push({ pathname: '/receipt/[paymentId]', params: { paymentId: outcome.paymentId, ...(currency ? { currency } : {}), ...(typeof b.commissionVersion === 'number' ? { commissionVersion: String(b.commissionVersion) } : {}) } })} />
+                <Button title="Voir le reçu" variant="secondary" onPress={() => router.push({ pathname: '/receipt/[paymentId]', params: { paymentId: outcome.paymentId } })} />
                 <Button
                   title="Continuer"
                   onPress={() =>
