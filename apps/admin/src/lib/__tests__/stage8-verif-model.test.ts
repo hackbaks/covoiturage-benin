@@ -165,8 +165,8 @@ describe('accès par rôle (menu et pages)', () => {
     }
   });
   it('trajets annulés : modération, support, super-admin', () => {
-    expect(['MODERATION', 'SUPPORT', 'SUPER_ADMIN'].map((r) => visible(r as AdminRole, '/trips/suspension-cancelled'))).toEqual([true, true, true]);
-    expect(['VERIFICATION', 'FINANCE'].map((r) => visible(r as AdminRole, '/trips/suspension-cancelled'))).toEqual([false, false]);
+    expect(['MODERATION', 'SUPPORT', 'FINANCE', 'SUPER_ADMIN'].map((r) => visible(r as AdminRole, '/trips/suspension-cancelled'))).toEqual([true, true, true, true]);
+    expect(['VERIFICATION'].map((r) => visible(r as AdminRole, '/trips/suspension-cancelled'))).toEqual([false]);
   });
   it('les pages dérivées héritent du bon garde', () => {
     expect(canAccess('FINANCE', itemForPath('/documents/pending')!)).toBe(false);

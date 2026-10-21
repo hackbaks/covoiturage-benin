@@ -27,7 +27,7 @@ export const NAV: NavItem[] = [
   { href: '/vehicles', label: 'Véhicules à vérifier', roles: ['VERIFICATION'] },
   { href: '/documents/pending', label: 'Pièces à examiner', roles: ['VERIFICATION', 'SUPPORT'] },
   { href: '/vehicles/blocked', label: 'Véhicules bloqués', roles: ['VERIFICATION', 'SUPPORT'] },
-  { href: '/trips/suspension-cancelled', label: 'Trajets annulés', roles: ['MODERATION', 'SUPPORT'] },
+  { href: '/trips/suspension-cancelled', label: 'Trajets annulés', roles: ['MODERATION', 'SUPPORT', 'FINANCE'] },
   { href: '/trips', label: 'Trajets', roles: ['SUPPORT', 'MODERATION', 'FINANCE'] },
   { href: '/finance', label: 'Finance', roles: ['FINANCE'] },
   { href: '/incidents', label: 'Incidents', roles: ['SUPPORT', 'MODERATION', 'FINANCE'] },

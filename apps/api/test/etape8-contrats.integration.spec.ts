@@ -558,12 +558,12 @@ run('Étape 8 : contrats d’API (M1 à M7)', () => {
           await get(r, member).expect(403);
         }
       });
-      it('A11, A12, A22 : VERIFICATION, SUPPORT, SUPER_ADMIN ; A13 : MODERATION, SUPPORT, SUPER_ADMIN', async () => {
+      it('A11, A12, A22 : VERIFICATION, SUPPORT, SUPER_ADMIN ; A13 : MODERATION, SUPPORT, FINANCE, SUPER_ADMIN', async () => {
         const allowed: Record<string, string[]> = {
           '/admin/documents/pending': ['verification', 'support', 'super'],
           '/admin/vehicles/blocked': ['verification', 'support', 'super'],
           '/admin/dashboard/verification': ['verification', 'support', 'super'],
-          '/admin/trips/suspension-cancelled': ['moderation', 'support', 'super'],
+          '/admin/trips/suspension-cancelled': ['moderation', 'support', 'finance', 'super'],
         };
         for (const [route, ok] of Object.entries(allowed)) {
           for (const role of ['super', 'verification', 'support', 'moderation', 'finance'] as const) {

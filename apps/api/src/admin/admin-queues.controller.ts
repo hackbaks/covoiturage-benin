@@ -47,7 +47,7 @@ export class AdminQueuesController {
   }
 
   @Get('trips/suspension-cancelled')
-  @AdminRoles('MODERATION', 'SUPPORT')
+  @AdminRoles('MODERATION', 'SUPPORT', 'FINANCE')
   @ApiOperation({ summary: 'Trajets annulés à cause d’une suspension, avec le sort de leurs passagers' })
   suspensionCancelled(@Query() q: SuspensionCancelledQuery) {
     return this.queues.suspensionCancelledTrips(q);

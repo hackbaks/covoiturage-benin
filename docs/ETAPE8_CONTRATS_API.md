@@ -32,7 +32,7 @@ Conventions : français pour les messages ; montants en entier (unité mineure d
 - Chaque résultat de `GET /search/trips` ajoute `currencyCode`. `GET /bookings/quote` ajoute `currencyCode`.
 
 ## M7 — Back-office : files et compteurs
-Rôles : VERIFICATION, SUPPORT, SUPER_ADMIN pour A11/A12/A22 ; MODERATION, SUPPORT, SUPER_ADMIN pour A13 ; pagination `take`/`skip` (défaut 20, max 100) et `{ items, total }` partout.
+Rôles : VERIFICATION, SUPPORT, SUPER_ADMIN pour A11/A12/A22 ; MODERATION, SUPPORT, FINANCE, SUPER_ADMIN pour A13 ; pagination `take`/`skip` (défaut 20, max 100) et `{ items, total }` partout.
 - `GET /admin/documents/pending` (A11) → items `{ id, type, vehicleId|null, plate|null, driverId, driverName, countryId, createdAt, expiresAt|null }`, du plus ancien au plus récent ; filtres `countryId`, `type`.
 - `GET /admin/vehicles/blocked` (A12) → items `{ driverId, driverName, driverPhone, vehicleId, plate, reasons: [{ type: DocumentType, state: 'MISSING'|'EXPIRED'|'REJECTED'|'PENDING' }], since: ISO|null }` (véhicules actifs qui ne remplissent pas les pièces exigées de leur pays ; réutiliser `evaluateVehicles`).
 - `GET /admin/trips/suspension-cancelled` (A13) → items `{ tripId, cancelledAt, cause, driverId, driverName, originLabel, destinationLabel, departureAt, bookings, replacement: { transferred, refunded, searching, failed } }` ; filtre `outcome` (`failed` = « échecs à reprendre »).

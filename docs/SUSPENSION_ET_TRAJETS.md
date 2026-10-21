@@ -53,7 +53,7 @@ Une **réactivation ne ressuscite pas** les trajets annulés : le conducteur pub
 
 ### File du back-office : trajets annulés par suspension
 
-`GET /admin/trips/suspension-cancelled` (`MODERATION`, `SUPPORT`, `SUPER_ADMIN` ; `take`/`skip`, `{ items, total }`), du plus récent au plus ancien :
+`GET /admin/trips/suspension-cancelled` (`MODERATION`, `SUPPORT`, `FINANCE`, `SUPER_ADMIN` ; `take`/`skip`, `{ items, total }`), du plus récent au plus ancien :
 `{ tripId, cancelledAt, cause, driverId, driverName, originLabel, destinationLabel, departureAt, bookings, replacement: { transferred, refunded, searching, failed } }`.
 
 `bookings` : réservations annulées par la suspension. `replacement` compte les passagers : `transferred` (replacés sur un autre trajet), `refunded` (remboursement en cours ou fait), `searching` (remplacement en recherche), `failed` (**remboursement échoué**, à reprendre par `POST /admin/trips/:tripId/refunds/retry`, voir plus bas). Un passager qui n'avait rien payé n'entre dans aucune catégorie. Filtre `outcome` : `failed` (« échecs à reprendre »), `searching`, `transferred` ou `refunded` (au moins un passager dans cet état).
