@@ -1,11 +1,30 @@
 # Déploiement et exploitation
 
 ## Architecture cible (serveur unique)
-Caddy (HTTPS automatique) → API NestJS + back-office Next.js ; PostgreSQL/PostGIS et Redis en réseau interne.
+Caddy (HTTPS automatique) → API NestJS + back-office Next.js + site public Next.js ; PostgreSQL/PostGIS et Redis en réseau interne.
 Fichier : `infra/docker/docker-compose.prod.yml`. Les images sont publiées sur GHCR par le workflow « Publication » (étiquette `vX.Y.Z`).
 
+## État de la mise en production (21 octobre 2026)
+
+**Prêt dans le dépôt** : images Docker de l'API, du back-office **et du site public** (`apps/web/Dockerfile`, service `web` du compose, domaine `WEB_DOMAIN` dans Caddy), publication GHCR (`publish.yml`) et vérification de construction en CI pour les trois images, migrations jusqu'à `0018`, profils de build mobile (`apps/mobile/eas.json`), sauvegarde/restauration, sondes de santé. Les images n'ont toujours **pas** été construites dans l'environnement de développement (pas de démon Docker) : le premier essai se fait en préproduction.
+
+**Bloquant, hors du dépôt (à fournir par l'organisation)**
+1. **Connecteur de paiement Mobile Money** : seul « stub » (simulation) existe et l'API **refuse de démarrer en production** avec lui. Il faut un contrat et des identifiants MTN MoMo / Moov Money / Orange Money (ou un agrégateur), puis écrire le connecteur (`docs/PAIEMENTS.md`, `apps/api/src/payments/provider.factory.ts`). Alternative à décider : un pilote sans paiement en ligne (`payments.enabled=false`), qui demande un mode de fournisseur « aucun » à ajouter à l'API.
+2. **Textes juridiques validés** par un avocat (`LEGAL_TEXTS_VALIDATED=true` après avoir changé la version) ; validation de l'agrément ou du cadre pour la détention de fonds (séquestre) et de l'assurance.
+3. **Serveur** (VPS), **deux ou trois noms de domaine** (`API_DOMAIN`, `ADMIN_DOMAIN`, `WEB_DOMAIN`), ports 80/443 ouverts.
+4. **Fournisseur SMS** (`SMS_PROVIDER=http` : adapter `http-sms.provider.ts` au contrat retenu), **clé Google Maps**, **stockage S3** réel (clés autres que `minioadmin`), **jeton Expo** pour les notifications push.
+5. **Comptes de publication** : Google Play et Apple Developer ; icône, écran de lancement et visuels des fiches (non présents dans `apps/mobile` : à fournir). Remplacer `exemple.bj` dans `eas.json` par les vraies adresses, puis `eas build --profile production`.
+6. **Valeurs de configuration** à saisir dans le back-office après la première connexion : plafond de prix par pays (`fare.cap`) et par corridor, pays et corridors ouverts, pièces exigées, commission et règles d'annulation (version 1 par défaut).
+
+**À exécuter juste avant le déploiement (étape 8)**
+- Compter les conducteurs qui seront bloqués faute de carte grise/assurance : `docs/PIECES_ET_STATUTS_CONDUCTEUR.md` § 6, ou l'aperçu `POST /admin/countries/:id/document-requirements/preview`. Prévenir les conducteurs et renforcer la file de vérification.
+- Compter les trajets de conducteurs suspendus à annuler : `docs/SUSPENSION_ET_TRAJETS.md` § 5.
+- La migration `0018` est additive : sauvegarde (`backup.sh`) puis `migrate deploy` ; tester la restauration avant.
+
+**Reporté** : étape 7 (notifications de paiement signées, interrogation du statut avant échec, rapprochement avec les relevés) : à faire avec le choix du prestataire de paiement.
+
 ## Première mise en service
-1. DNS : deux enregistrements (`API_DOMAIN`, `ADMIN_DOMAIN`) vers le serveur ; ports 80/443 ouverts, le reste fermé.
+1. DNS : trois enregistrements (`API_DOMAIN`, `ADMIN_DOMAIN`, `WEB_DOMAIN`) vers le serveur ; ports 80/443 ouverts, le reste fermé.
 2. `cp infra/docker/prod.env.example infra/docker/prod.env`, puis remplir **toutes** les valeurs (secrets : `openssl rand -hex 32`). Le fichier est ignoré par git.
 3. `docker compose -f infra/docker/docker-compose.prod.yml --env-file infra/docker/prod.env up -d`.
    Le service `migrate` applique les migrations avant l'API.

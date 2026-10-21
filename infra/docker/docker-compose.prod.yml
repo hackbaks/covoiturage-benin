@@ -11,10 +11,11 @@ services:
     environment:
       API_DOMAIN: ${API_DOMAIN:?}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:?}
+      WEB_DOMAIN: ${WEB_DOMAIN:?}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
-    depends_on: [api, admin]
+    depends_on: [api, admin, web]
 
   api:
     image: ${REGISTRY:?}/covoiturage-api:${TAG:-latest}
@@ -47,6 +48,15 @@ services:
       NODE_ENV: production
       API_URL: http://api:3000/api/v1
       TRUSTED_PROXY_HOPS: "1"
+    depends_on: [api]
+
+  # Site public (Next.js) : pages d'information et recherche ; lit les listes publiques de l'API (pays, corridors, règles).
+  web:
+    image: ${REGISTRY:?}/covoiturage-web:${TAG:-latest}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_URL: http://api:3000/api/v1
     depends_on: [api]
 
   postgres:

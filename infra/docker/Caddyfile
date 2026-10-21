@@ -5,6 +5,11 @@
 	reverse_proxy api:3000
 }
 
+{$WEB_DOMAIN} {
+	encode gzip
+	reverse_proxy web:3000
+}
+
 {$ADMIN_DOMAIN} {
 	encode gzip
 	reverse_proxy admin:3001
