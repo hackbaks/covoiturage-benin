@@ -1,9 +1,10 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
-import { VerificationStatus } from '@prisma/client';
+import { CancelCause, VerificationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
+import { causeOfSuspension } from '../trips/trip-cancellation';
 import { TripsService } from '../trips/trips.service';
 import { DocumentRequirements, vehicleDocumentIssues } from './document-requirements';
 import { REQUIRED_DOCUMENT_TYPES } from './eligibility';
@@ -67,7 +68,7 @@ export class DocumentExpiryService {
     await this.prisma.$transaction([
       this.prisma.driver.updateMany({
         where: { userId: { in: ids } },
-        data: { suspended: true, suspendedFor: 'DOCUMENT_EXPIRED', verificationStatus: VerificationStatus.TO_COMPLETE },
+        data: { suspended: true, suspendedFor: 'DOCUMENT_EXPIRED', suspendedAt: now, suspensionReason: null, verificationStatus: VerificationStatus.TO_COMPLETE },
       }),
       this.prisma.auditLog.createMany({
         data: ids.map((id) => ({ actorId: null, action: 'DRIVER_AUTO_SUSPENDED_EXPIRED_DOCUMENT', targetType: 'Driver', targetId: id })),
@@ -84,19 +85,19 @@ export class DocumentExpiryService {
       }),
     ]);
     // La suspension annule les trajets à venir : passagers prévenus, remplacement proposé ou remboursement.
-    for (const id of ids) await this.cancelTripsAndTell(id, 'DRIVER_AUTO_SUSPENDED_EXPIRED_DOCUMENT');
+    for (const id of ids) await this.cancelTripsAndTell(id, 'DRIVER_AUTO_SUSPENDED_EXPIRED_DOCUMENT', 'DOCUMENT_EXPIRED');
     return ids.length;
   }
 
   /** Annule les trajets à venir d'un conducteur suspendu, prévient le conducteur et consigne le bilan. Renvoie le nombre de trajets annulés. */
-  private async cancelTripsAndTell(driverId: string, cause: string): Promise<number> {
+  private async cancelTripsAndTell(driverId: string, cause: string, cancelCause: CancelCause): Promise<number> {
     if (!this.trips) return 0;
-    const bilan = await this.trips.cancelUpcomingForDriver(driverId);
+    const bilan = await this.trips.cancelUpcomingForDriver(driverId, 'DRIVER_UNAVAILABLE', cancelCause);
     if (bilan.cancelled || bilan.failed.length) {
       await this.prisma.auditLog.create({
         data: {
           actorId: null, action: 'DRIVER_TRIPS_CANCELLED', targetType: 'Driver', targetId: driverId,
-          metadata: { cause, cancelledTrips: bilan.cancelled, notifiedBookings: bilan.notified, searching: bilan.searching, failedTrips: bilan.failed },
+          metadata: { cause, cancelledTrips: bilan.cancelled, notifiedBookings: bilan.notified, searching: bilan.searching, failedTrips: bilan.failed, refundedPassengers: bilan.refundedPassengers, refundedXof: bilan.refundedXof },
         },
       });
     }
@@ -117,12 +118,13 @@ export class DocumentExpiryService {
     if (!this.trips) return 0;
     const rows = await this.prisma.trip.findMany({
       where: { status: 'SCHEDULED', driver: { suspended: true } },
-      select: { driverId: true },
+      select: { driverId: true, driver: { select: { suspendedFor: true } } },
       distinct: ['driverId'],
       take: limit,
     });
     let cancelled = 0;
-    for (const r of rows) cancelled += await this.cancelTripsAndTell(r.driverId, 'CATCH_UP');
+    // La cause de la suspension en cours (administrateur ou pièce expirée) devient celle de l'annulation.
+    for (const r of rows) cancelled += await this.cancelTripsAndTell(r.driverId, 'CATCH_UP', causeOfSuspension(r.driver.suspendedFor));
     return cancelled;
   }
 

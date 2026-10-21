@@ -30,6 +30,8 @@ Rattachements : `User.countryId`, `Trip.countryId`, `Trip.corridorId`, `Trip.cur
 | Route | Accès |
 |---|---|
 | `GET /countries`, `GET /countries/:id/corridors` | Public (pays actifs, corridors ouverts) |
+| `GET /countries/:id/fare-policy` | Public. `{ enabled, perKmXof, marginPct, corridorsRequired, currencyCode }` (`corridorsRequired` = réglage `corridors.required`) |
+| `GET /countries/:id/document-requirements` | Public. `{ version, driver, vehicle, expiryRequired }` : pièces exigées dans le pays (voir `PIECES_ET_STATUTS_CONDUCTEUR.md`) |
 | `GET /admin/countries`, `…/:id/cities`, `…/:id/corridors`, `…/:id/settings` | Tout administrateur |
 | `POST /admin/countries`, `PUT /admin/countries/:id`, `POST /admin/countries/:id/status` | Super-administrateur |
 | `POST /admin/countries/:id/cities`, `POST /admin/cities/:id/status` | Super-administrateur |
@@ -37,6 +39,14 @@ Rattachements : `User.countryId`, `Trip.countryId`, `Trip.corridorId`, `Trip.cur
 | `PUT` / `DELETE /admin/countries/:id/settings/:key` | Super-administrateur, motif obligatoire |
 
 Chaque écriture est journalisée (`COUNTRY_*`, `CITY_*`, `CORRIDOR_*`, `COUNTRY_SETTING_*`).
+
+`GET /countries` renvoie pour chaque pays ouvert `id`, `isoCode`, `name`, `currencyCode` et `timezone`.
+
+### Pays de l'utilisateur
+
+`GET /me` renvoie `countryId` et `country: { id, isoCode, name, currencyCode }`. `PATCH /me` accepte `countryId` : un pays **ouvert** (sinon 400, « Le service n'est pas ouvert dans ce pays » ou « Pays inconnu »). Le changement **n'est pas rétroactif** : les trajets et réservations existants gardent leur pays et leur devise ; seuls les trajets créés ensuite suivent le nouveau pays.
+
+La devise des résultats de recherche (`GET /search/trips`, `GET /trips/search`, champ `currencyCode`) et du devis (`GET /bookings/quote`) est celle du **trajet**, pas celle de l'utilisateur.
 
 ## 4. Réglages lus par pays aujourd'hui
 

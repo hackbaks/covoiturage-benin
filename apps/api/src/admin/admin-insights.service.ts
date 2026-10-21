@@ -131,7 +131,7 @@ export class AdminInsightsService {
   async cancelTrip(adminId: string, id: string, reason: string) {
     const trip = await this.prisma.trip.findUnique({ where: { id }, select: { driverId: true } });
     if (!trip) throw new NotFoundException();
-    const res = await this.trips.cancel(trip.driverId, id);
+    const res = await this.trips.cancel(trip.driverId, id, { cause: 'ADMIN' });
     await this.audit.record(adminId, 'TRIP_CANCELLED_BY_ADMIN', { type: 'Trip', id }, { reason });
     return res;
   }

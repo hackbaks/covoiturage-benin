@@ -254,6 +254,7 @@ export class ReplacementTransferService {
       decidedAt: c.now,
       expiresAt: null,
       cancelledBy: null,
+      cancelCause: null,
     };
     const existing = await tx.booking.findUnique({
       where: {

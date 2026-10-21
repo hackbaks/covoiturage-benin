@@ -42,3 +42,15 @@ Rôles : VERIFICATION, SUPPORT, SUPER_ADMIN pour A11/A12/A22 ; MODERATION, SUPPO
 ## Tests et documentation
 - Tests unitaires et d'intégration (`RUN_DB_TESTS=1`) pour chaque ajout, avec contrôle de non-régression des anciennes réponses.
 - Mettre à jour `docs/` (PIECES_ET_STATUTS_CONDUCTEUR.md, SUSPENSION_ET_TRAJETS.md, REGLES_FINANCIERES_VERSIONNEES.md, MULTI_PAYS.md, PAIEMENTS.md selon le cas) et la documentation OpenAPI/Swagger existante.
+
+## État de l'implémentation (API)
+
+Tout M1 à M7 est en place (migration `0018_etape8_contrats_api`, additive). Points où l'implémentation précise ou s'écarte de la lettre de la spécification :
+
+- **M2 / M6** : `GET /countries` renvoyait déjà `currencyCode` et `timezone`, et `GET /bookings/quote` déjà `currencyCode` ; seuls `fare-policy` et la recherche ont été complétés.
+- **M4** : `refundIfCancelledNowXof` est aussi `null` pour le **conducteur** (il voit les paliers, pas le montant que toucherait le passager) et quand l'annulation n'est plus possible (trajet démarré, réservation terminée). `hoursBeforeDeparture` est la valeur brute utilisée par le barème (peut être négative).
+- **M5** : `Booking.cancelCause` n'est renseigné que pour une annulation côté conducteur ou administration (`NULL` pour l'annulation par le passager). Annulation d'un trajet isolé par le conducteur sur une seule réservation : `DRIVER`. La suspension du **compte** d'un utilisateur annule ses trajets avec la cause `DRIVER_SUSPENDED`. `suspendedAt`, `suspensionReason` et `cancelledTrips` de `GET /drivers/me` sont **absents** quand le conducteur n'est pas suspendu. `refundedPassengers` ne compte que les passagers remboursés **sur le moment** dans le bilan de la suspension (les remboursements après recherche de remplacement apparaissent ensuite dans `cancelledTrips` et dans les trajets).
+- **M7 / `POST /admin/drivers/:id/suspend`** : la route historique `…/suspension` est conservée, `…/suspend` en est un alias. Le bilan est exposé **à la racine de la réponse** (`cancelled`, `notified`, `searching`, `failed: string[]`, `refundedPassengers`) en plus des anciens champs (`cancelledTrips`, `notifiedBookings`, `failedTrips`).
+- **M7 / A12** : `driverPhone` est **masqué** (règle du back-office : le numéro complet ne sort que par `reveal-phone`, avec motif). Seuls les conducteurs approuvés et non suspendus sont examinés (les autres n'ont pas fini leur dossier).
+- **M7 / A13** : `replacement.failed` compte les passagers dont le **remboursement a échoué** (statut `FAILED`, à reprendre à la main). Les autres issues du filtre `outcome` : `searching`, `transferred`, `refunded`.
+- **Rétro-remplissage de la migration** : `Trip.cancelledAt` = dernière mise à jour des trajets déjà annulés ; `cancelReason` / `cancelCause` = `ADMIN` seulement si le journal d'audit en garde la trace, sinon `NULL` (cause inconnue) ; `Driver.suspendedAt` et `suspensionReason` = dernière suspension du journal, sinon `NULL`.

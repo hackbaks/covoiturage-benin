@@ -162,13 +162,17 @@ describe('AdminDriversService : politique de vérification, statut et cause de s
     const { service, prisma, settings } = build(complete);
     await service.review('a1', 'u1', { decision: 'VERIFIED' });
     expect(settings.documentRequirements).toHaveBeenCalledWith('bj');
-    expect(prisma.driver.update.mock.calls[0][0].data).toMatchObject({ verificationStatus: 'VERIFIED', verifiedPolicyVersion: 3, suspended: false, suspendedFor: null });
+    expect(prisma.driver.update.mock.calls[0][0].data).toMatchObject({ verificationStatus: 'VERIFIED', verifiedPolicyVersion: 3, suspended: false, suspendedFor: null, suspendedAt: null, suspensionReason: null });
   });
 
   it('un refus n’enregistre aucune version et garde la suspension en cours', async () => {
     const { service, prisma } = build(complete);
     await service.review('a1', 'u1', { decision: 'REJECTED', note: 'Pièce illisible' });
-    expect(prisma.driver.update.mock.calls[0][0].data).toMatchObject({ verifiedPolicyVersion: null, suspended: true, suspendedFor: 'DOCUMENT_EXPIRED' });
+    const data = prisma.driver.update.mock.calls[0][0].data;
+    expect(data).toMatchObject({ verifiedPolicyVersion: null, suspended: true, suspendedFor: 'DOCUMENT_EXPIRED' });
+    // La suspension en cours garde sa date et son motif : le refus ne les efface pas.
+    expect(data).not.toHaveProperty('suspendedAt');
+    expect(data).not.toHaveProperty('suspensionReason');
   });
 
   it('applique les pièces personnelles exigées par le pays', async () => {
@@ -187,9 +191,9 @@ describe('AdminDriversService : politique de vérification, statut et cause de s
   it('la suspension par un administrateur enregistre sa cause, la réactivation l’efface', async () => {
     const { service, prisma } = build({ userId: 'u1' });
     await service.setSuspended('a1', 'u1', true, 'Plainte');
-    expect(prisma.driver.update.mock.calls[0][0].data).toEqual({ suspended: true, suspendedFor: 'ADMIN' });
+    expect(prisma.driver.update.mock.calls[0][0].data).toEqual({ suspended: true, suspendedFor: 'ADMIN', suspendedAt: expect.any(Date), suspensionReason: 'Plainte' });
     await service.setSuspended('a1', 'u1', false);
-    expect(prisma.driver.update.mock.calls[1][0].data).toEqual({ suspended: false, suspendedFor: null });
+    expect(prisma.driver.update.mock.calls[1][0].data).toEqual({ suspended: false, suspendedFor: null, suspendedAt: null, suspensionReason: null });
   });
 
   it('la liste et le détail exposent le statut du cahier des charges', async () => {
@@ -204,5 +208,19 @@ describe('AdminDriversService : politique de vérification, statut et cause de s
       ['a', 'DRAFT', false], ['b', 'EXPIRED', false], ['c', 'PENDING_REVIEW', true],
     ]);
     expect(rows.every((r: any) => r._count === undefined)).toBe(true);
+  });
+});
+
+describe('DriversService.requirements', () => {
+  it('lit les pièces exigées dans le pays de l’utilisateur', async () => {
+    const prisma: any = { user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ countryId: 'ci' }) } };
+    const settings: any = { documentRequirements: jest.fn().mockResolvedValue({ version: 2, driver: ['PASSPORT'], vehicle: ['INSURANCE'], expiryRequired: [], extra: 1 }) };
+    const r = await new DriversService(prisma, {} as any, settings).requirements('u1');
+    expect(settings.documentRequirements).toHaveBeenCalledWith('ci');
+    expect(r).toEqual({ version: 2, driver: ['PASSPORT'], vehicle: ['INSURANCE'], expiryRequired: [] });
+  });
+  it('sans service de réglages : valeurs par défaut', async () => {
+    const prisma: any = { user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ countryId: 'bj' }) } };
+    expect(await new DriversService(prisma, {} as any).requirements('u1')).toMatchObject({ version: 1, driver: ['ID_CARD', 'DRIVING_LICENSE'] });
   });
 });

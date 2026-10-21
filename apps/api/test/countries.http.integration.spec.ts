@@ -118,7 +118,8 @@ run('Pays et corridors (HTTP)', () => {
 
     it('la règle du pays est publique et inactive par défaut', async () => {
       const res = await kit.api().get(`/api/v1/countries/${DEFAULT_COUNTRY_ID}/fare-policy`).expect(200);
-      expect(res.body).toEqual({ enabled: false, perKmXof: null, marginPct: 0 });
+      // Anciens champs inchangés ; `corridorsRequired` et `currencyCode` s'y ajoutent (étape 8, M2).
+      expect(res.body).toEqual({ enabled: false, perKmXof: null, marginPct: 0, corridorsRequired: false, currencyCode: 'XOF' });
       await kit.api().get('/api/v1/countries/pas-un-uuid/fare-policy').expect(400);
     });
 
@@ -142,7 +143,7 @@ run('Pays et corridors (HTTP)', () => {
       await kit.api().put(url).set('Authorization', superAdmin).send({ value: { enabled: true, perKmXof: 120, marginPct: 10 }, reason: 'Plafond du pilote' }).expect(200);
       await s.countries.setCountryStatus(adminId, created.countries[0], 'ACTIVE', 'Ouverture du test');
       const res = await kit.api().get(`/api/v1/countries/${created.countries[0]}/fare-policy`).expect(200);
-      expect(res.body).toEqual({ enabled: true, perKmXof: 120, marginPct: 10 });
+      expect(res.body).toEqual({ enabled: true, perKmXof: 120, marginPct: 10, corridorsRequired: false, currencyCode: 'XOF' });
       await s.countries.setCountryStatus(adminId, created.countries[0], 'INACTIVE', 'Fin du test');
     });
   });

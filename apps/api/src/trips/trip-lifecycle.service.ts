@@ -4,6 +4,7 @@ import { earningsByTrip, noEarnings } from '../payments/payment-summary';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { validateFare } from './fare';
+import { NO_REFUNDS, refundsByTrip } from './trip-cancellation';
 import { cutoff, isArchivable, isDeletable, isFull, withDerived } from './trip-rules';
 import { TripsService } from './trips.service';
 
@@ -120,7 +121,14 @@ export class TripLifecycleService {
       this.prisma.trip.findMany({ where, orderBy: { departureAt: 'desc' }, ...page }),
       this.prisma.trip.count({ where }),
     ]);
-    return { total, ...page, items: items.map((t) => withDerived(t, now)) };
+    const refunds = await this.cancellationRefunds(items);
+    return { total, ...page, items: items.map((t) => ({ ...withDerived(t, now), ...(refunds.get(t.id) ?? NO_REFUNDS) })) };
+  }
+
+  /** Passagers remboursés et montant, pour les trajets annulés de la page (les autres n'ont rien remboursé). */
+  private cancellationRefunds(trips: readonly { id: string; cancelReason: unknown; cancelledAt: Date | null; status: TripStatus }[]) {
+    const cancelled = trips.filter((t) => t.status === 'CANCELLED' || t.cancelReason !== null || t.cancelledAt !== null);
+    return refundsByTrip(this.prisma, cancelled.map((t) => t.id));
   }
 
   /** Historique du conducteur (12.1) : trajets publiés avec nombre de passagers. Les revenus viennent des paiements. */
@@ -134,7 +142,7 @@ export class TripLifecycleService {
         ...page,
         select: {
           id: true, originLabel: true, destinationLabel: true, departureAt: true, status: true, seatsTotal: true,
-          seatsAvailable: true, fareXof: true, archivedAt: true, vehicle: { select: { brand: true, model: true, color: true } },
+          seatsAvailable: true, fareXof: true, archivedAt: true, cancelReason: true, cancelledAt: true, vehicle: { select: { brand: true, model: true, color: true } },
         },
       }),
       this.prisma.trip.count({ where }),
@@ -150,6 +158,7 @@ export class TripLifecycleService {
       where: { booking: { tripId: { in: trips.map((t) => t.id) } } },
       select: { status: true, driverNetXof: true, booking: { select: { tripId: true } }, payout: { select: { status: true, amountXof: true } } },
     });
+    const refunds = await this.cancellationRefunds(trips);
     const earnings = earningsByTrip(payments.map((p) => ({ status: p.status, driverNetXof: p.driverNetXof, tripId: p.booking.tripId, payout: p.payout })));
     const items = trips.map((t) => {
       const mine = groups.filter((g) => g.tripId === t.id);
@@ -160,6 +169,7 @@ export class TripLifecycleService {
         seatsBooked: accepted?._sum.seats ?? 0,
         pendingRequests: mine.find((g) => g.status === 'PENDING')?._count ?? 0,
         earnings: earnings.get(t.id) ?? noEarnings(),
+        ...(refunds.get(t.id) ?? NO_REFUNDS),
       };
     });
     return { total, ...page, items };

@@ -55,8 +55,13 @@ export class CountriesController {
   /** Règle de plafond de prix du pays (transparence : le conducteur sait ce qu'il peut demander). */
   @Get('countries/:id/fare-policy')
   async farePolicy(@Param('id', ParseUUIDPipe) id: string) {
-    await this.countries.get(id);
-    return this.countries.farePolicy(id);
+    return this.countries.farePolicyView(id);
+  }
+
+  /** Pièces exigées pour devenir conducteur et publier dans ce pays (lecture publique, avant toute candidature). */
+  @Get('countries/:id/document-requirements')
+  documentRequirements(@Param('id', ParseUUIDPipe) id: string) {
+    return this.countries.documentRequirements(id);
   }
 
   @Get('countries/:id/corridors')

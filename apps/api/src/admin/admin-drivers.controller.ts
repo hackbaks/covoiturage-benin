@@ -37,7 +37,8 @@ export class AdminDriversController {
     return this.service.review(admin.id, id, dto);
   }
 
-  @Post(':id/suspension')
+  // `suspend` : nom retenu par la spécification de l'étape 8 ; `suspension` reste la route historique.
+  @Post([':id/suspension', ':id/suspend'])
   @HttpCode(200)
   suspend(@CurrentUser() admin: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SuspendDto) {
     return this.service.setSuspended(admin.id, id, dto.suspended, dto.reason);

@@ -22,7 +22,7 @@ export function buildTripServices() {
     saved: new SavedSearchesService(s.prisma, s.settings),
     suggestions: new SuggestionsService(s.prisma),
     changes: new BookingChangesService(s.prisma, s.notifications, s.settings),
-    history: new BookingHistoryService(s.prisma),
+    history: new BookingHistoryService(s.prisma, s.settings),
   };
 }
 

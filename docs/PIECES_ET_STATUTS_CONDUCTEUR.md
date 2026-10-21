@@ -41,6 +41,15 @@ Un conducteur est éligible s'il l'est lui-même **et** qu'au moins un de ses v�
 - `version` identifie la politique : **à incrémenter à chaque changement d'exigences**. Elle est enregistrée à l'approbation d'un conducteur (`Driver.verifiedPolicyVersion`), pour savoir selon quelles règles il a été approuvé.
 - `GET /drivers/me` renvoie `requiredDocuments` (la politique en vigueur) pour que l'application affiche ce qu'il faut déposer.
 
+### Lire les pièces exigées avant de candidater
+
+| Route | Accès | Réponse |
+|---|---|---|
+| `GET /countries/:id/document-requirements` | Public | `{ version, driver: DocumentType[], vehicle: DocumentType[], expiryRequired: DocumentType[] }` |
+| `GET /drivers/requirements` | Connecté (pays de l'utilisateur) | idem |
+
+Même source que `requiredDocuments` de `GET /drivers/me` (réglage `drivers.documents`, repli sur les valeurs par défaut) : seuls ces quatre champs sont publiés.
+
 ## 3. Revue par les agents de vérification
 
 - **Approuver un véhicule** (`POST /vehicles/:id/verify`) exige désormais toutes ses pièces exigées (présentes, non refusées, non expirées, datées si requis) ; les pièces encore « en attente » sont **vérifiées par la même décision**. Un refus ne touche pas aux pièces.
@@ -85,11 +94,29 @@ WHERE d."verificationStatus" = 'VERIFIED' AND NOT d.suspended
 
 À prévoir avec l'équipe : la file de **vérification** va recevoir les pièces de tous ces conducteurs. Prévenir les conducteurs avant le déploiement est préférable à compter sur le seul rappel automatique.
 
-## 7. Migration `0017`
+## 7. Migrations `0017` et `0018`
+
+**`0018`** (additive, étape 8) : `Driver.suspendedAt`, `Driver.suspensionReason` (voir `SUSPENSION_ET_TRAJETS.md`).
+
+**`0017`** :
 
 - Cause des suspensions déjà en cours : `DOCUMENT_EXPIRED` si le journal garde la trace de la suspension automatique, sinon `ADMIN`.
 - `verifiedPolicyVersion = 1` pour les conducteurs déjà approuvés.
 - **Pièces des véhicules déjà vérifiés** : reprises comme vérifiées. Ces véhicules avaient été approuvés par un agent qui consultait leurs justificatifs (détail du véhicule), mais les pièces étaient restées « en attente » faute d'étape dédiée. Sans cette reprise, le blocage frapperait aussi des véhicules déjà examinés. **Ce que cela suppose** : que l'examen a bien eu lieu à l'approbation du véhicule. Les pièces des véhicules encore en attente restent en attente.
+
+## 7 bis. Files et compteurs du back-office (étape 8, migration `0018`)
+
+Pagination `take` / `skip` (20 par défaut, 100 au plus), réponse `{ items, total }`. Accès : `VERIFICATION`, `SUPPORT`, `SUPER_ADMIN`.
+
+| Route | Contenu |
+|---|---|
+| `GET /admin/documents/pending` | Pièces `SUBMITTED` ou `UNDER_REVIEW`, de la plus ancienne à la plus récente : `{ id, type, vehicleId, plate, driverId, driverName, countryId, createdAt, expiresAt }`. Filtres `countryId`, `type`. |
+| `GET /admin/vehicles/blocked` | Véhicules **actifs** de conducteurs approuvés, non suspendus, dont les pièces exigées ne sont pas en règle : `{ driverId, driverName, driverPhone, vehicleId, plate, reasons: [{ type, state }], since }`. `state` : `MISSING`, `EXPIRED`, `REJECTED` ou `PENDING` (une pièce sans date d'expiration exigée compte comme `MISSING`). `since` : le plus ancien des défauts en cours (échéance de la pièce expirée, dépôt de la pièce en attente ou refusée, ajout du véhicule pour une pièce manquante). Du plus ancien blocage au plus récent. |
+| `GET /admin/dashboard/verification` | `{ pendingDocuments, blockedDrivers, blockedVehicles, documentsExpiringIn30Days }`. `blockedDrivers` : conducteurs dont **tous** les véhicules actifs sont bloqués (ils ne peuvent plus publier). |
+
+La règle de blocage est **la même** que celle de la publication : `vehicleDocumentProblems` (`drivers/document-requirements.ts`) produit les défauts structurés, dont `vehicleDocumentIssues` tire les messages en français. Le numéro de téléphone est **masqué** comme partout dans le back-office (le numéro complet reste réservé à `POST /admin/users/:id/reveal-phone`, avec motif). La liste des véhicules bloqués est calculée en mémoire à chaque appel (parcours des conducteurs approuvés par lots de 200) : suffisant pour des centaines de conducteurs, à indexer au-delà.
+
+`GET /drivers/me` expose en plus, **seulement pour un conducteur suspendu**, `suspendedAt`, `suspensionReason` et `cancelledTrips` (voir `SUSPENSION_ET_TRAJETS.md`).
 
 ## 8. Limites connues
 

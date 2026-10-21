@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PAYMENT_WINDOW_MS } from '../payments/constants';
+import { cancellationTermsFor } from '../payments/money';
 import { refundBookingFunds, releaseHeldPayment } from '../payments/settlement-ops';
 import { SettingsService } from '../settings/settings.service';
 import { canRequest, canTransition, isLateCancellation, responseDeadline } from './booking-rules';
@@ -66,7 +67,7 @@ export class BookingsService {
         // Nouvelle demande après annulation ou expiration : garde atomique sur l'état terminal.
         const res = await this.prisma.booking.updateMany({
           where: { id: existing.id, status: existing.status },
-          data: { status, seats, pickupLabel: dto.pickupLabel, dropoffLabel: dto.dropoffLabel, expiresAt, decidedAt: null, cancelledBy: null, ...frozen },
+          data: { status, seats, pickupLabel: dto.pickupLabel, dropoffLabel: dto.dropoffLabel, expiresAt, decidedAt: null, cancelledBy: null, cancelCause: null, ...frozen },
         });
         if (res.count !== 1) throw new ConflictException('Une demande est déjà en cours');
         booking = await this.prisma.booking.findUniqueOrThrow({ where: { id: existing.id } });
@@ -173,19 +174,22 @@ export class BookingsService {
 
     const role = isPassenger ? 'PASSENGER' : 'DRIVER';
     const wasAccepted = booking.status === 'ACCEPTED';
-    // Barème : seul le passager qui annule une réservation déjà acceptée subit une pénalité éventuelle ;
-    // tout autre cas (demande pas encore acceptée, annulation par le conducteur) est remboursé intégralement.
+    // Barème : voir `cancellationTermsFor` (même règle que l'aperçu « si j'annule maintenant »).
     const money = { now, commission: (await this.settings.commissionForBooking(bookingId)).policy, payoutDelayHours: await this.settings.payoutDelayHours() };
-    const policy = isPassenger && wasAccepted
-      ? { cancellation: (await this.settings.cancellationForBooking(bookingId)).policy, hoursBeforeDeparture: (booking.trip.departureAt.getTime() - now.getTime()) / 3_600_000 }
-      : undefined;
+    const policy = cancellationTermsFor({
+      byPassenger: isPassenger,
+      bookingAccepted: wasAccepted,
+      cancellation: (await this.settings.cancellationForBooking(bookingId)).policy,
+      departureAt: booking.trip.departureAt,
+      now,
+    });
     const outcome: { refund?: { refundXof: number; penaltyXof: number } } = {};
 
     await this.prisma.$transaction(async (tx) => {
       // La garde sur l'état lu évite de libérer une place pour une réservation passée entre-temps à ACCEPTED.
       const res = await tx.booking.updateMany({
         where: { id: bookingId, status: booking.status },
-        data: { status: 'CANCELLED', cancelledBy: role, decidedAt: now },
+        data: { status: 'CANCELLED', cancelledBy: role, decidedAt: now, cancelCause: isDriver ? 'DRIVER' : null },
       });
       if (res.count !== 1) throw new ConflictException("L'état de la réservation a changé, réessayez");
       if (wasAccepted) {

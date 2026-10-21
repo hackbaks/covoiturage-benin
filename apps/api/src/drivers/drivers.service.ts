@@ -5,9 +5,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
 import { VEHICLE_DOCUMENT_TYPES, normalizePlate } from '../vehicles/vehicles.rules';
+import { SUSPENSION_CAUSES, refundsByTrip, sumRefunds } from '../trips/trip-cancellation';
 import { RegisterDocumentDto } from './drivers.dto';
 import { driverStatusOf } from './driver-status';
-import { DEFAULT_DOCUMENT_REQUIREMENTS } from './document-requirements';
+import { DEFAULT_DOCUMENT_REQUIREMENTS, DocumentRequirements, pickDocumentRequirements } from './document-requirements';
 import { evaluateEligibility, evaluateVehicles, withVehicles } from './eligibility';
 
 const EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' };
@@ -42,7 +43,7 @@ export class DriversService {
       },
     });
     if (!driver) throw new NotFoundException();
-    const { user, ...rest } = driver;
+    const { user, suspendedAt, suspensionReason, ...rest } = driver;
     // Pièces exigées dans le pays : celles du conducteur et celles de chaque véhicule (au moins un véhicule en règle).
     const requirements = this.settings ? await this.settings.documentRequirements(user.countryId) : DEFAULT_DOCUMENT_REQUIREMENTS;
     const eligibility = withVehicles(
@@ -54,7 +55,25 @@ export class DriversService {
       evaluateVehicles(driver.vehicles, driver.documents, requirements),
     );
     const personalDocumentCount = driver.documents.filter((d) => !d.vehicleId).length;
-    return { ...rest, ...driverStatusOf({ ...driver, personalDocumentCount }), requiredDocuments: requirements, eligibility };
+    // Suspension en cours : depuis quand, pourquoi, et ce qu'elle a coûté aux trajets (annulés, passagers remboursés).
+    const suspension = driver.suspended ? { suspendedAt, suspensionReason, cancelledTrips: await this.suspensionCancellations(userId, suspendedAt) } : {};
+    return { ...rest, ...suspension, ...driverStatusOf({ ...driver, personalDocumentCount }), requiredDocuments: requirements, eligibility };
+  }
+
+  /** Trajets annulés par la suspension en cours (depuis son début ; tous ceux dus à une suspension si la date est inconnue). */
+  private async suspensionCancellations(userId: string, since: Date | null) {
+    const trips = await this.prisma.trip.findMany({
+      where: { driverId: userId, cancelReason: { in: [...SUSPENSION_CAUSES] }, ...(since ? { cancelledAt: { gte: since } } : {}) },
+      select: { id: true },
+    });
+    const refunds = sumRefunds((await refundsByTrip(this.prisma, trips.map((t) => t.id))).values());
+    return { count: trips.length, ...refunds };
+  }
+
+  /** Pièces exigées dans le pays de l'utilisateur (mêmes règles que `requiredDocuments` de `GET /drivers/me`, avant toute candidature). */
+  async requirements(userId: string): Promise<DocumentRequirements> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { countryId: true } });
+    return pickDocumentRequirements(this.settings ? await this.settings.documentRequirements(user.countryId) : DEFAULT_DOCUMENT_REQUIREMENTS);
   }
 
   async createUploadUrl(userId: string, contentType: string) {

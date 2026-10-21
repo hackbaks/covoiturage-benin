@@ -99,6 +99,7 @@ export class AdminDriversService {
           verifiedPolicyVersion: verified ? (requirements?.version ?? 1) : null,
           suspended: verified ? false : driver.suspended,
           suspendedFor: verified ? null : driver.suspendedFor,
+          ...(verified ? { suspendedAt: null, suspensionReason: null } : {}),
         },
         select: { userId: true, verificationStatus: true, suspended: true, verifiedPolicyVersion: true },
       });
@@ -116,17 +117,24 @@ export class AdminDriversService {
     return updated;
   }
 
+  /**
+   * Suspension / réactivation. La suspension enregistre sa date et le motif saisi par l'administrateur, puis annule les
+   * trajets à venir (cause `DRIVER_SUSPENDED`). Une suspension déjà en cours garde sa date d'origine.
+   */
   async setSuspended(adminId: string, driverId: string, suspended: boolean, reason?: string) {
-    const exists = await this.prisma.driver.findUnique({ where: { userId: driverId }, select: { userId: true } });
+    const exists = await this.prisma.driver.findUnique({ where: { userId: driverId }, select: { userId: true, suspended: true, suspendedAt: true } });
     if (!exists) throw new NotFoundException();
+    const motif = reason?.trim() || null;
     const updated = await this.prisma.driver.update({
       where: { userId: driverId },
-      data: { suspended, suspendedFor: suspended ? 'ADMIN' : null },
+      data: suspended
+        ? { suspended: true, suspendedFor: 'ADMIN', suspendedAt: exists.suspended ? (exists.suspendedAt ?? new Date()) : new Date(), suspensionReason: motif }
+        : { suspended: false, suspendedFor: null, suspendedAt: null, suspensionReason: null },
       select: { userId: true, suspended: true, suspendedFor: true },
     });
     // Suspension : les trajets à venir sont annulés, passagers prévenus (recherche d'un remplacement, sinon remboursés).
     // Une réactivation ne ressuscite pas les trajets annulés : le conducteur publie de nouveau.
-    const bilan = suspended && this.trips ? await this.trips.cancelUpcomingForDriver(driverId) : null;
+    const bilan = suspended && this.trips ? await this.trips.cancelUpcomingForDriver(driverId, 'DRIVER_UNAVAILABLE', 'DRIVER_SUSPENDED') : null;
     if (bilan?.cancelled) {
       await this.prisma.notification.create({
         data: { userId: driverId, channel: 'PUSH', type: 'DRIVER_TRIPS_CANCELLED', payload: { cancelled: bilan.cancelled }, dedupeKey: `driver-trips-cancelled:${driverId}:${Date.now()}` },
@@ -134,8 +142,24 @@ export class AdminDriversService {
     }
     await this.audit.record(adminId, suspended ? 'DRIVER_SUSPENDED' : 'DRIVER_REACTIVATED', { type: 'Driver', id: driverId }, {
       reason: reason ?? null,
-      ...(bilan ? { cancelledTrips: bilan.cancelled, notifiedBookings: bilan.notified, searching: bilan.searching, failedTrips: bilan.failed } : {}),
+      ...(bilan ? { cancelledTrips: bilan.cancelled, notifiedBookings: bilan.notified, searching: bilan.searching, failedTrips: bilan.failed, refundedPassengers: bilan.refundedPassengers, refundedXof: bilan.refundedXof } : {}),
     });
-    return { ...updated, ...(bilan ? { cancelledTrips: bilan.cancelled, notifiedBookings: bilan.notified, searching: bilan.searching, failedTrips: bilan.failed } : {}) };
+    return {
+      ...updated,
+      ...(bilan
+        ? {
+            // Forme historique…
+            cancelledTrips: bilan.cancelled,
+            notifiedBookings: bilan.notified,
+            searching: bilan.searching,
+            failedTrips: bilan.failed,
+            // … et bilan de la spécification de l'étape 8 (mêmes valeurs, noms du contrat M7).
+            cancelled: bilan.cancelled,
+            notified: bilan.notified,
+            failed: bilan.failed,
+            refundedPassengers: bilan.refundedPassengers,
+          }
+        : {}),
+    };
   }
 }

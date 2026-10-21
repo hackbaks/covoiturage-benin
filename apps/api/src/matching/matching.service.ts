@@ -29,6 +29,7 @@ interface Row {
   seatsAvailable: number;
   maxDetourMin: number;
   fareXof: number | null;
+  currencyCode: string;
   bookingMode: 'AUTOMATIC' | 'MANUAL';
   originLabel: string;
   destinationLabel: string;
@@ -80,7 +81,7 @@ export class MatchingService {
         SELECT ST_SetSRID(ST_MakePoint(${p.originLng}::float8, ${p.originLat}::float8), 4326) AS o,
                ST_SetSRID(ST_MakePoint(${p.destLng}::float8, ${p.destLat}::float8), 4326) AS d
       ), r AS (
-        SELECT t.id, t."driverId", t."departureAt", t."seatsAvailable", t."maxDetourMin", t."fareXof", t."bookingMode",
+        SELECT t.id, t."driverId", t."departureAt", t."seatsAvailable", t."maxDetourMin", t."fareXof", t."currencyCode", t."bookingMode",
                t."originLabel", t."destinationLabel",
                ST_Y(t.origin::geometry) AS "originLat", ST_X(t.origin::geometry) AS "originLng",
                ST_Y(t.destination::geometry) AS "destinationLat", ST_X(t.destination::geometry) AS "destinationLng",
@@ -102,7 +103,7 @@ export class MatchingService {
             WHERE (b."blockerId" = ${userId} AND b."blockedId" = t."driverId")
                OR (b."blockerId" = t."driverId" AND b."blockedId" = ${userId}))
       )
-      SELECT r.id AS "tripId", r."driverId", r."departureAt", r."seatsAvailable", r."maxDetourMin", r."fareXof", r."bookingMode",
+      SELECT r.id AS "tripId", r."driverId", r."departureAt", r."seatsAvailable", r."maxDetourMin", r."fareXof", r."currencyCode", r."bookingMode",
              r."originLabel", r."destinationLabel", r."hasRoute",
              r."originLat", r."originLng", r."destinationLat", r."destinationLng",
              ST_Distance(r.line, q.o::geography) AS "distOriginM",
@@ -175,6 +176,7 @@ export class MatchingService {
         destination: { lat: blurCoord(r.destinationLat), lng: blurCoord(r.destinationLng) },
         seatsAvailable: r.seatsAvailable,
         fareXof: r.fareXof,
+        currencyCode: r.currencyCode,
         bookingMode: r.bookingMode,
         ...pricing(r.fareXof, p.seats),
         seatsRequested: p.seats,

@@ -14,6 +14,7 @@ Chaque trajet porte son **mode de réservation** :
 ## 2. Comment le mode est choisi
 
 - À la création d'un trajet (ou d'une règle récurrente), le champ `bookingMode` est facultatif. S'il est absent, c'est la **préférence du conducteur** (`UserPreference.autoAccept`) qui sert de valeur par défaut. S'il est donné, il prime, dans les deux sens.
+- La préférence se lit dans `GET /me` (`autoAccept`, faux tant que la personne n'a rien choisi) et s'écrit par `PATCH /me` (`autoAccept: boolean`) ; la ligne de préférences est créée au besoin.
 - Le mode est ensuite **propre au trajet** : modifier la préférence plus tard ne change pas les trajets déjà créés.
 - Les occurrences d'un trajet récurrent reprennent le mode de leur règle.
 - Le conducteur peut changer le mode d'un trajet à tout moment avant le départ (`PATCH /trips/:id`, `bookingMode`). Le changement vaut pour les **nouvelles demandes**.

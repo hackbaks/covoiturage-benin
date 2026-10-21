@@ -50,7 +50,7 @@ export class BookingJobs {
     const stale = await this.prisma.trip.findMany({ where: { status: 'SCHEDULED', departureAt: { lt: limit } }, select: { id: true }, take: 200 });
     let closed = 0;
     for (const { id } of stale) {
-      const res = await this.prisma.trip.updateMany({ where: { id, status: 'SCHEDULED' }, data: { status: 'CANCELLED' } });
+      const res = await this.prisma.trip.updateMany({ where: { id, status: 'SCHEDULED' }, data: { status: 'CANCELLED', cancelledAt: now } });
       if (res.count !== 1) continue;
       closed++;
       const open = await this.prisma.booking.findMany({

@@ -86,6 +86,52 @@ export function refundOnPassengerCancel(paidXof: number, hoursBeforeDeparture: n
   return { refundXof: paidXof - penaltyXof, penaltyXof, penaltyPct: tier.penaltyPct };
 }
 
+/** Heures restantes avant le départ : la mesure unique du barème, pour l'annulation réelle comme pour l'aperçu. */
+export function hoursBeforeDeparture(departureAt: Date, now: Date): number {
+  return (departureAt.getTime() - now.getTime()) / 3_600_000;
+}
+
+/** Conditions d'application du barème à une annulation. */
+export interface CancellationTerms {
+  cancellation: CancellationPolicy;
+  hoursBeforeDeparture: number;
+}
+
+/**
+ * Règle unique « qui subit le barème » : seul le passager qui annule une réservation DÉJÀ ACCEPTÉE (le conducteur s'y est
+ * engagé) est remboursé selon le barème ; tout autre cas (demande pas encore acceptée, annulation par le conducteur)
+ * est remboursé intégralement, donc sans conditions (`undefined`). Utilisée par l'annulation réelle et par l'aperçu.
+ */
+export function cancellationTermsFor(input: {
+  byPassenger: boolean;
+  bookingAccepted: boolean;
+  cancellation: CancellationPolicy;
+  departureAt: Date;
+  now: Date;
+}): CancellationTerms | undefined {
+  if (!input.byPassenger || !input.bookingAccepted) return undefined;
+  return { cancellation: input.cancellation, hoursBeforeDeparture: hoursBeforeDeparture(input.departureAt, input.now) };
+}
+
+/** Montant remboursé pour un solde de `remainingXof` : intégral sans conditions, sinon selon le barème et les heures restantes. */
+export function refundAmountOnCancel(remainingXof: number, terms?: CancellationTerms): number {
+  return terms ? refundOnPassengerCancel(remainingXof, terms.hoursBeforeDeparture, terms.cancellation).refundXof : remainingXof;
+}
+
+export interface CancellationTierView {
+  minHours: number;
+  /** Borne haute (exclue) du palier : le début du palier précédent ; vide pour le palier le plus long. */
+  maxHours: number | null;
+  /** Part remboursée dans ce palier, en pourcentage du montant payé. */
+  refundPercent: number;
+}
+
+/** Présentation du barème pour l'affichage : paliers du plus long au plus court délai, avec le pourcentage remboursé. */
+export function cancellationTiersView(policy: CancellationPolicy): CancellationTierView[] {
+  const tiers = [...policy.tiers].sort((a, b) => b.minHours - a.minHours);
+  return tiers.map((t, i) => ({ minHours: t.minHours, maxHours: i === 0 ? null : tiers[i - 1].minHours, refundPercent: 100 - t.penaltyPct }));
+}
+
 /** Répartition d'une pénalité d'annulation : au conducteur, commission déduite. */
 export function splitPenalty(penaltyXof: number, policy: CommissionPolicy): { driverXof: number; platformXof: number } {
   const platformXof = Math.min(commissionOn(penaltyXof, policy), penaltyXof);

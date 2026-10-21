@@ -7,7 +7,7 @@ import {
   Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, TripStatus } from '@prisma/client';
+import { CancelCause, Prisma, TripStatus } from '@prisma/client';
 import { Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { CountriesService } from '../countries/countries.service';
@@ -24,17 +24,37 @@ import { TRIP_VEHICLE_SELECT, presentTripVehicle } from '../vehicles/vehicle-pre
 import { fareCapXof, ROAD_FACTOR, suggestFare, validateFare, validateFareCap } from './fare';
 import { resolveBookingMode } from './booking-mode';
 import { cleanPreferences } from './trip-preferences';
+import { TRIP_CANCELLED_REFUND_REASON } from './trip-cancellation';
 import { withDerived } from './trip-rules';
 import { CreateTripDto, UpdateTripDto } from './trips.dto';
 
 const MIN_LEAD_MS = 5 * 60_000;
 const MAX_LEAD_MS = 90 * 86_400_000;
 
-/** Options d'annulation : avec `search`, une recherche de trajets de remplacement est lancée pour les passagers acceptés. */
+/**
+ * Options d'annulation : avec `search`, une recherche de trajets de remplacement est lancée pour les passagers acceptés.
+ * `reason` est le motif du dossier de remplacement ; `cause` est la cause enregistrée sur le trajet et ses réservations
+ * (par défaut `DRIVER` : le conducteur annule lui-même).
+ */
 export interface CancelOptions {
   search?: boolean;
   reason?: 'DRIVER_CANCELLED' | 'DRIVER_UNAVAILABLE' | 'DRIVER_NO_SHOW';
+  cause?: CancelCause;
 }
+
+/** Bilan d'une annulation de trajet. */
+export interface CancelResult {
+  cancelled: true;
+  /** Réservations annulées (passagers prévenus). */
+  notified: number;
+  /** Passagers acceptés pour lesquels un remplacement est cherché (remboursés plus tard à défaut). */
+  searching: number;
+  /** Passagers dont le paiement a été remboursé tout de suite, et le montant (hors remboursements à venir). */
+  refundedPassengers: number;
+  refundedXof: number;
+}
+
+const NOTHING_CANCELLED: CancelResult = { cancelled: true, notified: 0, searching: 0, refundedPassengers: 0, refundedXof: 0 };
 
 export interface TripCoords {
   originLat: number;
@@ -50,6 +70,9 @@ export interface UpcomingCancellation {
   notified: number;
   /** Passagers acceptés pour lesquels une recherche de trajet de remplacement est lancée (remboursés à défaut). */
   searching: number;
+  /** Passagers remboursés tout de suite (les remboursements après recherche de remplacement viendront plus tard), et montant. */
+  refundedPassengers: number;
+  refundedXof: number;
   /** Trajets qui n'ont pas pu être annulés (ils seront repris par le rattrapage quotidien). */
   failed: string[];
 }
@@ -375,15 +398,21 @@ export class TripsService {
    * Un trajet déjà en cours n'est pas touché. Idempotent : seul un trajet encore publié est annulé, on peut donc rejouer.
    * Une erreur sur un trajet n'arrête pas les autres : il est listé dans `failed`.
    */
-  async cancelUpcomingForDriver(driverId: string, reason: NonNullable<CancelOptions['reason']> = 'DRIVER_UNAVAILABLE'): Promise<UpcomingCancellation> {
+  async cancelUpcomingForDriver(
+    driverId: string,
+    reason: NonNullable<CancelOptions['reason']> = 'DRIVER_UNAVAILABLE',
+    cause: CancelCause = 'DRIVER_SUSPENDED',
+  ): Promise<UpcomingCancellation> {
     const trips = await this.prisma.trip.findMany({ where: { driverId, status: 'SCHEDULED' }, select: { id: true }, orderBy: { departureAt: 'asc' } });
-    const out: UpcomingCancellation = { cancelled: 0, notified: 0, searching: 0, failed: [] };
+    const out: UpcomingCancellation = { cancelled: 0, notified: 0, searching: 0, refundedPassengers: 0, refundedXof: 0, failed: [] };
     for (const t of trips) {
       try {
-        const r = await this.cancel(driverId, t.id, { search: true, reason });
+        const r = await this.cancel(driverId, t.id, { search: true, reason, cause });
         out.cancelled++;
         out.notified += r.notified;
         out.searching += r.searching;
+        out.refundedPassengers += r.refundedPassengers;
+        out.refundedXof += r.refundedXof;
       } catch (e) {
         out.failed.push(t.id);
         this.logger.error(`Annulation du trajet ${t.id} (conducteur ${driverId}) : ${(e as Error).message}`);
@@ -392,17 +421,22 @@ export class TripsService {
     return out;
   }
 
-  /** Annule le trajet, libère les réservations et prévient les passagers. */
-  async cancel(userId: string, tripId: string, opts: CancelOptions = {}) {
+  /**
+   * Annule le trajet, libère les réservations et prévient les passagers. La cause (`opts.cause`, `DRIVER` par défaut) est
+   * enregistrée sur le trajet (avec la date) et sur chaque réservation annulée, et transmise dans la notification `TRIP_CANCELLED`.
+   */
+  async cancel(userId: string, tripId: string, opts: CancelOptions = {}): Promise<CancelResult> {
     const trip = await this.prisma.trip.findUnique({ where: { id: tripId } });
     if (!trip || trip.driverId !== userId) throw new NotFoundException();
-    if (trip.status === 'CANCELLED') return { cancelled: true, notified: 0, searching: 0 };
+    if (trip.status === 'CANCELLED') return { ...NOTHING_CANCELLED };
     if (trip.status !== 'SCHEDULED') throw new ConflictException("Ce trajet n'est plus annulable");
+    const cause: CancelCause = opts.cause ?? 'DRIVER';
 
     return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
       // Garde atomique : un seul appel concurrent peut annuler.
-      const done = await tx.trip.updateMany({ where: { id: tripId, status: 'SCHEDULED' }, data: { status: 'CANCELLED' } });
-      if (done.count !== 1) return { cancelled: true, notified: 0, searching: 0 };
+      const done = await tx.trip.updateMany({ where: { id: tripId, status: 'SCHEDULED' }, data: { status: 'CANCELLED', cancelReason: cause, cancelledAt: now } });
+      if (done.count !== 1) return { ...NOTHING_CANCELLED };
 
       const active = await tx.booking.findMany({
         where: { tripId, status: { in: ['AWAITING_PAYMENT', 'PENDING', 'ACCEPTED'] } },
@@ -412,16 +446,25 @@ export class TripsService {
       // en séquestre le temps de leur proposer un autre trajet (remboursement intégral automatique à défaut, spécification 10).
       const searching = opts.search ? active.filter((b) => b.status === 'ACCEPTED') : [];
       const searchingIds = new Set(searching.map((b) => b.id));
+      let refundedPassengers = 0;
+      let refundedXof = 0;
       if (active.length) {
         await tx.booking.updateMany({
           where: { id: { in: active.map((b) => b.id) } },
-          data: { status: 'CANCELLED', cancelledBy: 'DRIVER', decidedAt: new Date() },
+          data: { status: 'CANCELLED', cancelledBy: 'DRIVER', cancelCause: cause, decidedAt: now },
         });
         await tx.bookingEvent.createMany({
           data: active.map((b) => ({ bookingId: b.id, type: 'TRIP_CANCELLED_BY_DRIVER', actorId: userId })),
         });
         // Annulation par le conducteur : remboursement intégral de chaque paiement en séquestre, sans pénalité.
-        for (const b of active) if (!searchingIds.has(b.id)) await refundBookingFunds(tx, b.id, 'TRIP_CANCELLED_BY_DRIVER', { now: new Date() });
+        for (const b of active) {
+          if (searchingIds.has(b.id)) continue;
+          const refund = await refundBookingFunds(tx, b.id, TRIP_CANCELLED_REFUND_REASON, { now });
+          if (refund && refund.refundXof > 0) {
+            refundedPassengers++;
+            refundedXof += refund.refundXof;
+          }
+        }
         if (searching.length) {
           await tx.replacementCase.createMany({
             data: searching.map((b) => ({ bookingId: b.id, tripId, reason: opts.reason ?? 'DRIVER_CANCELLED' })),
@@ -433,7 +476,7 @@ export class TripsService {
             const row = {
               userId: b.passengerId,
               type: 'TRIP_CANCELLED',
-              payload: { tripId, bookingId: b.id, searching: searchingIds.has(b.id) },
+              payload: { tripId, bookingId: b.id, searching: searchingIds.has(b.id), cause },
               dedupeKey: `trip-cancelled:${tripId}:${b.id}`,
             };
             // Une ligne pour l'envoi (push, SMS de secours) et une pour le centre de notifications.
@@ -442,7 +485,7 @@ export class TripsService {
           skipDuplicates: true,
         });
       }
-      return { cancelled: true, notified: active.length, searching: searching.length };
+      return { cancelled: true as const, notified: active.length, searching: searching.length, refundedPassengers, refundedXof };
     });
   }
 }

@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { CancellationPolicy, CommissionPolicy, canPaymentTransition, refundOnPassengerCancel, splitPenalty } from './money';
+import { CancellationTerms, CommissionPolicy, canPaymentTransition, refundAmountOnCancel, splitPenalty } from './money';
 
 type Db = Prisma.TransactionClient;
 
@@ -74,23 +74,41 @@ export async function queueRefund(
   return { paymentId: payment.id, refundId: refund?.id ?? null, refundXof, penaltyXof, driverXof };
 }
 
+/** Paiement d'une réservation dont les fonds sont encore en séquestre (celui que rembourse une annulation), s'il y en a un. */
+export function findEscrowPayment(db: Db, bookingId: string) {
+  return db.payment.findFirst({ where: { bookingId, status: { in: [...FUNDS_IN_ESCROW] } } });
+}
+
+/** Montant que rembourserait l'annulation d'un paiement en séquestre : intégral sans conditions, sinon selon le barème. */
+export function cancellationRefundXof(payment: { passengerPaysXof: number; refundedXof: number }, terms?: CancellationTerms): number {
+  return refundAmountOnCancel(payment.passengerPaysXof - payment.refundedXof, terms);
+}
+
+/**
+ * Aperçu : ce que rembourserait MAINTENANT l'annulation de la réservation, sans rien modifier. Même recherche du paiement
+ * et même calcul que `refundBookingFunds` ; `null` quand aucun paiement n'est retenu en séquestre.
+ */
+export async function previewBookingRefund(db: Db, bookingId: string, terms?: CancellationTerms): Promise<number | null> {
+  const payment = await findEscrowPayment(db, bookingId);
+  return payment ? cancellationRefundXof(payment, terms) : null;
+}
+
 /**
  * Remboursement du paiement d'une réservation annulée, refusée ou expirée.
- * Sans `policy` : intégral. Avec `policy` : selon le barème d'annulation et les heures restantes avant le départ.
+ * Sans `terms` : intégral. Avec `terms` : selon le barème d'annulation et les heures restantes avant le départ.
  */
 export async function refundBookingFunds(
   tx: Db,
   bookingId: string,
   reason: string,
   ctx: MoneyContext,
-  policy?: { cancellation: CancellationPolicy; hoursBeforeDeparture: number },
+  terms?: CancellationTerms,
 ): Promise<QueuedRefund | null> {
-  const payment = await tx.payment.findFirst({ where: { bookingId, status: { in: [...FUNDS_IN_ESCROW] } } });
+  const payment = await findEscrowPayment(tx, bookingId);
   if (!payment) return null;
-  const remaining = payment.passengerPaysXof - payment.refundedXof;
-  const amountXof = policy ? refundOnPassengerCancel(remaining, policy.hoursBeforeDeparture, policy.cancellation).refundXof : remaining;
+  const amountXof = cancellationRefundXof(payment, terms);
   // Avec un barème, un remboursement nul est légitime (pénalité de 100 %) : les fonds sont alors conservés et répartis.
-  return queueRefund(tx, { paymentId: payment.id, amountXof, reason, allowZero: !!policy }, ctx);
+  return queueRefund(tx, { paymentId: payment.id, amountXof, reason, allowZero: !!terms }, ctx);
 }
 
 /**

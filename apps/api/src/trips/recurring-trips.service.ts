@@ -87,7 +87,7 @@ export class RecurringTripsService {
         departureAt: { gt: new Date() },
         bookings: { none: { status: { in: ['PENDING', 'ACCEPTED'] } } },
       },
-      data: { status: 'CANCELLED' },
+      data: { status: 'CANCELLED', cancelReason: 'DRIVER', cancelledAt: new Date() },
     });
     const kept = await this.prisma.trip.count({ where: { recurringId: ruleId, status: 'SCHEDULED', departureAt: { gt: new Date() } } });
     return { deactivated: true, cancelledOccurrences: cancelled.count, keptWithBookings: kept };

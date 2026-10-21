@@ -23,6 +23,12 @@ export class DriversController {
     return this.drivers.apply(u.id);
   }
 
+  /** Pièces à fournir avant de candidater, d'après le pays de l'utilisateur. */
+  @Get('drivers/requirements')
+  requirements(@CurrentUser() u: AuthUser) {
+    return this.drivers.requirements(u.id);
+  }
+
   @Get('drivers/me')
   me(@CurrentUser() u: AuthUser) {
     return this.drivers.me(u.id);

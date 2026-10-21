@@ -5,6 +5,7 @@ import { SETTING_SCHEMAS, SettingKey } from '../admin/admin-settings.service';
 import { isValidTimeZone } from '../common/timezone';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
+import { pickDocumentRequirements } from '../drivers/document-requirements';
 import { CorridorLike, LatLngLike, decideCorridor } from './corridor-rules';
 import { ZERO_DECIMAL_CURRENCIES, isSupportedCurrency } from './countries.constants';
 
@@ -78,6 +79,22 @@ export class CountriesService {
   async farePolicy(countryId: string) {
     const cap = await this.settings.fareCap(countryId);
     return { enabled: cap.enabled, perKmXof: cap.perKmXof, marginPct: cap.marginPct };
+  }
+
+  /**
+   * Politique de prix complète d'un pays pour l'écran de publication : le plafond (`farePolicy`, inchangé), la devise
+   * et l'obligation de choisir un corridor ouvert (réglage `corridors.required`).
+   */
+  async farePolicyView(countryId: string) {
+    const country = await this.get(countryId);
+    const [cap, corridorsRequired] = await Promise.all([this.farePolicy(countryId), this.settings.corridorsRequired(countryId)]);
+    return { ...cap, corridorsRequired, currencyCode: country.currencyCode };
+  }
+
+  /** Pièces exigées pour devenir conducteur et publier dans le pays (réglage `drivers.documents`, repli sur les valeurs par défaut). */
+  async documentRequirements(countryId: string) {
+    await this.get(countryId);
+    return pickDocumentRequirements(await this.settings.documentRequirements(countryId));
   }
 
   listCities(countryId: string) {

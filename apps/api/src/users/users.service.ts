@@ -14,13 +14,20 @@ const PROFILE_SELECT = {
   createdAt: true,
   identityStatus: true,
   identityVerifiedAt: true,
+  countryId: true,
+  country: { select: { id: true, isoCode: true, name: true, currencyCode: true } },
+  preferences: { select: { autoAccept: true } },
 } as const;
 
 const IMAGE_EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png' };
 
-/** Ajoute le badge `identityVerified` (dérivé du statut) au profil renvoyé à l'application. */
-function withIdentityBadge<T extends { identityStatus: string }>(profile: T): T & { identityVerified: boolean } {
-  return { ...profile, identityVerified: profile.identityStatus === 'VERIFIED' };
+/**
+ * Présente le profil renvoyé à l'application : badge `identityVerified` (dérivé du statut) et réglage `autoAccept`
+ * (mode de réservation par défaut des nouveaux trajets ; faux tant que la personne n'a rien choisi).
+ */
+function withIdentityBadge<T extends { identityStatus: string; preferences: { autoAccept: boolean } | null }>(profile: T) {
+  const { preferences, ...rest } = profile;
+  return { ...rest, identityVerified: profile.identityStatus === 'VERIFIED', autoAccept: preferences?.autoAccept ?? false };
 }
 
 @Injectable()
@@ -39,8 +46,19 @@ export class UsersService {
     return { ...withIdentityBadge(profile), rating: reviews._avg.rating, ratingCount: reviews._count };
   }
 
-  async update(id: string, data: { firstName?: string; lastName?: string; district?: string }) {
-    return withIdentityBadge(await this.prisma.user.update({ where: { id }, data, select: PROFILE_SELECT }));
+  /**
+   * Mise à jour du profil. Le pays doit être ouvert (sinon 400) ; le changement n'est pas rétroactif : trajets et
+   * réservations existants gardent leur pays et leur devise. `autoAccept` est la valeur par défaut des NOUVEAUX trajets.
+   */
+  async update(id: string, input: { firstName?: string; lastName?: string; district?: string; countryId?: string; autoAccept?: boolean }) {
+    const { autoAccept, ...data } = input;
+    if (data.countryId !== undefined) {
+      const country = await this.prisma.country.findUnique({ where: { id: data.countryId }, select: { status: true } });
+      if (!country) throw new BadRequestException('Pays inconnu');
+      if (country.status !== 'ACTIVE') throw new BadRequestException("Le service n'est pas ouvert dans ce pays");
+    }
+    const preferences = autoAccept === undefined ? {} : { preferences: { upsert: { create: { autoAccept }, update: { autoAccept } } } };
+    return withIdentityBadge(await this.prisma.user.update({ where: { id }, data: { ...data, ...preferences }, select: PROFILE_SELECT }));
   }
 
   recordConsent(id: string) {

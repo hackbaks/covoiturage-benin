@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { UsersService } from './users.service';
 
 function build(counts: { trips: number; bookings: number }) {
@@ -49,5 +49,45 @@ describe('UsersService.deleteAccount', () => {
     expect(data.phone).toMatch(/^deleted-/);
     expect(data.firstName).toBeNull();
     expect(prisma.$transaction).toHaveBeenCalledWith(['sess-op', 'dev-op', 'docs-op', 'identity-op', 'photos-op', 'user-op', 'audit-op']);
+  });
+});
+
+describe('UsersService.update : pays et mode de réservation par défaut', () => {
+  function make(country: { status: string } | null) {
+    const prisma: any = {
+      country: { findUnique: jest.fn().mockResolvedValue(country) },
+      user: { update: jest.fn().mockResolvedValue({ id: 'u1', identityStatus: 'NONE', preferences: null }) },
+    };
+    return { service: new UsersService(prisma, {} as any), prisma };
+  }
+
+  it('refuse (400) un pays inconnu ou fermé, sans rien écrire', async () => {
+    const unknown = make(null);
+    await expect(unknown.service.update('u1', { countryId: 'c1' })).rejects.toBeInstanceOf(BadRequestException);
+    const closed = make({ status: 'INACTIVE' });
+    await expect(closed.service.update('u1', { countryId: 'c1' })).rejects.toThrow(/pas ouvert/);
+    expect(closed.prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('accepte un pays ouvert', async () => {
+    const { service, prisma } = make({ status: 'ACTIVE' });
+    await service.update('u1', { countryId: 'c1', firstName: 'Awa' });
+    expect(prisma.user.update.mock.calls[0][0].data).toEqual({ countryId: 'c1', firstName: 'Awa' });
+  });
+
+  it('autoAccept passe par la préférence (créée au besoin) et ne touche jamais le profil', async () => {
+    const { service, prisma } = make(null);
+    await service.update('u1', { autoAccept: true });
+    expect(prisma.country.findUnique).not.toHaveBeenCalled();
+    expect(prisma.user.update.mock.calls[0][0].data).toEqual({ preferences: { upsert: { create: { autoAccept: true }, update: { autoAccept: true } } } });
+  });
+
+  it('la réponse porte autoAccept (faux par défaut), sans exposer la préférence entière', async () => {
+    const { service, prisma } = make(null);
+    expect(await service.update('u1', { firstName: 'Awa' })).toMatchObject({ autoAccept: false, identityVerified: false });
+    prisma.user.update.mockResolvedValue({ id: 'u1', identityStatus: 'VERIFIED', preferences: { autoAccept: true } });
+    const r: any = await service.update('u1', { autoAccept: true });
+    expect(r).toMatchObject({ autoAccept: true, identityVerified: true });
+    expect(r).not.toHaveProperty('preferences');
   });
 });

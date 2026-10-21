@@ -24,6 +24,14 @@ La **commission** et le **barème d'annulation** ne sont plus des réglages que 
 
 Les montants d'un paiement déjà débité restent figés dans `Payment`, comme avant.
 
+`GET /reservations/:id` ajoute (étape 8) :
+
+- `commissionVersion` : numéro de la commission **figée** de la réservation ;
+- `cancellationPolicy: { version, tiers: [{ minHours, maxHours, refundPercent }], hoursBeforeDeparture, refundIfCancelledNowXof }`, lue sur la version **figée** (`cancellationVersionId`), jamais sur celle en vigueur. `tiers` va du palier le plus long (`maxHours: null`) au plus court ; `refundPercent` = 100 − pénalité. `hoursBeforeDeparture` est la mesure du barème (négative si le départ est passé). `refundIfCancelledNowXof` est ce que rembourserait l'annulation **maintenant** ; `null` s'il n'y a pas de paiement retenu en séquestre, si l'annulation n'est plus possible (réservation terminée, trajet démarré) ou si la personne qui consulte est le conducteur.
+- Une réservation d'avant le versionnement (sans version figée) retrouve la version en vigueur à sa création (numéro 0 s'il n'en existait aucune).
+
+**Une seule règle de calcul** : l'annulation réelle (`BookingsService.cancel`) et l'aperçu appellent les mêmes fonctions : `cancellationTermsFor` (qui subit le barème : le passager qui annule une réservation **acceptée**, tout autre cas est remboursé intégralement), `hoursBeforeDeparture`, `refundAmountOnCancel` / `refundOnPassengerCancel` (`payments/money.ts`) et `findEscrowPayment` / `cancellationRefundXof` (`payments/settlement-ops.ts`). Un test compare l'aperçu au remboursement réellement mis en file à plusieurs distances du départ.
+
 Le devis (`GET /bookings/quote`) et le détail d'un trajet affichent les règles **en vigueur** ; le devis indique aussi `commissionVersion` et `cancellationVersion`.
 
 ## 3. Publier une version

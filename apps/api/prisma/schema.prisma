@@ -195,6 +195,10 @@ model Driver {
   suspended          Boolean            @default(false)
   /// Cause de la suspension en cours (vide si le conducteur n'est pas suspendu) : distingue « suspendu » de « expiré ».
   suspendedFor       DriverSuspensionCause?
+  /// Début de la suspension en cours (vide si le conducteur n'est pas suspendu, ou si la date est inconnue).
+  suspendedAt        DateTime?
+  /// Motif saisi par l'administrateur qui a suspendu (texte libre) ; vide pour une suspension automatique.
+  suspensionReason   String?
   /// Version de la politique de vérification (pièces exigées, réglage `drivers.documents`) appliquée à l'approbation.
   verifiedPolicyVersion Int?
   createdAt          DateTime           @default(now())
@@ -320,6 +324,9 @@ model Trip {
   /// Préférences affichées aux passagers (fumeur, musique…) et étapes libres.
   preferences         Json?
   archivedAt          DateTime?
+  /// Pourquoi le trajet a été annulé (vide si inconnu : annulations d'avant le suivi, clôture automatique).
+  cancelReason        CancelCause?
+  cancelledAt         DateTime?
   createdAt           DateTime                                   @default(now())
   updatedAt           DateTime                                   @updatedAt
 
@@ -333,6 +340,7 @@ model Trip {
   @@index([driverId])
   @@index([countryId, status, departureAt])
   @@index([corridorId])
+  @@index([cancelReason, cancelledAt])
 }
 
 model TripWaypoint {
@@ -368,6 +376,8 @@ model Booking {
   expiresAt    DateTime?
   decidedAt    DateTime?
   cancelledBy  String?
+  /// Cause d'une annulation décidée côté conducteur ou administration (vide pour une annulation par le passager ou si inconnue).
+  cancelCause  CancelCause?
   completedAt  DateTime?
   /// Mode de réservation du trajet au moment de la demande (vide pour les réservations d'avant le champ).
   bookingModeSnapshot   BookingMode?
@@ -975,6 +985,18 @@ model CancellationPolicyVersion {
 enum BookingMode {
   AUTOMATIC
   MANUAL
+}
+
+/// Cause d'annulation d'un trajet (et de ses réservations).
+enum CancelCause {
+  /// Le conducteur a annulé.
+  DRIVER
+  /// Suspension du conducteur (ou de son compte) par un administrateur.
+  DRIVER_SUSPENDED
+  /// Pièce obligatoire expirée (suspension automatique).
+  DOCUMENT_EXPIRED
+  /// Annulation du trajet par l'administration.
+  ADMIN
 }
 
 enum DriverSuspensionCause {

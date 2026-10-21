@@ -35,7 +35,28 @@ Une **réactivation ne ressuscite pas** les trajets annulés : le conducteur pub
 
 ## 4. Réponse de la suspension
 
-`POST /admin/drivers/:id/suspension` renvoie en plus `cancelledTrips`, `notifiedBookings`, `searching` (passagers dont un remplacement est cherché) et `failedTrips`. Une réactivation ne renvoie pas ces champs.
+`POST /admin/drivers/:id/suspension` (alias `POST /admin/drivers/:id/suspend`, nom de la spécification de l'étape 8) renvoie en plus `cancelledTrips`, `notifiedBookings`, `searching` (passagers dont un remplacement est cherché) et `failedTrips` (identifiants des trajets restés publiés). L'étape 8 y ajoute le **bilan sous les noms du contrat M7** : `cancelled`, `notified`, `failed` (mêmes valeurs que `cancelledTrips`, `notifiedBookings`, `failedTrips`) et `refundedPassengers` (passagers **remboursés tout de suite** ; ceux dont un remplacement est cherché le seront plus tard, à défaut). Les champs historiques ne changent pas. Une réactivation ne renvoie aucun de ces champs.
+
+## 4 bis. Cause d'annulation, date et motif de suspension (étape 8, migration `0018`)
+
+| Colonne | Valeurs |
+|---|---|
+| `Trip.cancelReason`, `Booking.cancelCause` | `DRIVER` (le conducteur annule), `DRIVER_SUSPENDED` (suspension par un administrateur, ou suspension du compte), `DOCUMENT_EXPIRED` (suspension automatique), `ADMIN` (annulation d'un trajet par l'administration). Vide : annulation par le passager, annulation d'avant le suivi, ou clôture automatique d'un trajet jamais démarré. |
+| `Trip.cancelledAt` | Instant de l'annulation. |
+| `Driver.suspendedAt`, `Driver.suspensionReason` | Début de la suspension en cours et motif saisi par l'administrateur (vide pour la suspension automatique). Une suspension déjà en cours renouvelée garde sa date d'origine ; une réactivation efface les deux. |
+
+- `TripsService.cancel(userId, tripId, { cause })` renseigne ces colonnes (cause `DRIVER` par défaut) ; `cancelUpcomingForDriver(driverId, reason, cause)` passe `DRIVER_SUSPENDED` (administrateur) ou `DOCUMENT_EXPIRED` (expiration). Le **rattrapage quotidien** reprend la cause de la suspension en cours (`Driver.suspendedFor`).
+- La notification `TRIP_CANCELLED` porte `cause` dans son `payload`.
+- `GET /reservations/:id` (et l'historique) renvoie `cancelCause` ; une nouvelle demande après annulation l'efface.
+- `GET /trips` et `GET /trips/history` : chaque trajet porte `cancelReason`, `cancelledAt`, `refundedPassengers` et `refundedXof` (0 pour un trajet non annulé). Les remboursements sont lus dans les remboursements eux-mêmes (motif `TRIP_CANCELLED_BY_DRIVER` ou `REPLACEMENT_REFUND_*`) : ils incluent donc ceux faits plus tard, faute de remplacement. Un passager transféré sur un autre trajet n'est pas compté.
+- `GET /drivers/me`, **si le conducteur est suspendu** : `suspendedAt`, `suspensionReason` et `cancelledTrips: { count, refundedPassengers, refundedXof }` (trajets annulés par la suspension en cours, c'est-à-dire annulés pour une cause de suspension depuis `suspendedAt`). Absents sinon.
+
+### File du back-office : trajets annulés par suspension
+
+`GET /admin/trips/suspension-cancelled` (`MODERATION`, `SUPPORT`, `SUPER_ADMIN` ; `take`/`skip`, `{ items, total }`), du plus récent au plus ancien :
+`{ tripId, cancelledAt, cause, driverId, driverName, originLabel, destinationLabel, departureAt, bookings, replacement: { transferred, refunded, searching, failed } }`.
+
+`bookings` : réservations annulées par la suspension. `replacement` compte les passagers : `transferred` (replacés sur un autre trajet), `refunded` (remboursement en cours ou fait), `searching` (remplacement en recherche), `failed` (**remboursement échoué**, à reprendre à la main). Un passager qui n'avait rien payé n'entre dans aucune catégorie. Filtre `outcome` : `failed` (« échecs à reprendre »), `searching`, `transferred` ou `refunded` (au moins un passager dans cet état).
 
 ## 5. Avant de déployer
 

@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { LegalService } from '../legal/legal.service';
 import { UsersService } from './users.service';
@@ -10,6 +10,10 @@ class UpdateProfileDto {
   @IsOptional() @IsString() @MaxLength(60) firstName?: string;
   @IsOptional() @IsString() @MaxLength(60) lastName?: string;
   @IsOptional() @IsString() @MaxLength(80) district?: string;
+  /** Pays de rattachement : un pays OUVERT, sinon 400. Sans effet sur les trajets et réservations existants. */
+  @IsOptional() @IsUUID() countryId?: string;
+  /** Mode de réservation par défaut des nouveaux trajets : vrai = chaque demande est acceptée d'office. */
+  @IsOptional() @IsBoolean() autoAccept?: boolean;
 }
 
 class PhotoUploadDto {

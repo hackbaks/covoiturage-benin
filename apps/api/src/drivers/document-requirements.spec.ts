@@ -1,5 +1,5 @@
 import { DocumentType as T, VerificationStatus as S } from '@prisma/client';
-import { DEFAULT_DOCUMENT_REQUIREMENTS as REQ, RequirementDoc, documentLabel, vehicleDocumentIssues } from './document-requirements';
+import { DEFAULT_DOCUMENT_REQUIREMENTS as REQ, RequirementDoc, documentLabel, documentStateOf, pickDocumentRequirements, vehicleDocumentIssues, vehicleDocumentProblems } from './document-requirements';
 
 const now = new Date('2026-10-12T00:00:00Z');
 const future = new Date('2027-10-12T00:00:00Z');
@@ -69,5 +69,45 @@ describe('vehicleDocumentIssues', () => {
 
   it('libellés lisibles pour tous les types', () => {
     for (const t of Object.values(T)) expect(documentLabel(t).length).toBeGreaterThan(2);
+  });
+});
+
+describe('vehicleDocumentProblems (structure derrière les messages)', () => {
+  const created = new Date('2026-09-01T00:00:00Z');
+  it('un véhicule en règle n’a aucun défaut', () => {
+    expect(vehicleDocumentProblems(V, good, REQ, now)).toEqual([]);
+  });
+  it('type et nature de chaque défaut, avec la date depuis laquelle il existe', () => {
+    const docs = [
+      doc(T.VEHICLE_REGISTRATION, { status: S.REJECTED, createdAt: created } as never),
+      doc(T.INSURANCE, { expiresAt: past, createdAt: created } as never),
+    ];
+    expect(vehicleDocumentProblems(V, docs, REQ, now)).toEqual([
+      { type: T.VEHICLE_REGISTRATION, kind: 'REJECTED', since: created },
+      { type: T.INSURANCE, kind: 'EXPIRED', since: past },
+    ]);
+    expect(vehicleDocumentProblems(V, [], REQ, now)).toEqual([
+      { type: T.VEHICLE_REGISTRATION, kind: 'MISSING', since: null },
+      { type: T.INSURANCE, kind: 'MISSING', since: null },
+    ]);
+  });
+  it('en attente et sans date : états publiés PENDING et MISSING', () => {
+    const docs = [doc(T.VEHICLE_REGISTRATION, { status: S.SUBMITTED }), doc(T.INSURANCE, { expiresAt: null })];
+    const kinds = vehicleDocumentProblems(V, docs, REQ, now).map((p) => [p.type, p.kind, documentStateOf(p.kind)]);
+    expect(kinds).toEqual([
+      [T.VEHICLE_REGISTRATION, 'PENDING', 'PENDING'],
+      [T.INSURANCE, 'NO_EXPIRY', 'MISSING'],
+    ]);
+  });
+  it('les messages en français sont ceux de vehicleDocumentIssues (une seule règle)', () => {
+    const docs = [doc(T.VEHICLE_REGISTRATION, { status: S.SUBMITTED }), doc(T.INSURANCE, { expiresAt: past })];
+    expect(vehicleDocumentIssues(V, docs, REQ, now)).toHaveLength(vehicleDocumentProblems(V, docs, REQ, now).length);
+  });
+});
+
+describe('pickDocumentRequirements', () => {
+  it('ne publie que les quatre champs de la politique', () => {
+    const stored = { ...REQ, version: 4, secret: 'x' } as never;
+    expect(pickDocumentRequirements(stored)).toEqual({ version: 4, driver: REQ.driver, vehicle: REQ.vehicle, expiryRequired: REQ.expiryRequired });
   });
 });

@@ -32,6 +32,8 @@ Le volet juridique et financier (agrément, fiscalité, textes) relève de profe
 | Annulation par le conducteur d'une réservation acceptée | Intégral |
 | Manuel (finance) | Total ou partiel, tant que les fonds sont en séquestre ou en litige |
 
+Le montant que rembourserait l'annulation d'une réservation « maintenant » est exposé par `GET /reservations/:id` (`cancellationPolicy.refundIfCancelledNowXof`) ; il est calculé par les fonctions mêmes de l'annulation (voir `REGLES_FINANCIERES_VERSIONNEES.md`). Les remboursements dus à l'annulation d'un trajet (`TRIP_CANCELLED_BY_DRIVER`, `REPLACEMENT_REFUND_*`) alimentent `refundedPassengers` / `refundedXof` des trajets annulés (`GET /trips`, `GET /trips/history`).
+
 La pénalité est répartie par `splitPenalty` : reversement au conducteur (`PENALTY`, `COMMISSION`, `Payout`). Le remboursement est mis en file (`Refund PENDING`) dans la même transaction que l'annulation (une seule annulation est appliquée si deux acteurs annulent en même temps), puis versé par une tâche avec reprise sur échec (`PENDING`, `FAILED`, `DONE`, 6 tentatives, délai croissant).
 
 Un passager absent (signalé `NO_SHOW`) a payé sa place : ses fonds sont libérés au conducteur comme les autres.

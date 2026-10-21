@@ -1,6 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { BookingStatus, Prisma } from '@prisma/client';
+import { cancellationTermsFor, cancellationTiersView, hoursBeforeDeparture } from '../payments/money';
 import { passengerPaymentView } from '../payments/payment-summary';
+import { previewBookingRefund } from '../payments/settlement-ops';
+import { SettingsService } from '../settings/settings.service';
+import { canTransition } from './booking-rules';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface BookingHistoryQuery {
@@ -62,7 +66,14 @@ export function presentBooking(b: Row, userId: string, now = new Date()) {
 /** Historique et détail des réservations du passager (spec 12.2), avec pagination bornée. */
 @Injectable()
 export class BookingHistoryService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly settings: SettingsService;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() settings?: SettingsService,
+  ) {
+    this.settings = settings ?? new SettingsService(prisma);
+  }
 
   async history(userId: string, q: BookingHistoryQuery, now = new Date()) {
     const page = { take: Math.min(Math.max(q.take ?? DEFAULT_PAGE, 1), MAX_HISTORY_PAGE), skip: Math.max(q.skip ?? 0, 0) };
@@ -83,12 +94,35 @@ export class BookingHistoryService {
     return { total, ...page, items: rows.map((r) => presentBooking(r, userId, now)) };
   }
 
-  async detail(userId: string, bookingId: string) {
+  async detail(userId: string, bookingId: string, now = new Date()) {
     const row = await this.prisma.booking.findUnique({
       where: { id: bookingId },
       include: { trip: { select: TRIP_SUMMARY }, reviews: { select: REVIEW_SUMMARY }, payments: LATEST_PAYMENT },
     });
     if (!row || (row.passengerId !== userId && row.trip.driverId !== userId)) throw new NotFoundException();
-    return presentBooking(row, userId);
+    const [cancellation, commission] = await Promise.all([this.settings.cancellationForBooking(bookingId), this.settings.commissionForBooking(bookingId)]);
+
+    // « Si j'annule maintenant » : réservé au passager, seulement tant que l'annulation est possible et qu'un paiement est retenu.
+    // Même règle (`cancellationTermsFor`) et même calcul (`previewBookingRefund`) que l'annulation réelle.
+    const cancellable = row.passengerId === userId && canTransition(row.status, 'CANCELLED') && row.trip.status === 'SCHEDULED';
+    const refundIfCancelledNowXof = cancellable
+      ? await previewBookingRefund(
+          this.prisma,
+          bookingId,
+          cancellationTermsFor({ byPassenger: true, bookingAccepted: row.status === 'ACCEPTED', cancellation: cancellation.policy, departureAt: row.trip.departureAt, now }),
+        )
+      : null;
+
+    return {
+      ...presentBooking(row, userId, now),
+      // Règles figées par la réservation (jamais celles en vigueur aujourd'hui).
+      cancellationPolicy: {
+        version: cancellation.version,
+        tiers: cancellationTiersView(cancellation.policy),
+        hoursBeforeDeparture: hoursBeforeDeparture(row.trip.departureAt, now),
+        refundIfCancelledNowXof,
+      },
+      commissionVersion: commission.version,
+    };
   }
 }

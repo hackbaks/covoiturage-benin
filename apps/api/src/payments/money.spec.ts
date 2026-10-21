@@ -1,8 +1,12 @@
 import {
+  cancellationTermsFor,
+  cancellationTiersView,
   canPaymentTransition,
   computeAmounts,
   DEFAULT_CANCELLATION,
   DEFAULT_COMMISSION,
+  hoursBeforeDeparture,
+  refundAmountOnCancel,
   refundOnPassengerCancel,
   splitPenalty,
   validateCancellationPolicy,
@@ -127,5 +131,44 @@ describe('transitions de paiement', () => {
     expect(canPaymentTransition('FAILED', 'HELD')).toBe(false);
     expect(canPaymentTransition('PENDING', 'RELEASED')).toBe(false);
     expect(canPaymentTransition('PARTIALLY_REFUNDED', 'REFUNDED')).toBe(false);
+  });
+});
+
+describe('barème d’annulation : règle unique pour l’annulation réelle et l’aperçu', () => {
+  const dep = new Date('2026-10-20T12:00:00Z');
+  const at = (h: number) => new Date(dep.getTime() - h * 3_600_000);
+
+  it('heures restantes avant le départ (négatives si le départ est passé)', () => {
+    expect(hoursBeforeDeparture(dep, at(30))).toBe(30);
+    expect(hoursBeforeDeparture(dep, new Date(dep.getTime() + 3_600_000))).toBe(-1);
+  });
+
+  it('seul le passager qui annule une réservation ACCEPTÉE subit le barème', () => {
+    const base = { cancellation: DEFAULT_CANCELLATION, departureAt: dep, now: at(1) };
+    expect(cancellationTermsFor({ ...base, byPassenger: true, bookingAccepted: true })).toEqual({ cancellation: DEFAULT_CANCELLATION, hoursBeforeDeparture: 1 });
+    expect(cancellationTermsFor({ ...base, byPassenger: true, bookingAccepted: false })).toBeUndefined();
+    expect(cancellationTermsFor({ ...base, byPassenger: false, bookingAccepted: true })).toBeUndefined();
+  });
+
+  it('sans conditions : remboursement intégral ; avec conditions : même calcul que refundOnPassengerCancel', () => {
+    expect(refundAmountOnCancel(2000)).toBe(2000);
+    for (const h of [48, 24, 23.9, 5, 2, 1.99, 0, -3]) {
+      const terms = { cancellation: DEFAULT_CANCELLATION, hoursBeforeDeparture: h };
+      expect(refundAmountOnCancel(2000, terms)).toBe(refundOnPassengerCancel(2000, h, DEFAULT_CANCELLATION).refundXof);
+    }
+    expect(refundAmountOnCancel(2000, { cancellation: DEFAULT_CANCELLATION, hoursBeforeDeparture: 1 })).toBe(1000);
+  });
+
+  it('présente les paliers du plus long au plus court, avec le pourcentage remboursé', () => {
+    expect(cancellationTiersView(DEFAULT_CANCELLATION)).toEqual([
+      { minHours: 24, maxHours: null, refundPercent: 100 },
+      { minHours: 2, maxHours: 24, refundPercent: 90 },
+      { minHours: 0, maxHours: 2, refundPercent: 50 },
+    ]);
+    // L'ordre de stockage ne compte pas.
+    expect(cancellationTiersView({ tiers: [{ minHours: 0, penaltyPct: 100 }, { minHours: 12, penaltyPct: 0 }] })).toEqual([
+      { minHours: 12, maxHours: null, refundPercent: 100 },
+      { minHours: 0, maxHours: 12, refundPercent: 0 },
+    ]);
   });
 });
