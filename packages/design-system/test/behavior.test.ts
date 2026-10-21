@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { buttonVariantAliases, buttonVariants, rules } from '../src/components';
 import { clampDelay, getStaggerDelay, motion } from '../src/motion';
-import { fontFamilies, lightTheme, MIN_TOUCH } from '../src/native';
+import { fontFamilies, headerShadow, lightTheme, MIN_TOUCH } from '../src/native';
 import { statusLabel, statusTone } from '../src/status';
 import { colors, controlSize, typography } from '../src/tokens';
 
@@ -79,7 +79,26 @@ describe('thème natif', () => {
 
   it('retombe sur les polices système tant que les fichiers ne sont pas chargés', () => {
     expect(fontFamilies(false).body).toBeUndefined();
+    expect(fontFamilies(false).numeric).toBeUndefined();
     expect(fontFamilies(true).body).toBe(typography.native.body);
+  });
+
+  it('corps à empattements (Source Serif 4), titres, chiffres et eyebrow en Geist, JetBrains Mono conservée', () => {
+    const f = fontFamilies(true);
+    for (const family of [f.body, f.bodyMedium, f.bodyBold, f.reading]) expect(family).toMatch(/^SourceSerif4_/);
+    for (const family of [f.heading, f.headingBold, f.numeric, f.eyebrow]) expect(family).toMatch(/^Geist_/);
+    expect(f.mono).toBe('JetBrainsMono_400Regular');
+    expect(typography.fontFamily.body).toContain('serif');
+    expect(typography.fontFamily.numeric).toContain('Geist');
+    expect(typography.fontFamily.mono).toContain('JetBrains Mono');
+  });
+
+  it('expose les nouveaux rôles de couleur et l’ombre d’en-tête', () => {
+    expect(lightTheme.danger).toBe(colors.error);
+    expect(lightTheme.accentWarmSoft).toBe(colors.accentWarmSoft);
+    expect(lightTheme.errorSoft).toBe(colors.errorSoft);
+    expect(headerShadow.shadowOpacity).toBeLessThanOrEqual(0.08);
+    expect(headerShadow.shadowColor).toBe(colors.text);
   });
 });
 

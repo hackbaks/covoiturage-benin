@@ -1,11 +1,11 @@
 ---
 name: design-system
-description: Utiliser, étendre ou vérifier le design system unique de Covoiturage Bénin (Omarchy mode clair). À invoquer pour créer ou modifier une interface, ajouter un token ou un composant, corriger une couleur, une police ou un contraste, ou auditer l'interface du back-office ou de l'application mobile.
+description: Utiliser, étendre ou vérifier le design system unique de Covoiturage Bénin (palette et style des maquettes Figma de l'étape 8). À invoquer pour créer ou modifier une interface, ajouter un token ou un composant, corriger une couleur, une police ou un contraste, ou auditer l'interface du back-office ou de l'application mobile.
 ---
 
 # Design system Covoiturage Bénin
 
-Source unique : `packages/design-system`. Référence visuelle : Omarchy, mode clair (Flexoki Light : fond ivoire `#FFFCF0`, encre `#100F0F`, accent bleu `#205EA6`, titres Geist, corps JetBrains Mono, angles carrés).
+Source unique : `packages/design-system`. Référence visuelle : palette et style issus des maquettes Figma de l'étape 8 (fond rosé `#FDF8F7`, encre `#1C1B1B`, accent bleu `#004686`, orange brique `#A14000`, titres Geist gras, corps Source Serif 4, étiquettes « eyebrow » en majuscules espacées, ombre `header` seule).
 Lire d'abord `docs/design-system/DESIGN_SYSTEM.md` (règles) et, en cas de doute sur une valeur, `docs/design-system/FUSION.md` (pourquoi elle a cette valeur).
 
 ## Créer ou modifier une interface

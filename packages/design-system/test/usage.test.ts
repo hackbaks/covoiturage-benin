@@ -43,7 +43,7 @@ describe('les applications consomment le design system, jamais des valeurs écri
       expect(scan('couleur écrite en dur')).toEqual([]);
     });
 
-    it(`${name} : aucune police étrangère à la référence (Geist, JetBrains Mono)`, () => {
+    it(`${name} : aucune police étrangère au design system (Geist, Source Serif 4, JetBrains Mono)`, () => {
       expect(scan('police étrangère à la référence')).toEqual([]);
     });
   }
@@ -52,22 +52,24 @@ describe('les applications consomment le design system, jamais des valeurs écri
     const layout = readFileSync(rel('apps/admin/src/app/layout.tsx'), 'utf8');
     expect(layout).toContain('@covoiturage/design-system/theme.css');
     expect(layout).toContain('@fontsource-variable/geist');
+    expect(layout).toContain('@fontsource-variable/source-serif-4');
     expect(layout).toContain('@fontsource-variable/jetbrains-mono');
   });
 
   it('le site public charge les polices, les variables et la révélation du design system', () => {
     const layout = readFileSync(rel('apps/web/src/app/layout.tsx'), 'utf8');
-    for (const entry of ['@covoiturage/design-system/theme.css', '@covoiturage/design-system/web/reveal.css', '@fontsource-variable/geist', '@fontsource-variable/jetbrains-mono']) {
+    for (const entry of ['@covoiturage/design-system/theme.css', '@covoiturage/design-system/web/reveal.css', '@fontsource-variable/geist', '@fontsource-variable/source-serif-4', '@fontsource-variable/jetbrains-mono']) {
       expect(layout).toContain(entry);
     }
   });
 
-  it('le site public s’appuie sur les variables du design system, en mode clair, sans ombre ni dégradé', () => {
+  it('le site public s’appuie sur les variables du design system, en mode clair, sans ombre (hors en-tête) ni dégradé', () => {
     const css = readFileSync(rel('apps/web/src/app/globals.css'), 'utf8');
     expect(css).toContain('var(--color-accent)');
     expect(css).toContain('var(--tap-target-min)');
     expect(css).not.toContain('prefers-color-scheme: dark');
-    expect(css).not.toMatch(/box-shadow|gradient\(|backdrop-filter|blur\(/);
+    // La seule ombre autorisée par défaut est celle de l'en-tête (jeton `header`).
+    expect(css).not.toMatch(/box-shadow:(?!\s*var\(--shadow-header\))|gradient\(|backdrop-filter|blur\(/);
     expect(css).not.toMatch(/border-radius:(?!\s*(var\(--radius-none\)|0))/);
   });
 
@@ -77,6 +79,11 @@ describe('les applications consomment le design system, jamais des valeurs écri
     expect(css).toContain('var(--control-height-md)');
     expect(css).not.toContain('prefers-color-scheme: dark');
     expect(css).not.toMatch(/border-radius:\s*(8|10|12|16)px/);
+  });
+
+  it('le mobile charge Source Serif 4, Geist et JetBrains Mono', () => {
+    const fonts = readFileSync(rel('apps/mobile/src/ui/fonts.ts'), 'utf8');
+    for (const entry of ['@expo-google-fonts/source-serif-4', '@expo-google-fonts/geist', '@expo-google-fonts/jetbrains-mono']) expect(fonts).toContain(entry);
   });
 
   it('le thème mobile vient du fichier généré et reste en mode clair', () => {

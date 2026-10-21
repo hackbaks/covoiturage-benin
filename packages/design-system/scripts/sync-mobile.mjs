@@ -72,6 +72,10 @@ export const statusLabel = ${json(status.statusLabel)} as const;
 
 export const lightTheme = ${json(native.lightTheme)} as const;
 
+export const headerShadow = ${json(native.headerShadow)} as const;
+
+export const typographyEyebrow = ${json(tokens.typography.eyebrow)} as const;
+
 export const fontFamiliesLoaded = ${json(native.fontFamilies(true))} as const;
 `;
 }

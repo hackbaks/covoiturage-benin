@@ -1,6 +1,6 @@
 # Fusion des trois design systems
 
-Le dossier [`design/`](../../design) contient trois spécifications. Elles ont été fusionnées en **un seul design system**, [`packages/design-system`](../../packages/design-system), dont la référence visuelle est **Omarchy en mode clair**.
+Le dossier [`design/`](../../design) contient trois spécifications. Elles ont été fusionnées en **un seul design system**, [`packages/design-system`](../../packages/design-system), dont la référence visuelle est, depuis la décision du 21 octobre 2026 ci-dessous, la **palette et le style des maquettes Figma de l'étape 8** (Omarchy en mode clair avait été la référence jusque-là).
 
 | Nom court | Source | Direction |
 |---|---|---|
@@ -8,18 +8,45 @@ Le dossier [`design/`](../../design) contient trois spécifications. Elles ont �
 | **Inter** | `covoiturage-benin-design-system.zip` | Palette bleu-gris, police Inter, rayons de 4 à 20 px ; apporte cartographie, mouvement détaillé, composant `Reveal`, tailles tactiles, couches z |
 | **canvas** | `DESIGN_SYSTEM_COVOITURAGE_BENIN.md` | Palette « canvas », Geist + monospace pour les métadonnées, rayons de 4 à 16 px ; apporte états métier, ombres de superposition, largeurs de mise en page, structure éditoriale |
 
+## Décision du 21 octobre 2026 : les maquettes Figma de l'étape 8 remplacent Omarchy
+
+**Décision du propriétaire du produit** : le design system adopte partout (mobile, back-office, site) la palette et le style des maquettes Figma de l'étape 8, à la place d'Omarchy / Flexoki Light. Les écrans doivent ressembler aux maquettes : fond rosé très clair, surfaces blanches à fine bordure, bleu profond d'action, orange « brique » pour l'attention, rouge pour l'erreur, corps en police à empattements, titres Geist gras, étiquettes « eyebrow » en majuscules espacées, en-tête à légère ombre, pastilles de statut, icônes dans des ronds teintés, avatars à initiales. Les écrans eux-mêmes seront retravaillés à l'étape suivante ; cette décision ne change que les jetons, les polices et la documentation.
+
+Ce que la décision change (la règle 1 de fusion, « la référence l'emporte », vaut désormais pour les maquettes Figma) :
+
+| Sujet | Avant (Flexoki / Omarchy) | **Maintenant (Figma, étape 8)** |
+|---|---|---|
+| Fond / surface atténuée / surface / surface forte | `#FFFCF0` / `#F2EFE4` / `#FFFCF0` / `#E5E2D8` | **`#FDF8F7` / `#F7F2F2` / `#F2EDEC` / `#ECE7E6`** (surface élevée `#FFFFFF` inchangée) |
+| Texte / texte secondaire et discret | `#100F0F` / `#403E3C`, `#575653` | **`#1C1B1B` / `#424751`** (les deux rôles partagent la valeur) |
+| Action | `#205EA6` | **`#004686`** (survol `#003A73`, pressé `#002A57`, fond doux `#D8E2FF`) |
+| Attention | orange `#BC5215` | **orange brique `#A14000`**, fond clair `#FFDBCC`, texte sur ce fond `#351000`, orange vif décoratif `#FF8445` |
+| Erreur | danger `#A22E27` / `#FCE7E3` | **`#BA1A1A`**, fond `#FFDAD6`, texte sur ce fond `#93000A` ; nouveaux rôles `error`, `errorSoft`, `onErrorSoft`, `onError` |
+| Corps / titres / chiffres | JetBrains Mono / Geist / JetBrains Mono | **Source Serif 4 / Geist gras / Geist à chiffres tabulaires** ; JetBrains Mono reste définie (`mono`) |
+| Étiquettes | métadonnées 0,06 à 0,12 em | **nouveau rôle `eyebrow`** (10–11 px, majuscules autorisées, 0,08 em, texte discret) ; les titres restent sans majuscules |
+| Ombres | aucune par défaut | idem, plus **le jeton `header`** (très léger, en-tête et barre d'onglets seulement) ; aucune autre ombre ; ni flou ni dégradé |
+
+**Valeurs dérivées** (rôles non fournis par les maquettes, dans la même famille Material 3 teintée bleu) : bordure `#C2C6D3`, bordure forte `#A3A7B4`, bordure de champ `#727783` (4,3:1 sur le fond, 3,7:1 sur la surface forte), fond doux d'action `#D8E2FF`, survol et pressé de l'action, texte désactivé `#727783`, surface inverse `#313030` avec texte `#F4EFEF`, statuts (succès `#1B5E32` sur `#D7F0DC`, avertissement `#7D3200` sur `#FFDBCC`, information `#004686` sur `#D8E2FF`, neutre `#424751` sur `#ECE7E6`), palette cartographique (terre `#F5EFEE`, eau `#D8E2FF`, parcs `#DCEFDF`, routes `#FFFFFF`). Chaque paire texte/fond est vérifiée à 4,5:1 (3:1 pour la bordure des champs et les composants) par `test/contrast.test.ts` ; le détail est dans la section 2 de [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+
+**Écarts d'accessibilité traités** : `#A14000` sur `#FFDBCC` (5,0:1) et `#BA1A1A` sur `#FFDAD6` (5,0:1) passent AA et sont conservés ; on y préfère toutefois `#351000` et `#93000A` pour le petit texte. `#FF8445` (2,3:1) est cantonné au décor. Le texte d'un statut « avertissement » est `#7D3200`, plus foncé que la valeur Figma, pour dépasser 6:1.
+
+**Rien n'est supprimé** : les anciennes valeurs Flexoki restent dans `src/legacy.ts` (`intentionalChanges`, avec valeur d'origine et valeur actuelle de chaque jeton modifié) et la palette de base Flexoki (`palette.paper`, `palette.blue`…) reste définie. `test/no-regression.test.ts` exige que toute différence avec la source Flexoki soit déclarée avec sa valeur d'origine exacte.
+
+**Non repris** : le flou d'arrière-plan (nécessiterait une dépendance native) et les dégradés.
+
 ## Règle de fusion
 
-1. **La référence l'emporte.** Tout conflit de valeur (couleur, police, rayon, durée) est tranché en faveur de Flexoki, car c'est elle qui reproduit Omarchy en mode clair.
+1. **La référence l'emporte.** Tout conflit de valeur (couleur, police, rayon, durée) est tranché en faveur de la référence : d'abord Flexoki (Omarchy en mode clair), puis, depuis le 21 octobre 2026, les maquettes Figma de l'étape 8 pour les couleurs, les polices et les ombres ; les rayons, durées et seuils restent ceux de Flexoki.
 2. **Rien n'est perdu.** Tout ce que « Inter » ou « canvas » apportent et que la référence ne couvre pas est conservé (tokens, composants, états, règles).
 3. **Les anciens noms restent valables.** Chaque token des trois sources a une correspondance (`src/legacy.ts`) ; chaque variable CSS d'origine reste définie en alias (`--color-canvas`, `--color-brand-primary`, `--cb-color-accent`…).
 4. **Garde-fou automatique.** `test/no-regression.test.ts` parcourt les fichiers sources d'origine (copiés dans `test/fixtures/`) et échoue si un token est perdu.
 
-## Limite à connaître
+## Limite à connaître (historique, avant la décision du 21 octobre 2026)
 
 Je n'ai pas pu lire les styles du site omarchy.org lui-même (la page obtenue ne contient que du texte, sans feuille de style). La référence repose donc sur la spécification « Flexoki », qui identifie Flexoki Light comme thème clair d'Omarchy, avec ses valeurs exactes. Si le site utilise d'autres valeurs, il suffit de les changer dans `packages/design-system/src/tokens.ts` : les tests, le CSS et le mobile se resynchronisent.
 
 ## Conflits résolus (la référence l'emporte)
+
+Le tableau ci-dessous donne les valeurs de la fusion initiale ; pour les couleurs et polices, voir la décision du 21 octobre 2026 (fond `#FDF8F7`, texte `#1C1B1B`, accent `#004686`, corps Source Serif 4).
 
 | Sujet | Inter | canvas | **Unifié (référence)** |
 |---|---|---|---|

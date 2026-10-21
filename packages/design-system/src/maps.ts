@@ -2,19 +2,19 @@ import { colors } from './tokens';
 
 /**
  * Palette cartographique claire et désaturée, dérivée des tokens (les routes et marqueurs ressortent, la géographie reste lisible).
- * Origine : spécification « Inter » ; recolorée sur la palette de référence.
+ * Origine : spécification « Inter » ; recolorée sur la palette des maquettes Figma de l'étape 8.
  */
 export const mapPalette = {
-  land: '#F7F4EA',
-  water: '#E4EFFB',
-  park: '#E8EEDC',
-  road: '#FFFCF0',
+  land: '#F5EFEE',
+  water: '#D8E2FF',
+  park: '#DCEFDF',
+  road: '#FFFFFF',
   roadBorder: colors.border,
   arterial: colors.surfaceMuted,
   label: colors.textMuted,
-  labelStroke: '#F7F4EA',
+  labelStroke: '#F5EFEE',
   boundary: colors.border,
-  poiLabel: '#6B6A63',
+  poiLabel: '#5A5F6B',
   route: colors.accent,
   routeOutline: colors.bg,
   origin: colors.accent,

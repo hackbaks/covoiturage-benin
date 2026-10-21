@@ -2,10 +2,10 @@ import { StyleSheet, Text as NativeText, type TextProps } from 'react-native';
 import { bodyFamilyFor, useFontSet } from './theme';
 import { typographyNative } from '../design/tokens.generated';
 
-const designFamilies: readonly string[] = [typographyNative.heading, typographyNative.headingBold, typographyNative.body, typographyNative.bodyMedium, typographyNative.bodyBold, typographyNative.reading];
+const designFamilies: readonly string[] = [typographyNative.heading, typographyNative.headingBold, typographyNative.body, typographyNative.bodyMedium, typographyNative.bodyBold, typographyNative.reading, typographyNative.numeric, typographyNative.eyebrow, typographyNative.mono, typographyNative.monoMedium, typographyNative.monoBold];
 
 /**
- * Texte de l'application : applique la police du design system (JetBrains Mono pour le corps) selon la graisse demandée.
+ * Texte de l'application : applique la police du design system (Source Serif 4 pour le corps) selon la graisse demandée.
  * Les polices personnalisées ont un fichier par graisse : `fontWeight` est alors neutralisé pour éviter un gras artificiel.
  * Tant que les fichiers ne sont pas chargés, la police système est utilisée et rien n'est modifié.
  */

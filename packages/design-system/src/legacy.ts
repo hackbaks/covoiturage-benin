@@ -8,7 +8,7 @@ import { motion } from './motion';
  *
  * Systèmes d'origine :
  *  - « inter »   : palette bleu-gris, police Inter, rayons de 4 à 20 px (zip « covoiturage-benin-design-system »)
- *  - « flexoki » : référence Omarchy mode clair, Geist + JetBrains Mono, géométrie carrée (zip « covoiturage-design-system »)
+ *  - « flexoki » : ancienne référence Omarchy mode clair, Geist + JetBrains Mono, géométrie carrée (zip « covoiturage-design-system »)
  *  - « canvas »  : document DESIGN_SYSTEM_COVOITURAGE_BENIN.md (palette canvas, Geist + monospace pour les métadonnées)
  * Les chemins sont relatifs aux exports de tokens (ex. `colors.status.success.text`).
  */
@@ -125,15 +125,15 @@ export const legacyCanvas = {
 export const legacy = { inter: legacyInter, flexoki: legacyFlexoki, canvas: legacyCanvas } as const;
 
 /**
- * Valeurs d'origine modifiées volontairement par la fusion (la référence l'emporte).
+ * Valeurs d'origine modifiées volontairement par la fusion et par la décision Figma de l'étape 8 (la palette des maquettes l'emporte).
  * Documentées dans docs/design-system/FUSION.md et vérifiées par test/no-regression.test.ts : toute différence de valeur
  * avec une source doit figurer ici, et toute entrée ici doit correspondre à une différence réelle.
  * Format : [système, `groupe.clé` (ou `groupe.*` pour tout un groupe), valeur d'origine, valeur unifiée].
  */
 export const intentionalChanges: ReadonlyArray<readonly [LegacySystem, string, string, string]> = [
   // « Inter »
-  ['inter', 'colors.*', 'palette bleu-gris (fond #FAF9F6, accent #2B55D4)', 'palette Flexoki Light (fond #FFFCF0, accent #205EA6)'],
-  ['inter', 'fontFamily.*', 'Inter (interface), JetBrains Mono (données)', 'JetBrains Mono (corps), Geist (titres)'],
+  ['inter', 'colors.*', 'palette bleu-gris (fond #FAF9F6, accent #2B55D4)', 'palette des maquettes Figma de l’étape 8 (fond #FDF8F7, accent #004686)'],
+  ['inter', 'fontFamily.*', 'Inter (interface), JetBrains Mono (données)', 'Source Serif 4 (corps), Geist (titres et chiffres), JetBrains Mono conservée'],
   ['inter', 'lineHeight.tight', '1.08', String(typography.lineHeight.tight)],
   ['inter', 'lineHeight.heading', '1.16', String(typography.lineHeight.heading)],
   ['inter', 'lineHeight.body', '1.5', String(typography.lineHeight.body)],
@@ -145,14 +145,38 @@ export const intentionalChanges: ReadonlyArray<readonly [LegacySystem, string, s
   ['inter', 'motionReveal.threshold', '0.14', String(motion.viewport.amount)],
   ['inter', 'motionReveal.staggerStep', '72', String(motion.stagger)],
   ['inter', 'breakpoints.xxl', '1536', String(breakpoints.xxl)],
-  ['inter', 'mapPalette.*', 'carte bleu-gris', 'carte recolorée sur la palette de référence'],
+  ['inter', 'mapPalette.*', 'carte bleu-gris', 'carte recolorée sur la palette des maquettes Figma de l’étape 8'],
   // « canvas »
-  ['canvas', 'colors.*', 'palette canvas (fond #F7F7F4, accent #244EDB)', 'palette Flexoki Light (fond #FFFCF0, accent #205EA6)'],
+  ['canvas', 'colors.*', 'palette canvas (fond #F7F7F4, accent #244EDB)', 'palette des maquettes Figma de l’étape 8 (fond #FDF8F7, accent #004686)'],
   ['canvas', 'radii.md', '12', `${radius.lg} (plafond : la référence est carrée)`],
   ['canvas', 'radii.lg', '16', `${radius.lg} (plafond : la référence est carrée)`],
   ['canvas', 'motion.revealDurationMs', '560', `${motion.duration.reveal}`],
   ['canvas', 'motion.staggerMs', '64', String(motion.stagger)],
-  ['canvas', 'shadows.*', 'ombres teintées #171B22', 'ombres teintées sur l’encre de référence #100F0F'],
-  // « Flexoki » (référence) : mêmes polices, piles de repli explicites
-  ['flexoki', 'fontFamily.*', 'noms de polices seuls (Geist, JetBrains Mono)', 'piles complètes avec polices auto-hébergées et repli système'],
+  ['canvas', 'shadows.*', 'ombres teintées #171B22', 'ombres teintées sur l’encre des maquettes Figma #1C1B1B'],
+  // « Flexoki » : polices (le corps passe de JetBrains Mono à Source Serif 4) et palette des maquettes Figma de l'étape 8
+  ['flexoki', 'fontFamily.*', 'noms de polices seuls (Geist, JetBrains Mono)', 'piles complètes avec polices auto-hébergées et repli système ; corps en Source Serif 4'],
+  ['flexoki', 'colors.bg', '#FFFCF0', colors.bg],
+  ['flexoki', 'colors.bgSubtle', '#F2EFE4', colors.bgSubtle],
+  ['flexoki', 'colors.surface', '#FFFCF0', colors.surface],
+  ['flexoki', 'colors.surfaceMuted', '#E5E2D8', colors.surfaceMuted],
+  ['flexoki', 'colors.text', '#100F0F', colors.text],
+  ['flexoki', 'colors.textSecondary', '#403E3C', colors.textSecondary],
+  ['flexoki', 'colors.textMuted', '#575653', colors.textMuted],
+  ['flexoki', 'colors.textDisabled', '#878580', colors.textDisabled],
+  ['flexoki', 'colors.border', '#D6D3C8', colors.border],
+  ['flexoki', 'colors.borderStrong', '#A8A59B', colors.borderStrong],
+  ['flexoki', 'colors.accent', '#205EA6', colors.accent],
+  ['flexoki', 'colors.accentHover', '#17477F', colors.accentHover],
+  ['flexoki', 'colors.accentPressed', '#12365F', colors.accentPressed],
+  ['flexoki', 'colors.accentSoft', '#E4EFFB', colors.accentSoft],
+  ['flexoki', 'colors.status.success.text', '#48631F', colors.status.success.text],
+  ['flexoki', 'colors.status.success.bg', '#E8EEDC', colors.status.success.bg],
+  ['flexoki', 'colors.status.warning.text', '#805B00', colors.status.warning.text],
+  ['flexoki', 'colors.status.warning.bg', '#FFF0C2', colors.status.warning.bg],
+  ['flexoki', 'colors.status.danger.text', '#A22E27', colors.status.danger.text],
+  ['flexoki', 'colors.status.danger.bg', '#FCE7E3', colors.status.danger.bg],
+  ['flexoki', 'colors.status.info.text', '#205EA6', colors.status.info.text],
+  ['flexoki', 'colors.status.info.bg', '#E4EFFB', colors.status.info.bg],
+  ['flexoki', 'colors.status.neutral.text', '#403E3C', colors.status.neutral.text],
+  ['flexoki', 'colors.status.neutral.bg', '#F2EFE4', colors.status.neutral.bg],
 ];

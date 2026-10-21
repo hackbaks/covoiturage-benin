@@ -1,8 +1,8 @@
 # Design system — Covoiturage Bénin
 
-**Version 1.0 · Plateformes : site web, application mobile Android/iOS, back-office · Référence : Omarchy, mode clair (Flexoki Light)**
+**Version 1.1 · Plateformes : site web, application mobile Android/iOS, back-office · Référence : palette et style des maquettes Figma de l'étape 8**
 
-Spécification unique issue de la fusion des trois systèmes du dossier `design/` (voir [FUSION.md](FUSION.md)). Les valeurs vivent dans le package [`@covoiturage/design-system`](../../packages/design-system) ; ce document en donne le sens et les règles.
+Spécification unique issue de la fusion des trois systèmes du dossier `design/` (voir [FUSION.md](FUSION.md)). La référence visuelle (décision du propriétaire du produit, voir la décision du 21 octobre 2026 dans [FUSION.md](FUSION.md)) remplace Omarchy / Flexoki Light. Les valeurs vivent dans le package [`@covoiturage/design-system`](../../packages/design-system) ; ce document en donne le sens et les règles.
 
 ## 1. Intention
 
@@ -10,47 +10,62 @@ Une interface claire, précise et crédible pour un service de **partage de frai
 
 1. **Clarté avant décoration** : chaque écran a une action principale évidente.
 2. **Grille stricte, rythme éditorial** : alignements et espacements font la personnalité, pas les effets.
-3. **Mode clair seul** : fond ivoire, contraste fort, surfaces distinguées par une bordure fine plutôt qu'une ombre.
+3. **Mode clair seul** : fond rosé très clair, surfaces blanches à fine bordure, contraste fort ; pas d'ombre sur les cartes, une seule ombre très légère pour l'en-tête et la barre d'onglets.
 4. **Confiance visible** : vérification, évaluations, règles de participation et outils de sécurité compréhensibles sans menu secondaire.
 5. **Contexte local réel** : lieux, photos et exemples de Porto-Novo, Cotonou et alentours.
 6. **Un système, deux rendus natifs** : tokens, noms, variantes et règles communs ; DOM d'un côté, React Native de l'autre.
 7. **Mouvement limité** : révélation au défilement réservée aux pages éditoriales.
 
-Interdits : dégradés décoratifs, effets verre ou flou, halos, ombres épaisses ou systématiques, illustrations 3D, mélange d'emojis et d'icônes.
+Interdits : dégradés décoratifs, effets verre ou flou (le flou d'arrière-plan n'est pas repris : il exigerait une dépendance native), halos, ombres épaisses ou systématiques, illustrations 3D, mélange d'emojis et d'icônes. Signatures visuelles des maquettes : pastilles de statut, icônes dans des ronds teintés, avatars à initiales, étiquettes « eyebrow ».
 
 ## 2. Couleurs
 
-Les composants utilisent des **rôles**, jamais une teinte de marque.
+Les composants utilisent des **rôles**, jamais une teinte de marque. Les valeurs marquées *Figma* sont relevées à l'identique dans les maquettes de l'étape 8 ; les valeurs *dérivées* complètent les rôles que les maquettes ne fournissent pas, dans la même famille (palette Material 3 teintée bleu). Contrastes WCAG 2.x calculés avec `src/contrast.ts` et vérifiés par `test/contrast.test.ts`.
 
-| Rôle | Valeur | Usage |
-|---|---|---|
-| `bg` | `#FFFCF0` | Fond de page |
-| `bgSubtle` | `#F2EFE4` | Sections alternées, boutons secondaires |
-| `surface` | `#FFFCF0` | Panneaux, cartes (avec bordure) |
-| `surfaceRaised` | `#FFFFFF` | Champs de saisie, surface devant ressortir |
-| `surfaceMuted` | `#E5E2D8` | Zones inactives, état désactivé |
-| `surfaceInverse` | `#100F0F` | Bandeau ou pied de page sombre exceptionnel |
-| `text` / `textSecondary` / `textMuted` | `#100F0F` / `#403E3C` / `#575653` | Texte (18,6 / 10,4 / 7,1 : 1 sur le fond) |
-| `textDisabled` | `#878580` | États désactivés uniquement |
-| `border` | `#D6D3C8` | Séparation par défaut |
-| `borderStrong` | `#A8A59B` | Tableaux denses |
-| `borderControl` | `#878580` | Bordure des champs (3,59:1, exigence WCAG 1.4.11) |
-| `accent` / `accentHover` / `accentPressed` / `accentSoft` | `#205EA6` / `#17477F` / `#12365F` / `#E4EFFB` | Action, lien, sélection active, focus |
-| `onAccent` | `#FFFFFF` | Texte sur l'accent |
-| `accentWarm` | `#BC5215` | Détail éditorial rare, jamais un statut |
-| `focusRing` | `#205EA6` | Anneau de focus (3 px) |
+| Rôle | Valeur | Origine | Usage |
+|---|---|---|---|
+| `bg` | `#FDF8F7` | Figma | Fond de page |
+| `bgSubtle` | `#F7F2F2` | Figma (surface atténuée) | Sections alternées, boutons secondaires |
+| `surface` | `#F2EDEC` | Figma | Panneaux sur le fond, repos des puces |
+| `surfaceRaised` | `#FFFFFF` | Figma | Champs de saisie et cartes (avec fine bordure) |
+| `surfaceMuted` | `#ECE7E6` | Figma (surface forte) | Zones inactives, état désactivé |
+| `surfaceInverse` / `textOnInverse` | `#313030` / `#F4EFEF` | dérivé (11,6:1) | Bandeau ou pied de page sombre exceptionnel |
+| `text` | `#1C1B1B` | Figma | Texte (16,3:1 sur le fond) |
+| `textSecondary` = `textMuted` | `#424751` | Figma | Texte secondaire et discret (8,9:1 sur le fond, 7,6:1 sur la surface forte) |
+| `textDisabled` | `#727783` | dérivé | États désactivés uniquement (4,3:1, exempté) |
+| `border` | `#C2C6D3` | dérivé | Séparation par défaut (décorative, 1,6:1) |
+| `borderStrong` | `#A3A7B4` | dérivé | Tableaux denses (2,3:1 : jamais pour un champ) |
+| `borderControl` | `#727783` | dérivé | Bordure des champs : 4,3:1 sur le fond, 3,7:1 sur la surface forte (WCAG 1.4.11, 3:1) |
+| `accent` | `#004686` | Figma | Action, lien, sélection active, focus (9,0:1 sur le fond) |
+| `accentHover` / `accentPressed` | `#003A73` / `#002A57` | dérivé | Survol, pressé (blanc dessus : 11,3:1 et 14,3:1) |
+| `accentSoft` | `#D8E2FF` | dérivé | Fond doux de l'action, sélection, icône dans un rond teinté (accent dessus : 7,3:1) |
+| `onAccent` | `#FFFFFF` | Figma | Texte sur l'accent (9,5:1) |
+| `accentWarm` | `#A14000` | Figma | Orange brique d'attention : texte lisible sur toutes les surfaces (≥ 5,3:1, 6,1:1 sur le fond), jamais un statut critique |
+| `accentWarmSoft` | `#FFDBCC` | Figma | Fond clair de l'orange |
+| `onAccentWarmSoft` | `#351000` | Figma | Texte sur `accentWarmSoft` (13,3:1) |
+| `accentWarmVivid` | `#FF8445` | Figma | Décoratif seulement (remplissage de barre de progression) : 2,3:1 sur le fond, **jamais pour du texte** |
+| `error` / `onError` | `#BA1A1A` / `#FFFFFF` | Figma | Erreur : texte (6,1:1 sur le fond) ou remplissage sous texte blanc (6,5:1) |
+| `errorSoft` / `onErrorSoft` | `#FFDAD6` / `#93000A` | Figma | Fond d'erreur et son texte (7,2:1) |
+| `focusRing` | `#004686` | Figma (accent) | Anneau de focus (3 px) |
 
-**Statuts** (texte foncé sur fond clair, tous au-dessus de 4,5:1) : succès `#48631F` / `#E8EEDC`, avertissement `#805B00` / `#FFF0C2`, danger `#A22E27` / `#FCE7E3`, information `#205EA6` / `#E4EFFB`, neutre `#403E3C` / `#F2EFE4`.
+**Statuts** (texte foncé sur fond clair, tous au-dessus de 4,5:1 sur leur fond *et* sur chaque surface) : succès `#1B5E32` / `#D7F0DC` (6,5:1), avertissement (orange brique) `#7D3200` / `#FFDBCC` (7,0:1), danger `#93000A` / `#FFDAD6` (7,2:1), information `#004686` / `#D8E2FF` (7,3:1), neutre `#424751` / `#ECE7E6` (7,6:1). Le champ `source` (`#2E7D32`, `#A14000`, `#BA1A1A`, `#004686`, `#727783`) sert aux pastilles et points de couleur (≥ 3:1 sur le fond).
+
+**Contrastes particuliers, documentés** :
+- `#A14000` sur `#FFDBCC` atteint 5,0:1 (suffisant) ; `#BA1A1A` sur `#FFDAD6` aussi (5,0:1). On leur préfère néanmoins les textes dédiés de Figma (`onAccentWarmSoft`, `onErrorSoft`) pour le petit texte sur ces fonds.
+- Le texte d'un statut « avertissement » est un orange plus foncé que la valeur Figma (`#7D3200` au lieu de `#A14000`) pour dépasser 6:1 en petit corps ; `#A14000` reste la teinte de la pastille.
+- `#FF8445` (2,3:1) est réservé au décor.
+- Les trois bordures (`border`, `borderStrong`, `borderControl`) ne se substituent pas : seul `borderControl` marque un champ.
 
 **Règles** : le bleu est la couleur d'action, pas un remplissage ; un état n'est jamais porté par la couleur seule (libellé obligatoire) ; la couleur d'un état métier n'est jamais celle de la marque ; tout nouveau token est nommé par son rôle.
 
 ## 3. Typographie
 
-- **Geist** : titres. **JetBrains Mono** : corps, interface, données (prix, horaires, places, identifiants). **Geist** aussi pour les **longs textes de lecture** (textes juridiques) via le rôle `reading`.
+- **Geist** (gras, 600 à 700) : titres, sans majuscules. **Source Serif 4** (police à empattements, 400/500/700) : corps de texte et interface, y compris les longs textes de lecture (rôle `reading`, désormais identique au corps). **Geist** aussi pour les **chiffres et montants de données** (prix, horaires, places) avec chiffres tabulaires (`font-variant-numeric: tabular-nums`, classe `.ds-numeric`, famille `numeric`). **JetBrains Mono** reste définie (famille `mono`, jamais supprimée) mais n'est plus la police du corps.
 - Échelle (px web / sp natif) : caption 12, label 13, body-sm 14, **body 16**, body-lg 18, h6 18, h5 20, h4 24, h3 30 (28 natif), h2 38 (32), h1 40–64 fluide (36), numeric-xl 28 ; affichage 52 et 64.
+- **Eyebrow** (nouveau rôle, classe `.ds-eyebrow`, `typography.eyebrow`) : petite étiquette au-dessus d'un titre ou d'un groupe (« TRAJET DU JOUR »). Geist 600, **11 px (10 px au minimum)**, interligne 1,3, **majuscules autorisées**, interlettrage 0,08 em (plage admise 0,06 à 0,12 em), couleur `textMuted` (au moins 4,5:1 sur toutes les surfaces). C'est le seul rôle où les majuscules sont permises : **les titres restent sans majuscules**.
 - Mobile : titre d'écran 28/34, titre de section 22/28, titre de composant 18/24, texte 16/24.
-- Interligne du corps 1,6 ; titres 1,2. Chiffres tabulaires. Pas de titres en capitales ; `letter-spacing` réservé aux courtes métadonnées (0,06 à 0,12 em).
-- Polices **auto-hébergées** (`@fontsource-variable/*` sur le web, `@expo-google-fonts/*` sur mobile) avec repli système : l'écran ne les attend jamais.
+- Interligne du corps 1,6 ; titres 1,2. Pas de titres en capitales ; `letter-spacing` réservé aux courtes métadonnées et aux eyebrow.
+- Polices **auto-hébergées** (`@fontsource-variable/*` sur le web : `geist`, `source-serif-4`, `jetbrains-mono` ; `@expo-google-fonts/*` sur mobile) avec repli système (`ui-serif, Georgia, serif` pour le corps) : l'écran ne les attend jamais.
 
 ## 4. Espacement et mise en page
 
@@ -65,7 +80,7 @@ Les composants utilisent des **rôles**, jamais une teinte de marque.
 
 Rayons : **0** (cartes, tableaux), **2**, **4** (champs et boutons), **6**, **8** (plafond : feuilles basses, modales), **999** (badges et filtres compacts). Bordure 1 px (1,5 px pour le focus ou une séparation importante).
 
-Ombres : aucune par défaut ; `popover`, `modal`, `sheet` pour les superpositions seulement. Couches : base 0, sticky 10, header 20, contrôles de carte 25, menu 30, voile 40, dialogue 50, toast 60, **urgence 70**.
+Ombres : **aucune par défaut**. Seule exception : `header` (`0 1px 3px` à 6 % d'opacité, encre `#1C1B1B`), très légère, **réservée à l'en-tête et à la barre d'onglets** (classe `.ds-header-shadow`, `headerShadow` en natif). `popover`, `modal`, `sheet` servent aux superpositions seulement. Aucune autre ombre n'est autorisée ; ni flou, ni dégradé. Couches : base 0, sticky 10, header 20, contrôles de carte 25, menu 30, voile 40, dialogue 50, toast 60, **urgence 70**.
 
 ## 6. Mouvement
 
@@ -87,11 +102,11 @@ Noms, variantes et états communs au web et au mobile ([`components.ts`](../../p
 
 ## 8. Cartographie
 
-Style clair et désaturé ([`maps.ts`](../../packages/design-system/src/maps.ts)) : terre `#F7F4EA`, eau `#E4EFFB`, parcs `#E8EEDC`, routes ivoire. **Départ** : accent ; **arrivée** : encre ; **point de rendez-vous** : orange foncé ; **trajet** : trait d'accent avec contour clair. La liste reste utilisable si la carte échoue ; les informations essentielles sont toujours en texte. Clés Google séparées par plateforme (web, Android, iOS), restreintes, avec quotas et alertes. États : chargement, erreur, vide, localisation refusée ou indisponible, réseau faible.
+Style clair et désaturé ([`maps.ts`](../../packages/design-system/src/maps.ts)) : terre `#F5EFEE`, eau `#D8E2FF`, parcs `#DCEFDF`, routes blanches. **Départ** : accent ; **arrivée** : encre ; **point de rendez-vous** : orange brique ; **trajet** : trait d'accent avec contour clair. La liste reste utilisable si la carte échoue ; les informations essentielles sont toujours en texte. Clés Google séparées par plateforme (web, Android, iOS), restreintes, avec quotas et alertes. États : chargement, erreur, vide, localisation refusée ou indisponible, réseau faible.
 
 ## 9. Accessibilité
 
-Contrastes AA vérifiés par test ; focus clavier visible (3 px) ; libellés accessibles sur toutes les commandes ; aucune information portée par la seule couleur, position sur la carte ou mouvement ; mouvement réduit respecté ; faible débit et hors-ligne prévus ; localisation jamais exigée pour accéder à l'essentiel.
+Contrastes AA vérifiés par test (4,5:1 pour le texte, y compris les eyebrow de 11 px ; 3:1 pour la bordure des champs et les composants) ; focus clavier visible (3 px) ; libellés accessibles sur toutes les commandes ; aucune information portée par la seule couleur, position sur la carte ou mouvement ; mouvement réduit respecté ; faible débit et hors-ligne prévus ; localisation jamais exigée pour accéder à l'essentiel.
 
 ## 10. Utilisation dans le monorepo
 

@@ -1,5 +1,5 @@
 /*
- * Site public : habillage du design system unique (packages/design-system, mode clair, référence Omarchy / Flexoki Light).
+ * Site public : habillage du design system unique (packages/design-system, mode clair, palette et style des maquettes Figma de l'étape 8).
  * Toutes les valeurs viennent de theme.css (importé dans layout.tsx) : aucune couleur, police ni rayon écrits en dur.
  * Conteneur 1280 (1200 éditorial, 1360 recherche), grille de 12 colonnes, angles carrés, aucune ombre, bordures de 1 px.
  */

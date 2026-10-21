@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { palette, colors, controlSize, radius, spacing, typography, zIndex } from '../src/tokens';
+import { palette, colors, controlSize, radius, shadow, spacing, typography, zIndex } from '../src/tokens';
 import { motion } from '../src/motion';
 import { mapPalette } from '../src/maps';
 
@@ -32,7 +32,9 @@ describe('theme.css reste cohérent avec tokens.ts', () => {
       ['--color-text-on-inverse', colors.textOnInverse], ['--color-border', colors.border], ['--color-border-strong', colors.borderStrong],
       ['--color-border-control', colors.borderControl], ['--color-accent', colors.accent], ['--color-accent-hover', colors.accentHover],
       ['--color-accent-pressed', colors.accentPressed], ['--color-accent-soft', colors.accentSoft], ['--color-on-accent', colors.onAccent],
-      ['--color-accent-warm', colors.accentWarm], ['--color-focus-ring', colors.focusRing],
+      ['--color-accent-warm', colors.accentWarm], ['--color-accent-warm-soft', colors.accentWarmSoft], ['--color-on-accent-warm-soft', colors.onAccentWarmSoft],
+      ['--color-accent-warm-vivid', colors.accentWarmVivid], ['--color-error', colors.error], ['--color-error-soft', colors.errorSoft],
+      ['--color-on-error-soft', colors.onErrorSoft], ['--color-on-error', colors.onError], ['--color-focus-ring', colors.focusRing],
     ];
     for (const [name, token] of pairs) expect(get(name).toLowerCase(), name).toBe(token.toLowerCase());
   });
@@ -76,7 +78,37 @@ describe('theme.css reste cohérent avec tokens.ts', () => {
     expect(get('--text-h2')).toBe(rem(typography.size.h2));
     expect(get('--line-height-body')).toBe(String(typography.lineHeight.body));
     expect(get('--font-family-heading')).toContain('Geist');
-    expect(get('--font-family-body')).toContain('JetBrains Mono');
+    expect(get('--font-family-body')).toContain('Source Serif 4');
+    expect(get('--font-family-body')).toContain('serif');
+    expect(get('--font-family-reading')).toContain('Source Serif 4');
+    expect(get('--font-family-numeric')).toContain('Geist');
+    expect(get('--font-family-eyebrow')).toContain('Geist');
+    expect(get('--font-family-mono')).toContain('JetBrains Mono');
+  });
+
+  it('eyebrow : taille, interlettrage, majuscules', () => {
+    expect(get('--text-eyebrow')).toBe(rem(typography.size.eyebrow));
+    expect(get('--text-eyebrow-min')).toBe(rem(typography.size.eyebrowMin));
+    expect(get('--letter-spacing-eyebrow')).toBe(typography.letterSpacing.eyebrow);
+    expect(get('--line-height-eyebrow')).toBe(String(typography.eyebrow.lineHeight));
+    const letter = parseFloat(typography.eyebrow.letterSpacing);
+    expect(letter).toBeGreaterThanOrEqual(0.06);
+    expect(letter).toBeLessThanOrEqual(0.12);
+    expect(css).toMatch(/\.ds-eyebrow\s*\{[^}]*text-transform:\s*uppercase/);
+    expect(css).toMatch(/\.ds-eyebrow\s*\{[^}]*color:\s*var\(--color-text-muted\)/);
+    // Seul le rôle eyebrow met du texte en majuscules.
+    expect(css.match(/text-transform:\s*uppercase/g)).toHaveLength(1);
+  });
+
+  it('ombres : header très légère, aucune autre ombre par défaut', () => {
+    expect(get('--shadow-header')).toBe('0 1px 3px rgb(28 27 27 / 6%)');
+    expect(shadow.header).toBe('0 1px 3px rgba(28, 27, 27, 0.06)');
+    expect(parseFloat(shadow.header.match(/0\.\d+/)![0])).toBeLessThanOrEqual(0.08);
+    expect(get('--shadow-none')).toBe('none');
+    // Hors superpositions et en-tête, les règles de base du CSS ne posent aucune ombre, aucun flou ni dégradé.
+    const base = css.slice(css.indexOf('*,\n*::before'));
+    const withoutHeader = base.replace(/\.ds-header-shadow\s*\{[^}]*\}/, '');
+    expect(withoutHeader).not.toMatch(/box-shadow|gradient\(|backdrop-filter|filter:\s*blur/);
   });
 
   it('mouvement', () => {

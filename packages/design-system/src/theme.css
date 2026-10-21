@@ -1,5 +1,5 @@
 /*
- * Variables CSS du design system unique de Covoiturage Bénin (mode clair, référence Omarchy / Flexoki Light).
+ * Variables CSS du design system unique de Covoiturage Bénin (mode clair, palette et style des maquettes Figma de l'étape 8).
  * Les noms canoniques sont en tête de chaque groupe ; les alias des trois spécifications d'origine suivent
  * (« Inter » : --color-canvas, --color-brand-… ; « canvas » : --color-border-subtle… ; « Flexoki » : --cb-…).
  * Cette feuille est tenue en cohérence avec tokens.ts par le test test/css-parity.test.ts.
@@ -8,57 +8,64 @@
   color-scheme: light;
 
   /* ---- Couleurs (canoniques) ---- */
-  --color-bg: #fffcf0;
-  --color-bg-subtle: #f2efe4;
-  --color-surface: #fffcf0;
+  --color-bg: #fdf8f7;
+  --color-bg-subtle: #f7f2f2;
+  --color-surface: #f2edec;
   --color-surface-raised: #ffffff;
-  --color-surface-muted: #e5e2d8;
-  --color-surface-inverse: #100f0f;
-  --color-text: #100f0f;
-  --color-text-secondary: #403e3c;
-  --color-text-muted: #575653;
-  --color-text-disabled: #878580;
-  --color-text-on-inverse: #fffcf0;
-  --color-border: #d6d3c8;
-  --color-border-strong: #a8a59b;
-  --color-border-control: #878580;
-  --color-accent: #205ea6;
-  --color-accent-hover: #17477f;
-  --color-accent-pressed: #12365f;
-  --color-accent-soft: #e4effb;
+  --color-surface-muted: #ece7e6;
+  --color-surface-inverse: #313030;
+  --color-text: #1c1b1b;
+  --color-text-secondary: #424751;
+  --color-text-muted: #424751;
+  --color-text-disabled: #727783;
+  --color-text-on-inverse: #f4efef;
+  --color-border: #c2c6d3;
+  --color-border-strong: #a3a7b4;
+  --color-border-control: #727783;
+  --color-accent: #004686;
+  --color-accent-hover: #003a73;
+  --color-accent-pressed: #002a57;
+  --color-accent-soft: #d8e2ff;
   --color-on-accent: #ffffff;
-  --color-accent-warm: #bc5215;
-  --color-focus-ring: #205ea6;
+  --color-accent-warm: #a14000;
+  --color-accent-warm-soft: #ffdbcc;
+  --color-on-accent-warm-soft: #351000;
+  --color-accent-warm-vivid: #ff8445;
+  --color-error: #ba1a1a;
+  --color-error-soft: #ffdad6;
+  --color-on-error-soft: #93000a;
+  --color-on-error: #ffffff;
+  --color-focus-ring: #004686;
   /* Carte : palette claire et désaturée (src/maps.ts, `mapPalette`). Les routes et marqueurs ressortent, la géographie reste lisible. */
-  --color-map-land: #f7f4ea;
-  --color-map-water: #e4effb;
-  --color-map-park: #e8eedc;
-  --color-map-road: #fffcf0;
-  --color-map-road-border: #d6d3c8;
-  --color-map-arterial: #e5e2d8;
-  --color-map-label: #575653;
-  --color-map-label-stroke: #f7f4ea;
-  --color-map-boundary: #d6d3c8;
-  --color-map-poi-label: #6b6a63;
-  --color-map-route: #205ea6;
-  --color-map-route-outline: #fffcf0;
-  --color-map-origin: #205ea6;
-  --color-map-destination: #100f0f;
-  --color-map-meeting-point: #bc5215;
-  --color-map-selected-halo: #e4effb;
-  --color-overlay: rgb(16 15 15 / 42%);
-  --color-success-text: #48631f;
-  --color-success-bg: #e8eedc;
-  --color-warning-text: #805b00;
-  --color-warning-bg: #fff0c2;
-  --color-danger-text: #a22e27;
-  --color-danger-bg: #fce7e3;
-  --color-info-text: #205ea6;
-  --color-info-bg: #e4effb;
-  --color-neutral-text: #403e3c;
-  --color-neutral-bg: #f2efe4;
+  --color-map-land: #f5efee;
+  --color-map-water: #d8e2ff;
+  --color-map-park: #dcefdf;
+  --color-map-road: #ffffff;
+  --color-map-road-border: #c2c6d3;
+  --color-map-arterial: #ece7e6;
+  --color-map-label: #424751;
+  --color-map-label-stroke: #f5efee;
+  --color-map-boundary: #c2c6d3;
+  --color-map-poi-label: #5a5f6b;
+  --color-map-route: #004686;
+  --color-map-route-outline: #fdf8f7;
+  --color-map-origin: #004686;
+  --color-map-destination: #1c1b1b;
+  --color-map-meeting-point: #a14000;
+  --color-map-selected-halo: #d8e2ff;
+  --color-overlay: rgb(28 27 27 / 42%);
+  --color-success-text: #1b5e32;
+  --color-success-bg: #d7f0dc;
+  --color-warning-text: #7d3200;
+  --color-warning-bg: #ffdbcc;
+  --color-danger-text: #93000a;
+  --color-danger-bg: #ffdad6;
+  --color-info-text: #004686;
+  --color-info-bg: #d8e2ff;
+  --color-neutral-text: #424751;
+  --color-neutral-bg: #ece7e6;
 
-  /* Palette de base Flexoki Light */
+  /* Palette de base : Flexoki d'origine (conservée) puis maquettes Figma de l'étape 8 */
   --palette-paper: #fffcf0;
   --palette-ink: #100f0f;
   --palette-blue: #205ea6;
@@ -76,6 +83,15 @@
   --palette-green: #879a39;
   --palette-cyan: #3aa99f;
   --palette-brown: #683b15;
+  --palette-rose: #fdf8f7;
+  --palette-navy: #004686;
+  --palette-brick: #a14000;
+  --palette-brick-soft: #ffdbcc;
+  --palette-brick-ink: #351000;
+  --palette-brick-vivid: #ff8445;
+  --palette-error: #ba1a1a;
+  --palette-error-soft: #ffdad6;
+  --palette-error-ink: #93000a;
 
   /* Alias — spécification « Inter » */
   --color-canvas: var(--color-bg);
@@ -132,10 +148,14 @@
 
   /* ---- Typographie ---- */
   --font-family-heading: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-family-body: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, sfmono-regular, consolas, monospace;
+  --font-family-body: "Source Serif 4 Variable", "Source Serif 4", ui-serif, georgia, "Times New Roman", serif;
   --font-family-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, sfmono-regular, consolas, monospace;
-  --font-family-reading: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-family-reading: "Source Serif 4 Variable", "Source Serif 4", ui-serif, georgia, "Times New Roman", serif;
+  --font-family-numeric: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-family-eyebrow: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
 
+  --text-eyebrow: 0.6875rem;
+  --text-eyebrow-min: 0.625rem;
   --text-caption: 0.75rem;
   --text-label: 0.8125rem;
   --text-body-sm: 0.875rem;
@@ -168,7 +188,9 @@
   --line-height-subheading: 1.24;
   --line-height-body: 1.6;
   --line-height-relaxed: 1.55;
+  --line-height-eyebrow: 1.3;
   --letter-spacing-meta: 0.06em;
+  --letter-spacing-eyebrow: 0.08em;
 
   /* Alias — spécifications « Inter » et « Flexoki » */
   --font-family-sans: var(--font-family-body);
@@ -252,12 +274,13 @@
   --cb-radius-md: var(--radius-md);
   --cb-border-width: var(--border-width);
 
-  /* ---- Ombres (aucune par défaut) ---- */
+  /* ---- Ombres (aucune par défaut ; `header` seulement pour l'en-tête et la barre d'onglets) ---- */
   --shadow-none: none;
-  --shadow-sm: 0 2px 8px rgb(16 15 15 / 7%);
-  --shadow-popover: 0 8px 24px rgb(16 15 15 / 10%);
-  --shadow-modal: 0 12px 32px rgb(16 15 15 / 12%);
-  --shadow-sheet: 0 -8px 28px rgb(16 15 15 / 12%);
+  --shadow-header: 0 1px 3px rgb(28 27 27 / 6%);
+  --shadow-sm: 0 2px 8px rgb(28 27 27 / 7%);
+  --shadow-popover: 0 8px 24px rgb(28 27 27 / 10%);
+  --shadow-modal: 0 12px 32px rgb(28 27 27 / 12%);
+  --shadow-sheet: 0 -8px 28px rgb(28 27 27 / 12%);
   --shadow-md: var(--shadow-modal);
 
   /* ---- Couches ---- */
@@ -337,7 +360,7 @@ a {
 }
 
 ::selection {
-  background: var(--palette-selection);
+  background: var(--color-accent-soft);
   color: var(--color-text);
 }
 
@@ -346,7 +369,7 @@ a {
   outline-offset: 2px;
 }
 
-/* Texte de lecture prolongée (textes juridiques, aide) : sans-serif pour le confort de lecture. */
+/* Texte de lecture prolongée (textes juridiques, aide) : police à empattements du corps, mesure limitée. */
 .ds-reading {
   font-family: var(--font-family-reading);
   max-width: var(--reading-max);
@@ -358,6 +381,31 @@ a {
   max-width: var(--content-max);
   margin-inline: auto;
   padding-inline: var(--page-gutter);
+}
+
+/*
+ * Étiquette « eyebrow » : seul rôle où les majuscules sont autorisées (les titres restent sans majuscules).
+ * Couleur : texte discret ; taille 11 px (10 px au minimum).
+ */
+.ds-eyebrow {
+  font-family: var(--font-family-eyebrow);
+  font-size: var(--text-eyebrow);
+  line-height: var(--line-height-eyebrow);
+  font-weight: 600;
+  letter-spacing: var(--letter-spacing-eyebrow);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* Chiffres et montants de données : Geist, chiffres tabulaires. */
+.ds-numeric {
+  font-family: var(--font-family-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Seule ombre par défaut : l'en-tête (et la barre d'onglets). */
+.ds-header-shadow {
+  box-shadow: var(--shadow-header);
 }
 
 @media (prefers-reduced-motion: reduce) {

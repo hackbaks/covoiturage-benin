@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { controlSize, fontFamiliesLoaded, lightTheme, radius as radiusTokens, spacing } from '../design/tokens.generated';
 
 /**
- * Thème de l'application : design system unique de Covoiturage Bénin (mode clair, référence Omarchy / Flexoki Light).
+ * Thème de l'application : design system unique de Covoiturage Bénin (mode clair, palette et style des maquettes Figma de l'étape 8).
  * Les valeurs sont générées depuis packages/design-system (voir src/design/tokens.generated.ts) : ne jamais recopier une
  * couleur ici. Un seul thème ; les clés historiques (bg, surface, text, muted, border, primary, onPrimary, danger, warn,
  * good, focus) sont conservées pour tous les écrans.
@@ -21,7 +21,7 @@ export const MIN_TOUCH = controlSize.nativeTapTarget;
 
 // ---------------------------------------------------------------------------------------------- polices
 
-/** Passe à vrai quand expo-font a chargé Geist et JetBrains Mono ; avant (ou en cas d'échec), repli sur la police système. */
+/** Passe à vrai quand expo-font a chargé Geist, Source Serif 4 et JetBrains Mono ; avant (ou en cas d'échec), repli sur la police système. */
 let customFontsLoaded = false;
 const listeners = new Set<() => void>();
 export function setCustomFontsLoaded(loaded: boolean): void {
@@ -42,12 +42,15 @@ export interface FontSet {
   bodyMedium: string | undefined;
   bodyBold: string | undefined;
   reading: string | undefined;
+  numeric: string | undefined;
+  eyebrow: string | undefined;
+  mono: string | undefined;
 }
 
 export function fonts(): FontSet {
   return customFontsLoaded
     ? { custom: true, ...fontFamiliesLoaded }
-    : { custom: false, heading: undefined, headingBold: undefined, body: undefined, bodyMedium: undefined, bodyBold: undefined, reading: undefined };
+    : { custom: false, heading: undefined, headingBold: undefined, body: undefined, bodyMedium: undefined, bodyBold: undefined, reading: undefined, numeric: undefined, eyebrow: undefined, mono: undefined };
 }
 
 /** Famille correspondant à une graisse (les polices personnalisées ont un fichier par graisse). */

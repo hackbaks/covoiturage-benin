@@ -59,11 +59,26 @@ describe('aucun token de la spécification « Flexoki » (référence) n’est p
     expectCovered('flexoki.base', keys(base), legacy.flexoki.base);
     for (const tone of keys(status)) expect(resolveUnified(`colors.status.${tone}`), tone).not.toBeUndefined();
   });
-  it('les valeurs de référence sont identiques, au caractère près', () => {
-    const { base, status, ...semantic } = t.colors;
-    for (const [k, v] of Object.entries(semantic)) expect(String(resolveUnified(legacy.flexoki.colors[k])).toLowerCase(), k).toBe(String(v).toLowerCase());
+  it('les valeurs de la palette de base sont identiques, au caractère près', () => {
+    const { base } = t.colors;
     for (const [k, v] of Object.entries(base)) expect(String(resolveUnified(legacy.flexoki.base[k])).toLowerCase(), k).toBe(String(v).toLowerCase());
-    for (const [tone, v] of Object.entries(status)) expect(resolveUnified(`colors.status.${tone}`)).toMatchObject({ text: v.text, bg: v.bg });
+  });
+  it('chaque couleur sémantique est soit identique à la source, soit déclarée comme changement voulu avec sa valeur d’origine exacte', () => {
+    const { status, base, ...semantic } = t.colors;
+    const declared = new Map(intentionalChanges.filter(([system]) => system === 'flexoki').map(([, token, was]) => [token, was]));
+    const check = (token: string, original: string, current: unknown) => {
+      if (String(current).toLowerCase() === original.toLowerCase()) {
+        expect(declared.has(token), `${token} est identique à la source : déclaration superflue`).toBe(false);
+      } else {
+        expect(declared.get(token), `${token} diffère de la source (${original} → ${String(current)}) sans déclaration exacte`).toBe(original);
+      }
+    };
+    for (const [k, v] of Object.entries(semantic)) check(`colors.${k}`, String(v), resolveUnified(legacy.flexoki.colors[k]));
+    for (const [tone, v] of Object.entries(status)) {
+      const now = resolveUnified(`colors.status.${tone}`) as { text: string; bg: string };
+      check(`colors.status.${tone}.text`, v.text, now.text);
+      check(`colors.status.${tone}.bg`, v.bg, now.bg);
+    }
   });
   it('typographie', () => {
     expectCovered('flexoki.fontFamily', keys(t.typography.fontFamily), legacy.flexoki.fontFamily);
@@ -125,6 +140,7 @@ describe('toute différence de valeur est déclarée', () => {
       .map(([k]) => `${system}:${group}.${k}`);
   const t = interTokens;
   const m = interMotion.motion;
+  const { status: _status, base: _base, ...flexokiColors } = flexokiTokens.colors;
 
   const actual = [
     ...diffs('inter', 'colors', t.colors, legacy.inter.colors),
@@ -148,6 +164,12 @@ describe('toute différence de valeur est déclarée', () => {
     ...diffs('canvas', 'typography', canvas.typography, legacy.canvas.typography),
     ...diffs('canvas', 'shadows', canvas.shadows, legacy.canvas.shadows),
     ...diffs('flexoki', 'fontFamily', flexokiTokens.typography.fontFamily, legacy.flexoki.fontFamily),
+    ...diffs('flexoki', 'colors', flexokiColors, legacy.flexoki.colors),
+    ...Object.entries(flexokiTokens.colors.status).flatMap(([tone, v]) =>
+      (['text', 'bg'] as const)
+        .filter((f) => !same(v[f], (resolveUnified(`colors.status.${tone}`) as Record<string, string>)[f]))
+        .map((f) => `flexoki:colors.status.${tone}.${f}`),
+    ),
   ];
   const declared = intentionalChanges.map(([system, token]) => `${system}:${token}`);
   const covers = (decl: string, diff: string) => (decl.endsWith('.*') ? diff.startsWith(decl.slice(0, -1)) : decl === diff);
@@ -171,6 +193,13 @@ describe('toute différence de valeur est déclarée', () => {
       'inter:motionEasing.standard': m.easing.standard,
       'inter:motionReveal.threshold': m.reveal.threshold,
       'inter:motionReveal.staggerStep': m.reveal.staggerStep,
+      ...Object.fromEntries(Object.entries(flexokiColors).map(([k, v]) => [`flexoki:colors.${k}`, v])),
+      ...Object.fromEntries(
+        Object.entries(flexokiTokens.colors.status).flatMap(([tone, v]) => [
+          [`flexoki:colors.status.${tone}.text`, v.text],
+          [`flexoki:colors.status.${tone}.bg`, v.bg],
+        ]),
+      ),
       'canvas:radii.md': canvas.radii.md,
       'canvas:radii.lg': canvas.radii.lg,
       'canvas:motion.revealDurationMs': canvas.motion.revealDurationMs,
@@ -180,15 +209,39 @@ describe('toute différence de valeur est déclarée', () => {
       const key = `${system}:${token}`;
       if (key in originals) expect(String(originals[key]), key).toBe(was);
     }
-    expect(Object.keys(originals).filter((k) => !declared.includes(k))).toEqual([]);
+    // Toute valeur d'origine répertoriée qui diffère encore du design system doit être déclarée ; les autres (identiques) ne le sont pas.
+    const stillDiffers = (key: string) => actual.includes(key);
+    expect(Object.keys(originals).filter((k) => stillDiffers(k) && !declared.includes(k))).toEqual([]);
   });
 });
 
-describe('la référence l’emporte', () => {
-  it('sur les valeurs divergentes', () => {
-    expect(colors.bg).toBe(flexokiTokens.colors.bg);
-    expect(colors.accent).toBe(flexokiTokens.colors.accent);
+describe('la palette des maquettes Figma de l’étape 8 l’emporte', () => {
+  it('sur les valeurs relevées dans les maquettes, exactement', () => {
+    expect(colors.bg).toBe('#FDF8F7');
+    expect(colors.bgSubtle).toBe('#F7F2F2');
+    expect(colors.surface).toBe('#F2EDEC');
+    expect(colors.surfaceMuted).toBe('#ECE7E6');
+    expect(colors.surfaceRaised).toBe('#FFFFFF');
+    expect(colors.text).toBe('#1C1B1B');
+    expect(colors.textSecondary).toBe('#424751');
+    expect(colors.textMuted).toBe('#424751');
+    expect(colors.accent).toBe('#004686');
+    expect(colors.onAccent).toBe('#FFFFFF');
+    expect(colors.accentWarm).toBe('#A14000');
+    expect(colors.accentWarmSoft).toBe('#FFDBCC');
+    expect(colors.onAccentWarmSoft).toBe('#351000');
+    expect(colors.accentWarmVivid).toBe('#FF8445');
+    expect(colors.error).toBe('#BA1A1A');
+    expect(colors.errorSoft).toBe('#FFDAD6');
+    expect(colors.onErrorSoft).toBe('#93000A');
+  });
+  it('sur la géométrie et les points de rupture', () => {
     expect(radius.lg).toBeLessThanOrEqual(8);
     expect(breakpoints.xxl).toBe(1440);
+  });
+  it('les couleurs de l’ancienne référence ne sont plus utilisées, mais restent dans la palette de base', () => {
+    expect(colors.accent).not.toBe(flexokiTokens.colors.accent);
+    expect(colors.base.blue).toBe(flexokiTokens.colors.base.blue);
+    expect(colors.base.paper).toBe(flexokiTokens.colors.base.paper);
   });
 });

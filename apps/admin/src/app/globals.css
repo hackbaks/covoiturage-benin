@@ -1,5 +1,5 @@
 /*
- * Back-office : habillage du design system unique (packages/design-system, mode clair, référence Omarchy / Flexoki Light).
+ * Back-office : habillage du design system unique (packages/design-system, mode clair, palette et style des maquettes Figma de l'étape 8).
  * Les valeurs viennent de theme.css (importé dans layout.tsx). Les noms de variables historiques de l'interface
  * (--bg, --surface, --primary…) sont conservés comme alias pour ne casser aucune page.
  * Densité : le back-office utilise 15 px de corps (la spécification autorise plus de densité pour les tableaux et filtres).
