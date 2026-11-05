@@ -15,6 +15,19 @@ npm run typecheck && npm test
 |---|---|
 | `EXPO_PUBLIC_API_URL` | URL de l'API (défaut `http://localhost:3000/api/v1`). Émulateur Android : `http://10.0.2.2:3000/api/v1`. Appareil réel : l'IP du poste. |
 
+## Tester sur Android avec Expo (sans construire d'APK)
+
+Metro compile l'application à la volée ; aucun APK n'est nécessaire à ce stade.
+
+1. Lancer l'API et la base (voir le README racine), puis le jeu de démonstration (section suivante).
+2. `cp .env.example .env` et choisir **une** valeur de `EXPO_PUBLIC_API_URL` :
+   - émulateur Android Studio : `http://10.0.2.2:3000/api/v1` (défaut du fichier) ;
+   - téléphone en Wi-Fi : `http://<IP-du-poste>:3000/api/v1`, même réseau, port 3000 ouvert dans le pare-feu ;
+   - téléphone en USB : `npm run android:reverse` puis `http://localhost:3000/api/v1`.
+3. `npx expo start -c` (le `-c` vide le cache de Metro après tout changement de `.env`), puis `a` pour l'émulateur, ou scanner le QR code avec **Expo Go**.
+
+Limites connues en Expo Go : les notifications push sont désactivées (retirées d'Expo Go depuis le SDK 53). Elles se testent avec une version de développement (`npx expo run:android`) ou EAS Build. Le trafic `http://` n'est accepté qu'en développement : `src/config.ts` refuse toute adresse non `https://` dans une version de production.
+
 ## Essayer avec des données de démonstration
 ```bash
 pnpm --filter @covoiturage/api seed:demo   # conducteur +22901000001, passager +22901000002, admin +22901000003, trajet Cotonou → Porto-Novo

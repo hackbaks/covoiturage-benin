@@ -7,14 +7,21 @@ import { Platform } from 'react-native';
 import { registerDeviceToken } from '../api';
 import { routeForNotification } from '../lib/notificationRoute';
 
+// Expo Go (Android) ne gère plus les notifications push depuis le SDK 53 : on les désactive là, sans erreur.
+// Elles fonctionnent dans une version de développement ou de production (`expo run:android`, EAS Build).
+const IN_EXPO_GO = String(Constants?.executionEnvironment) === 'storeClient';
+
 // Notification reçue application ouverte : bannière visible, sans son (l'utilisateur est déjà devant l'écran).
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
-});
+if (!IN_EXPO_GO) {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+  });
+}
 
 export { routeForNotification };
 
 async function register() {
+  if (IN_EXPO_GO) return;
   if (!Device.isDevice) return; // les simulateurs ne reçoivent pas de notifications
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
@@ -31,7 +38,7 @@ async function register() {
 /** Enregistre l'appareil pour les notifications (une fois connecté) et gère l'appui sur une notification. */
 export function usePushRegistration(enabled: boolean) {
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || IN_EXPO_GO) return;
     void register().catch(() => undefined); // jamais bloquant : sans notifications, l'application fonctionne
 
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
