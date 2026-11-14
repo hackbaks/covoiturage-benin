@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { pageExists } from './helpers/page-exists';
 import type { DriverTripItem } from '@/lib/api-types';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }) }));
@@ -35,10 +36,8 @@ describe('Mes trajets (conducteur)', () => {
   });
 
   it('chaque lien mène à une page qui existe', () => {
-    const dir = path.resolve(__dirname, '../app/app/(connecte)');
     for (const href of [...render([trip()]).matchAll(/href="(\/app[^"]*)"/g)].map((m) => m[1])) {
-      const parts = href.replace('/app/', '').split('/');
-      expect(existsSync(path.join(dir, ...parts, 'page.tsx')) || existsSync(path.join(dir, ...parts.slice(0, -1), '[id]', 'page.tsx')), href).toBe(true);
+      expect(pageExists(href), href).toBe(true);
     }
   });
 
@@ -62,6 +61,14 @@ describe('Revenu brut estimé', () => {
     const items = [trip(), trip({ id: 'd', status: 'DRAFT' })];
     expect(visibleTrips(items, 'upcoming')).toHaveLength(1);
     expect(visibleTrips(items, 'drafts')).toHaveLength(2);
+  });
+});
+
+describe('Lien de modification', () => {
+  it('Modifier pour un brouillon et un trajet programmé à venir', () => {
+    const html = render([trip(), trip({ id: 'en-cours', status: 'IN_PROGRESS' })]);
+    expect(html).toContain('href="/app/conduire/trajet/t1/modifier"');
+    expect(html).not.toContain('href="/app/conduire/trajet/en-cours/modifier"');
   });
 });
 

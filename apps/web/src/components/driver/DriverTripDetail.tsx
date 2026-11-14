@@ -128,6 +128,7 @@ export function DriverTripDetail({ id }: { id: string }) {
                 <Button title="Démarrer le trajet" onClick={() => ask('Démarrer le trajet ?', 'Les demandes sans réponse expirent. Possible 30 minutes avant le départ.', () => startTrip(id))} />
                 <ButtonLink href={`/app/conduire/trajet/${id}/modifier`} title="Modifier le trajet" variant="secondary" />
                 <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share()} />
+                <ButtonLink href={`/app/conduire/trajet/${id}/annuler`} title="Annuler le trajet" variant="outline" />
               </>
             ) : null}
             {t.status === 'IN_PROGRESS' ? (
