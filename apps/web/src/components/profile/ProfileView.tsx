@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Confirm } from '@/components/ui/Confirm';
-import { Button } from '@/components/ui/controls';
+import { Button, ButtonLink } from '@/components/ui/controls';
 import { Badge, Banner, Body, Card, H1, H2, Loading, Row, Screen } from '@/components/ui/kit';
 import { deleteAccount, getReputation } from '@/lib/endpoints';
 import { errorMessage } from '@/lib/errors';
@@ -67,6 +67,11 @@ export function ProfileView() {
           <Badge text={IDENTITY_LABELS[identity]} tone={identityTone(identity)} />
         </Row>
       </Card>
+
+      <ButtonLink href="/app/profil/modifier" title="Modifier mon profil" variant="secondary" />
+      <ButtonLink href="/app/legal/TERMS" title="Conditions d’utilisation" variant="secondary" />
+      <ButtonLink href="/app/legal/PRIVACY" title="Politique de confidentialité" variant="secondary" />
+      <ButtonLink href="/app/legal/DRIVER_CHARTER" title="Charte du conducteur" variant="secondary" />
 
       {error ? <Banner>{error}</Banner> : null}
       <Button title="Se déconnecter" variant="secondary" onClick={() => void logout()} />
