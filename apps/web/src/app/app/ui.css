@@ -126,3 +126,6 @@
 .ui-datetime__value { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--color-text); }
 
 .ui-textarea { padding-block: var(--space-3); resize: vertical; min-height: 6rem; font-family: inherit; }
+
+.ui-photos { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.ui-photos__item { display: flex; flex-direction: column; gap: var(--space-1); }
