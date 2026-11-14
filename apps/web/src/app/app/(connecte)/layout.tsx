@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/AppShell';
+import { Providers } from '@/components/Providers';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -13,5 +14,9 @@ export const dynamic = 'force-dynamic';
 export default async function ConnectedLayout({ children }: { children: ReactNode }) {
   const jar = await cookies();
   if (!jar.get(ACCESS_COOKIE) && !jar.get(REFRESH_COOKIE)) redirect('/app/connexion');
-  return <AppShell>{children}</AppShell>;
+  return (
+    <Providers>
+      <AppShell>{children}</AppShell>
+    </Providers>
+  );
 }

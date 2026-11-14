@@ -76,3 +76,9 @@
 .ui-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .ui-chip { min-height: 44px; min-width: 48px; padding-inline: var(--space-3); border-radius: var(--radius-pill); border: var(--border-width) solid var(--color-border-control); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
 .ui-chip--on { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+
+/* Boîte de confirmation : surface carrée bordée, sans ombre ; le fond est assombri par la couche de la boîte native */
+.ui-dialog { width: min(28rem, calc(100vw - 2 * var(--page-gutter))); padding: 0; border: var(--border-width) solid var(--color-border-strong); border-radius: var(--radius-none); background: var(--color-surface); color: var(--color-text); }
+.ui-dialog::backdrop { background: var(--color-overlay); }
+.ui-dialog__body { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
+.ui-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
