@@ -92,6 +92,7 @@ export function DriverTrips() {
           <KeyValue label="Déjà reversé" value={formatXof(payouts.data.paidXof)} strong />
           <KeyValue label="À venir" value={formatXof(payouts.data.upcomingXof)} />
           {payouts.data.frozenXof > 0 ? <KeyValue label="Gelé (litige)" value={formatXof(payouts.data.frozenXof)} /> : null}
+          <ButtonLink href="/app/reversements" title="Voir les reversements" variant="secondary" />
         </Card>
       ) : null}
 
