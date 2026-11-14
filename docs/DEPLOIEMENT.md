@@ -1,11 +1,11 @@
 # Déploiement et exploitation
 
 ## Architecture cible (serveur unique)
-Caddy (HTTPS automatique) → API NestJS + back-office Next.js ; PostgreSQL/PostGIS et Redis en réseau interne.
+Caddy (HTTPS automatique) → API NestJS + back-office Next.js + site public / application web installable (PWA) ; PostgreSQL/PostGIS et Redis en réseau interne.
 Fichier : `infra/docker/docker-compose.prod.yml`. Les images sont publiées sur GHCR par le workflow « Publication » (étiquette `vX.Y.Z`).
 
 ## Première mise en service
-1. DNS : deux enregistrements (`API_DOMAIN`, `ADMIN_DOMAIN`) vers le serveur ; ports 80/443 ouverts, le reste fermé.
+1. DNS : trois enregistrements (`API_DOMAIN`, `ADMIN_DOMAIN`, `WEB_DOMAIN`) vers le serveur ; ports 80/443 ouverts, le reste fermé.
 2. `cp infra/docker/prod.env.example infra/docker/prod.env`, puis remplir **toutes** les valeurs (secrets : `openssl rand -hex 32`). Le fichier est ignoré par git.
 3. `docker compose -f infra/docker/docker-compose.prod.yml --env-file infra/docker/prod.env up -d`.
    Le service `migrate` applique les migrations avant l'API.

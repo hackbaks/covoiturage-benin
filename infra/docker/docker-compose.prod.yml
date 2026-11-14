@@ -1,4 +1,4 @@
-# Déploiement sur un serveur unique (VPS) : Caddy (HTTPS automatique) + API + back-office + PostgreSQL/PostGIS + Redis.
+# Déploiement sur un serveur unique (VPS) : Caddy (HTTPS automatique) + API + back-office + site public/PWA + PostgreSQL/PostGIS + Redis.
 # Usage : copier infra/docker/prod.env.example vers infra/docker/prod.env, le remplir, puis
 #   docker compose -f infra/docker/docker-compose.prod.yml --env-file infra/docker/prod.env up -d
 # Les images sont publiées par le workflow « Publication » (GHCR). Les secrets ne sont JAMAIS dans le dépôt.
@@ -11,10 +11,11 @@ services:
     environment:
       API_DOMAIN: ${API_DOMAIN:?}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:?}
+      WEB_DOMAIN: ${WEB_DOMAIN:?}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
-    depends_on: [api, admin]
+    depends_on: [api, admin, web]
 
   api:
     image: ${REGISTRY:?}/covoiturage-api:${TAG:-latest}
@@ -47,6 +48,15 @@ services:
       NODE_ENV: production
       API_URL: http://api:3000/api/v1
       TRUSTED_PROXY_HOPS: "1"
+    depends_on: [api]
+
+  # Site public et application web installable (PWA). Le navigateur ne parle jamais à l'API : ce serveur relaie les appels avec des cookies httpOnly.
+  web:
+    image: ${REGISTRY:?}/covoiturage-web:${TAG:-latest}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_URL: http://api:3000/api/v1
     depends_on: [api]
 
   postgres:
