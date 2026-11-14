@@ -89,12 +89,24 @@ export async function relay(input: RelayInput, doFetch: Fetch = fetch): Promise<
     });
   };
 
-  let res = await call();
-  if (res.status === 401) {
+  // Connexion coupée ou délai dépassé en plein appel : 502 / 504, jamais une exception non rattrapée (500 générique).
+  // Pour une écriture (paiement, réservation) l'issue est alors INCONNUE : l'écran doit garder sa clé d'idempotence et inviter à relancer.
+  const safeCall = async (): Promise<Response | null> => {
+    try {
+      return await call();
+    } catch (e) {
+      lastFailure = (e as Error).name === 'TimeoutError' ? 504 : 502;
+      return null;
+    }
+  };
+  let lastFailure = 502;
+  let res = await safeCall();
+  if (res && res.status === 401) {
     const r = await renew();
     if (r === 'rejected') return { status: 401, body: null, contentType: null, clear: true };
-    if (r) res = await call();
+    if (r) res = await safeCall();
   }
+  if (!res) return { status: lastFailure, body: null, contentType: null, ...(renewed ? { tokens: renewed } : {}) };
   const out: RelayOutput = { status: res.status, body: await res.arrayBuffer(), contentType: res.headers.get('content-type') };
   if (renewed) out.tokens = renewed;
   return out;

@@ -74,3 +74,30 @@ describe('Relais vers l’API', () => {
     expect((await relay(base({ cookies: { refresh: 'R1' } }), g)).status).toBe(503);
   });
 });
+
+describe('Relais : API injoignable ou trop lente en plein appel', () => {
+  it('renvoie 502 (connexion coupée) au lieu de lever une exception', async () => {
+    const out = await relay(base(), vi.fn().mockRejectedValue(new TypeError('fetch failed')));
+    expect(out).toMatchObject({ status: 502, body: null });
+    expect(out.clear).toBeUndefined(); // une panne ne déconnecte pas
+  });
+
+  it('renvoie 504 quand le délai est dépassé', async () => {
+    const timeout = Object.assign(new Error('t'), { name: 'TimeoutError' });
+    expect((await relay(base(), vi.fn().mockRejectedValue(timeout))).status).toBe(504);
+  });
+
+  it('une écriture coupée garde les jetons renouvelés pour ne pas perdre la session', async () => {
+    const f = vi.fn().mockResolvedValueOnce(json(200, { accessToken: 'A2', refreshToken: 'R2' })).mockRejectedValueOnce(new TypeError('fetch failed'));
+    const out = await relay(base({ cookies: { refresh: 'R1' } }), f);
+    expect(out.status).toBe(502);
+    expect(out.tokens).toEqual({ accessToken: 'A2', refreshToken: 'R2' });
+  });
+
+  it('une coupure après un 401 puis un renouvellement réussi donne aussi 502', async () => {
+    const f = vi.fn().mockResolvedValueOnce(json(401, {})).mockResolvedValueOnce(json(200, { accessToken: 'A2', refreshToken: 'R2' })).mockRejectedValueOnce(new TypeError('x'));
+    const out = await relay(base(), f);
+    expect(out.status).toBe(502);
+    expect(out.tokens?.accessToken).toBe('A2');
+  });
+});

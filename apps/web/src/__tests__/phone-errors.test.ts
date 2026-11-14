@@ -45,3 +45,10 @@ describe('Messages d’erreur', () => {
     expect(errorMessage(new Error('technique'))).toBe('Une erreur est survenue. Réessayez dans un instant.');
   });
 });
+
+describe('Messages d’un serveur injoignable ou trop lent', () => {
+  it('502 et 504 ont un message lisible', () => {
+    expect(messageFromBody(502, null)).toBe('Le serveur est injoignable. Vérifie ta connexion puis réessaie.');
+    expect(messageFromBody(504, null)).toBe('Le serveur met trop de temps à répondre. Réessaie.');
+  });
+});
