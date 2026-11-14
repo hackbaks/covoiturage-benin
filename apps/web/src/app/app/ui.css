@@ -89,3 +89,28 @@
 .ui-check__box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 2px solid var(--color-accent); border-radius: var(--radius-control); background: transparent; color: var(--color-on-accent); font-weight: 800; }
 .ui-check__input:checked + .ui-check__box { background: var(--color-accent); }
 .ui-check__input:focus-visible + .ui-check__box { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+/* Éléments communs : ligne libellé/valeur, interrupteur, vignette, galerie, bouton-lien, carte de trajet */
+.ui-spacer { flex: 1; }
+.ui-stack { display: flex; flex-direction: column; gap: var(--space-1); flex: 1; min-width: 0; }
+.ui-kv { display: flex; justify-content: space-between; gap: var(--space-3); }
+.ui-kv__label { color: var(--color-text-muted); font-size: 0.875rem; }
+.ui-kv__value { text-align: right; font-weight: 500; }
+.ui-kv__value--strong { font-weight: 700; }
+
+.ui-toggle { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--tap-target-native); padding: 0; background: transparent; border: 0; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.ui-toggle .ui-body { flex: 1; }
+.ui-toggle__track { flex: none; display: flex; align-items: center; width: 46px; height: 28px; padding: 3px; border-radius: var(--radius-pill); background: var(--color-border-control); }
+.ui-toggle__track--on { background: var(--color-accent); justify-content: flex-end; }
+.ui-toggle__thumb { width: 22px; height: 22px; border-radius: var(--radius-pill); background: var(--color-surface-raised); }
+.ui-toggle__state { color: var(--color-text-muted); font-size: 0.8125rem; }
+.ui-toggle:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+.ui-thumb { flex: none; display: inline-flex; align-items: center; justify-content: center; object-fit: cover; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-none); background: var(--color-bg-subtle); color: var(--color-text-muted); font-weight: 700; }
+.ui-gallery { display: flex; gap: var(--space-2); overflow-x: auto; }
+.ui-gallery__photo { flex: none; width: 220px; height: 150px; object-fit: cover; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-none); }
+
+.ui-linkbutton { align-self: flex-start; min-height: var(--tap-target-native); padding: 0; background: transparent; border: 0; color: var(--color-accent); font: inherit; font-size: 0.8125rem; font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.ui-tripcard { display: flex; flex-direction: column; gap: var(--space-2); min-height: var(--tap-target-native); color: inherit; text-decoration: none; }
+.ui-tripcard:hover { color: inherit; }
+.ui-tripcard__price { display: flex; flex-direction: column; align-items: flex-end; }
