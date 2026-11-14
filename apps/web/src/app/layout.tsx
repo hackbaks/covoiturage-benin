@@ -9,6 +9,7 @@ import './globals.css';
 import { colors } from '@covoiturage/design-system/tokens';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
+import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 
 export const metadata: Metadata = {
   title: { default: 'Covoiturage Bénin : partagez le trajet que vous faites déjà', template: '%s · Covoiturage Bénin' },
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Header />
         <main id="contenu">{children}</main>
         <Footer />
+        <ServiceWorkerRegister />
       </body>
     </html>
   );
