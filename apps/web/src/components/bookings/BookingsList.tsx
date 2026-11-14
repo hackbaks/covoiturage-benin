@@ -41,6 +41,7 @@ function BookingRow({ b, paid }: { b: ReservationItem; paid: number | undefined 
         </Body>
         {b.status === 'AWAITING_PAYMENT' ? <PaymentCountdown expiresAt={b.expiresAt} /> : null}
       </Link>
+      {b.status === 'AWAITING_PAYMENT' ? <ButtonLink href={`/app/paiement/${b.id}`} title="Payer maintenant" /> : null}
     </Card>
   );
 }

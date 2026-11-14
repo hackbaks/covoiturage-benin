@@ -1,6 +1,8 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { ReserveCard } from '@/components/trips/ReserveCard';
 import { CompatibilityBlock, DriverBlock, PoliciesBlock, QuoteBlock, VehicleBlock } from '@/components/trips/TripDetailBlocks';
 import { useLiveSeats } from '@/components/trips/TripCard';
 import { QueryView } from '@/components/ui/QueryView';
@@ -19,7 +21,7 @@ export function placesFrom(value: string | undefined): number {
 /** Détail d'un trajet (jumeau de app/trip/[id].tsx du mobile) : prix, compatibilité, véhicule, conducteur, politique d'annulation. */
 export function TripDetail({ id, places }: { id: string; places?: string }) {
   const qc = useQueryClient();
-  const seats = placesFrom(places);
+  const [seats, setSeats] = useState(placesFrom(places));
   const trip = useQuery({ queryKey: ['trip', id], queryFn: () => getTrip(id) });
   const reputation = useQuery({ queryKey: ['reputation', trip.data?.driverId], queryFn: () => getReputation(trip.data!.driverId), enabled: !!trip.data });
   const quote = useQuery({ queryKey: ['quote', id, seats], queryFn: () => getQuote(id, seats), enabled: !!trip.data && trip.data.status === 'SCHEDULED' });
@@ -60,7 +62,11 @@ export function TripDetail({ id, places }: { id: string; places?: string }) {
                 </Card>
               ) : null}
               <PoliciesBlock quote={quote.data} trip={t} />
-              {!open ? <Banner tone="warn">Ce trajet n’est plus disponible à la réservation.</Banner> : null}
+              {open ? (
+                <ReserveCard tripId={id} liveSeats={live.seats} initialSeats={seats} quote={quote.data} onSeatsChange={setSeats} />
+              ) : (
+                <Banner tone="warn">Ce trajet n’est plus disponible à la réservation.</Banner>
+              )}
             </>
           );
         }}
