@@ -133,6 +133,8 @@ export function BookingDetail({ id }: { id: string }) {
               ) : null}
 
               {upcoming && ['AWAITING_PAYMENT', 'PENDING', 'ACCEPTED'].includes(b.status) ? <ButtonLink href={`/app/annulation/${b.id}`} title="Annuler la réservation" variant="danger" /> : null}
+
+              {b.status === 'ACCEPTED' || b.completedAt ? <ButtonLink href={`/app/incidents/nouveau?bookingId=${b.id}&tripId=${b.tripId}`} title="Signaler un incident" variant="secondary" /> : null}
             </>
           );
         }}

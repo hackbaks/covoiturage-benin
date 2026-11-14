@@ -3,11 +3,12 @@ const asId = (v: unknown): string | null => (typeof v === 'string' && v ? v : nu
 /**
  * Vers quelle page mener un clic sur une notification (null = rien de précis). Les identifiants viennent de la charge utile :
  * toute valeur absente ou mal typée donne `null`, jamais une erreur. Mêmes cas que `notificationRoute.ts` du mobile ; les
- * cas dont la page web n'existe pas encore (messages, remplacement, signalements) restent à `null` jusqu'à leur ajout.
+ * cas dont la page web n'existe pas encore (messages, remplacement) restent à `null` jusqu'à leur ajout.
  */
 export function routeForNotification(data: Record<string, unknown> | undefined): string | null {
   const bookingId = asId(data?.bookingId);
   const tripId = asId(data?.tripId);
+  const incidentId = asId(data?.incidentId);
   switch (data?.type) {
     case 'REVIEW_REQUEST':
       return bookingId ? `/app/avis/${bookingId}` : null;
@@ -40,6 +41,9 @@ export function routeForNotification(data: Record<string, unknown> | undefined):
     case 'VEHICLE_VERIFIED':
     case 'VEHICLE_REJECTED':
       return '/app/conduire/vehicules';
+    case 'INCIDENT_UPDATED':
+    case 'INCIDENT_MESSAGE':
+      return incidentId ? `/app/incidents/${incidentId}` : '/app/incidents';
     case 'ALERT_TRIP_AVAILABLE':
       return tripId ? `/app/trajet/${tripId}` : null;
     default:

@@ -65,6 +65,8 @@ describe('Destination d’une notification', () => {
       [{ type: 'PAYMENT_DISPUTED' }, '/app/reversements'],
       [{ type: 'IDENTITY_VERIFIED' }, '/app/identite'],
       [{ type: 'VEHICLE_REJECTED' }, '/app/conduire/vehicules'],
+      [{ type: 'INCIDENT_UPDATED', incidentId: 'i' }, '/app/incidents/i'],
+      [{ type: 'INCIDENT_MESSAGE' }, '/app/incidents'],
       [{ type: 'ALERT_TRIP_AVAILABLE', tripId: 't' }, '/app/trajet/t'],
       [{ type: 'BOOKING_ACCEPTED' }, null],
       [{ type: 'REVIEW_REQUEST', bookingId: 12 }, null],
