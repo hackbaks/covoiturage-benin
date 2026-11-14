@@ -103,7 +103,7 @@ run('Base de données (PostGIS)', () => {
   });
 
   it('les index GIST et les contraintes CHECK existent', async () => {
-    const idx = await prisma.$queryRaw<{ indexname: string }[]>`SELECT indexname FROM pg_indexes WHERE indexname LIKE '%_gist'`;
+    const idx = await prisma.$queryRaw<{ indexname: string }[]>`SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname LIKE '%_gist'`;
     expect(idx.map((i) => i.indexname).sort()).toEqual(
       ['MeetingPoint_point_gist', 'TripWaypoint_point_gist', 'Trip_destination_gist', 'Trip_origin_gist', 'Trip_route_gist'].sort(),
     );
