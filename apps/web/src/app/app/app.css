@@ -1,0 +1,33 @@
+/*
+ * Espace connecté (PWA) : habillage du design system unique. Aucune couleur, police ni rayon écrits en dur.
+ * Téléphone d'abord : barre d'onglets fixe en bas ; à partir de 64 rem, barre latérale à gauche.
+ */
+.app-shell { min-height: 100dvh; display: flex; flex-direction: column; background: var(--color-bg); }
+.app-shell__brand { display: none; padding: var(--space-4) var(--space-6); }
+.app-shell__main { flex: 1; width: 100%; max-width: var(--reading-max); margin-inline: auto; padding: var(--space-6) var(--page-gutter); padding-bottom: calc(var(--space-6) + 4.5rem + env(safe-area-inset-bottom)); }
+.app-page h1 { font-size: var(--text-h2); text-wrap: balance; }
+
+.app-nav {
+  position: fixed; inset-inline: 0; bottom: 0; z-index: var(--z-header);
+  background: var(--color-bg); border-top: var(--border-width) solid var(--color-border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.app-nav__list { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin: 0; padding: 0; }
+.app-nav__link {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1);
+  min-height: 3.5rem; padding: var(--space-2); font-size: var(--text-label);
+  color: var(--color-text-secondary); text-decoration: none;
+}
+.app-nav__link:hover { color: var(--color-text); }
+.app-nav__link[aria-current='page'] { color: var(--color-accent); font-weight: 600; box-shadow: inset 0 2px 0 var(--color-accent); }
+.app-nav__icon { width: 1.5rem; height: 1.5rem; }
+
+@media (min-width: 64rem) {
+  .app-shell { display: grid; grid-template-columns: 16rem 1fr; grid-template-rows: auto 1fr; }
+  .app-shell__brand { display: block; grid-column: 1; grid-row: 1; border-right: var(--border-width) solid var(--color-border); }
+  .app-nav { position: sticky; top: 0; grid-column: 1; grid-row: 2; align-self: start; height: calc(100dvh - 4rem); border-top: 0; border-right: var(--border-width) solid var(--color-border); padding: var(--space-2) 0; }
+  .app-nav__list { grid-template-columns: 1fr; }
+  .app-nav__link { flex-direction: row; justify-content: flex-start; gap: var(--space-3); padding-inline: var(--space-6); font-size: var(--text-body); }
+  .app-nav__link[aria-current='page'] { box-shadow: inset 3px 0 0 var(--color-accent); background: var(--color-accent-soft); }
+  .app-shell__main { grid-column: 2; grid-row: 1 / span 2; max-width: var(--content-editorial-max); margin-inline: 0; padding: var(--space-8) var(--page-gutter); }
+}
