@@ -66,6 +66,7 @@ export function ProfileView() {
           <H2>Identité</H2>
           <Badge text={IDENTITY_LABELS[identity]} tone={identityTone(identity)} />
         </Row>
+        <ButtonLink href="/app/identite" title={identity === 'VERIFIED' ? 'Voir ma vérification' : 'Vérifier mon identité'} variant="secondary" />
       </Card>
 
       <ButtonLink href="/app/transactions" title="Transactions" variant="secondary" />
