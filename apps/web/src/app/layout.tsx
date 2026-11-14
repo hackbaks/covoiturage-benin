@@ -7,8 +7,6 @@ import '@covoiturage/design-system/theme.css';
 import '@covoiturage/design-system/web/reveal.css';
 import './globals.css';
 import { colors } from '@covoiturage/design-system/tokens';
-import { Footer } from '@/components/Footer';
-import { Header } from '@/components/Header';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 
 export const metadata: Metadata = {
@@ -30,12 +28,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr">
       <body>
-        <a className="skip-link" href="#contenu">
-          Aller au contenu
-        </a>
-        <Header />
-        <main id="contenu">{children}</main>
-        <Footer />
+        {children}
         <ServiceWorkerRegister />
       </body>
     </html>

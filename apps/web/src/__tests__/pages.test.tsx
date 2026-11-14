@@ -3,20 +3,20 @@ import path from 'node:path';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import HowItWorksPage from '@/app/comment-ca-marche/page';
-import BecomeDriverPage from '@/app/devenir-conducteur/page';
-import CharterPage from '@/app/charte/page';
-import ContactPage from '@/app/contact/page';
-import DownloadPage from '@/app/telecharger/page';
-import HelpPage from '@/app/aide/page';
-import HomePage from '@/app/page';
-import MaintenancePage from '@/app/maintenance/page';
+import HowItWorksPage from '@/app/(site)/comment-ca-marche/page';
+import BecomeDriverPage from '@/app/(site)/devenir-conducteur/page';
+import CharterPage from '@/app/(site)/charte/page';
+import ContactPage from '@/app/(site)/contact/page';
+import DownloadPage from '@/app/(site)/telecharger/page';
+import HelpPage from '@/app/(site)/aide/page';
+import HomePage from '@/app/(site)/page';
+import MaintenancePage from '@/app/(site)/maintenance/page';
 import NotFound from '@/app/not-found';
-import PrivacyPage from '@/app/confidentialite/page';
-import SearchPage from '@/app/recherche/page';
-import SecurityPage from '@/app/securite/page';
-import TermsPage from '@/app/conditions/page';
-import TripDetailPage from '@/app/trajets/[id]/page';
+import PrivacyPage from '@/app/(site)/confidentialite/page';
+import SearchPage from '@/app/(site)/recherche/page';
+import SecurityPage from '@/app/(site)/securite/page';
+import TermsPage from '@/app/(site)/conditions/page';
+import TripDetailPage from '@/app/(site)/trajets/[id]/page';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 import { DEMO_LABEL, DEMO_TRIPS, filterDemoTrips } from '@/data/demo-trips';
@@ -146,7 +146,7 @@ describe('navigation', () => {
   });
 
   it('chaque lien interne de navigation correspond à une page existante', () => {
-    const app = path.resolve(__dirname, '../app');
+    const app = path.resolve(__dirname, '../app/(site)');
     const known = new Set(['/', '/telecharger', '/contact', '/recherche', ...MAIN_NAV.map((n) => n.href), ...LEGAL_NAV.map((n) => n.href)]);
     for (const href of known) {
       const dir = path.join(app, href === '/' ? '' : href);
