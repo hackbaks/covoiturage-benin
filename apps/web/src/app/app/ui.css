@@ -114,3 +114,13 @@
 .ui-tripcard { display: flex; flex-direction: column; gap: var(--space-2); min-height: var(--tap-target-native); color: inherit; text-decoration: none; }
 .ui-tripcard:hover { color: inherit; }
 .ui-tripcard__price { display: flex; flex-direction: column; align-items: flex-end; }
+/* Champ lieu : liste de suggestions sous la saisie, lignes de 48 px, séparées par un filet, carrée et sans ombre */
+.ui-place { display: flex; flex-direction: column; gap: var(--space-2); }
+.ui-place__list { list-style: none; margin: 0; padding: 0; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); overflow: hidden; }
+.ui-place__list li + li { border-top: var(--border-width) solid var(--color-border); }
+.ui-place__option { display: block; width: 100%; min-height: var(--tap-target-native); padding-inline: var(--space-3); text-align: left; background: transparent; border: 0; color: var(--color-text); font: inherit; font-size: 1rem; cursor: pointer; }
+.ui-place__option:hover { background: var(--color-bg-subtle); }
+/* Date et heure : valeur lisible en gras (comme le mobile), deux champs natifs côte à côte */
+.ui-datetime { border: 0; padding: 0; margin: 0; min-width: 0; gap: var(--space-2); }
+.ui-datetime legend { padding: 0; }
+.ui-datetime__value { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--color-text); }
