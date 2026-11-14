@@ -14,6 +14,8 @@ export interface RequestOptions {
   idempotencyKey?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Réponse en texte brut (export CSV) au lieu de JSON. */
+  text?: boolean;
 }
 
 /** Les écrans connaissent le chemin de l'API (`/trips/123`), pas le relais. */
@@ -28,7 +30,7 @@ export const relayUrl = (path: string, query?: RequestOptions['query']): string 
 export const newIdempotencyKey = (): string => crypto.randomUUID();
 
 async function send<T>(url: string, opts: RequestOptions, doFetch: Fetch, onUnauthorized?: () => void): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: opts.text ? 'text/csv, text/plain' : 'application/json' };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
 
@@ -49,7 +51,7 @@ async function send<T>(url: string, opts: RequestOptions, doFetch: Fetch, onUnau
 
   if (res.status === 204) return undefined as T;
   const text = await res.text();
-  const data: unknown = text ? safeJson(text) : null;
+  const data: unknown = !text ? null : opts.text && res.ok ? text : safeJson(text);
   if (!res.ok) {
     if (res.status === 401) onUnauthorized?.();
     throw new ApiError(res.status, messageFromBody(res.status, data));
