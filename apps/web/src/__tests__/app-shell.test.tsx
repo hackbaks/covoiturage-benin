@@ -7,7 +7,7 @@ const redirect = vi.hoisted(() => vi.fn((to: string) => {
   throw new Error(`REDIRECT:${to}`);
 }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: (n: string) => (jar.values[n] ? { value: jar.values[n] } : undefined) }) }));
-vi.mock('next/navigation', () => ({ redirect, usePathname: () => '/app/reservations/abc' }));
+vi.mock('next/navigation', () => ({ redirect, usePathname: () => '/app/reservations/abc', useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 import ConnectedLayout from '@/app/app/(connecte)/layout';
@@ -51,8 +51,10 @@ describe('Accès à l’espace connecté', () => {
     for (const name of ['cb_app_access', 'cb_app_refresh']) {
       jar.values = { [name]: 'x' };
       const html = renderToStaticMarkup(await ConnectedLayout({ children: <p>contenu</p> }));
-      expect(html).toContain('contenu');
+      // La coque s'affiche ; la page demandée attend la garde de première prise de contact (chargement du profil).
       expect(html).toContain('id="contenu"');
+      expect(html).toContain('role="status"');
+      expect(html).not.toContain('<p>contenu</p>');
     }
     expect(redirect).not.toHaveBeenCalled();
   });
