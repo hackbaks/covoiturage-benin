@@ -113,3 +113,15 @@ describe('Signaler un incident', () => {
     expect(render(booking({ status: 'PENDING' }))).not.toContain('Signaler un incident');
   });
 });
+
+describe('Sécurité depuis la réservation', () => {
+  it('signaler le conducteur et accéder à l’urgence', () => {
+    const html = render(booking());
+    expect(html).toContain('href="/app/signaler?bookingId=b1&amp;tripId=t1&amp;targetId=d1"');
+    expect(html).toContain('href="/app/urgence?tripId=t1"');
+  });
+
+  it('pas d’urgence pour une demande en attente', () => {
+    expect(render(booking({ status: 'PENDING' }))).not.toContain('/app/urgence');
+  });
+});

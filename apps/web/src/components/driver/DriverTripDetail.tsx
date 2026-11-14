@@ -116,6 +116,7 @@ export function DriverTripDetail({ id }: { id: string }) {
                         {b.status === 'ACCEPTED' && t.status === 'SCHEDULED' ? (
                           <Button title="Passager absent" variant="secondary" onClick={() => ask('Signaler l’absence ?', 'À utiliser si la personne ne s’est pas présentée.', () => markNoShow(b.id))} />
                         ) : null}
+                        <ButtonLink href={`/app/signaler?bookingId=${b.id}&tripId=${t.id}&targetId=${b.passenger.id}`} title="Signaler" variant="secondary" />
                       </Card>
                     ))}
                   </section>
@@ -135,6 +136,7 @@ export function DriverTripDetail({ id }: { id: string }) {
               <>
                 <Button title="Terminer le trajet" onClick={() => ask('Terminer le trajet ?', 'Les passagers pourront t’évaluer.', () => completeTrip(id))} />
                 <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share()} />
+                <ButtonLink href={`/app/urgence?tripId=${id}`} title="🆘 Urgence" variant="danger" />
               </>
             ) : null}
 

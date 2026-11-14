@@ -117,6 +117,12 @@ describe('Trajet côté conducteur', () => {
     expect(html).not.toContain('Passager absent');
   });
 
+  it('signaler un passager, et urgence pendant le trajet', () => {
+    expect(render(trip(), [booking({ status: 'ACCEPTED' })])).toContain('href="/app/signaler?bookingId=b1&amp;tripId=t1&amp;targetId=p1"');
+    expect(render(trip({ status: 'IN_PROGRESS' }), [])).toContain('href="/app/urgence?tripId=t1"');
+    expect(render(trip(), [])).not.toContain('/app/urgence');
+  });
+
   it('trajet terminé ou annulé : aucune action', () => {
     for (const status of ['COMPLETED', 'CANCELLED'] as const) {
       const html = render(trip({ status }), [booking({ status: 'ACCEPTED' })]);
