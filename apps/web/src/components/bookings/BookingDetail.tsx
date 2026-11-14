@@ -126,6 +126,7 @@ export function BookingDetail({ id }: { id: string }) {
               </Card>
 
               {(b.status === 'PENDING' || b.status === 'ACCEPTED') && upcoming ? <SeatsEditor b={b} /> : null}
+              {b.status === 'PENDING' || b.status === 'ACCEPTED' ? <ButtonLink href={`/app/messages/${b.id}`} title="Messages avec le conducteur" /> : null}
               {b.completedAt && !b.reviewGiven ? <ButtonLink href={`/app/avis/${b.id}`} title="Évaluer ce trajet" /> : null}
               {b.reviewGiven ? (
                 <Body muted small>
