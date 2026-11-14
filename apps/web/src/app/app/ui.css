@@ -124,3 +124,5 @@
 .ui-datetime { border: 0; padding: 0; margin: 0; min-width: 0; gap: var(--space-2); }
 .ui-datetime legend { padding: 0; }
 .ui-datetime__value { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--color-text); }
+
+.ui-textarea { padding-block: var(--space-3); resize: vertical; min-height: 6rem; font-family: inherit; }
