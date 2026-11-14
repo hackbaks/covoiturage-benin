@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../admin/audit.service';
 import { RolesGuard } from '../auth/roles.guard';
@@ -22,7 +22,13 @@ import { TransactionsService } from './transactions.service';
     {
       provide: PaymentProvider,
       inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) => createPaymentProvider(config.get('PAYMENT_PROVIDER', { infer: true })),
+      useFactory: (config: ConfigService<Env, true>) => {
+        const kind = config.get('PAYMENT_PROVIDER', { infer: true });
+        if (kind === 'stub' && config.get('NODE_ENV', { infer: true }) === 'production') {
+          new Logger('Payments').warn('PAIEMENTS SIMULÉS (ALLOW_SIMULATED_PAYMENTS) : aucun argent réel ne circule. Préproduction uniquement, ne pas ouvrir au public.');
+        }
+        return createPaymentProvider(kind);
+      },
     },
     PaymentsService,
     PaymentAdjustmentsService,
