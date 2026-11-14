@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { colors } from '@covoiturage/design-system/tokens';
 import manifest from '@/app/manifest';
-import OfflinePage from '@/app/hors-ligne/page';
+import OfflinePage from '@/app/(site)/hors-ligne/page';
 
 const publicDir = path.resolve(__dirname, '../../public');
 
