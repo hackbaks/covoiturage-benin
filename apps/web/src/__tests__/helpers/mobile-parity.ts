@@ -13,7 +13,8 @@ export const toWebImports = (source: string): string =>
   source
     .replace(/from '\.\.\/api\/types'/g, "from './api-types'")
     .replace(/from '\.\.\/api\/features'/g, "from './endpoints-features'")
-    .replace(/from '\.\.\/lib\/(\w+)'/g, "from './$1'");
+    .replace(/from '\.\.\/lib\/(\w+)'/g, "from './$1'")
+    .replace(/from '\.\.\/ui\/PlaceField'/g, "from './places'");
 
 export function readMobile(rel: string): string {
   return readFileSync(path.join(ROOT, '../mobile/src', rel), 'utf8');
