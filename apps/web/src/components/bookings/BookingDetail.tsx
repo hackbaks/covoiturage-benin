@@ -43,7 +43,7 @@ function SeatsEditor({ b }: { b: ReservationItem }) {
 
 /**
  * Détail d'une réservation (jumeau de app/booking/[id].tsx du mobile). Les boutons vers les écrans qui n'existent pas encore côté web
- * (payer, messages, évaluer, annuler, urgence, signalement, remplacement) s'ajoutent avec ces écrans.
+ * (payer, messages, évaluer, urgence, signalement, remplacement) s'ajoutent avec ces écrans.
  */
 export function BookingDetail({ id }: { id: string }) {
   const booking = useQuery({ queryKey: ['reservation', id], queryFn: () => reservationDetail(id) });
@@ -130,6 +130,8 @@ export function BookingDetail({ id }: { id: string }) {
               {b.status === 'ACCEPTED' && ['SCHEDULED', 'IN_PROGRESS'].includes(b.trip.status) ? (
                 <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share(b.tripId)} />
               ) : null}
+
+              {upcoming && ['AWAITING_PAYMENT', 'PENDING', 'ACCEPTED'].includes(b.status) ? <ButtonLink href={`/app/annulation/${b.id}`} title="Annuler la réservation" variant="danger" /> : null}
             </>
           );
         }}
