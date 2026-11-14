@@ -82,6 +82,7 @@ export function DriverTrips() {
         value={tab}
         onChange={setTab}
       />
+      <ButtonLink href="/app/conduire/trajets/nouveau" title="Proposer un trajet" />
       {error ? <Banner>{error}</Banner> : null}
 
       {tab === 'past' && payouts.data ? (

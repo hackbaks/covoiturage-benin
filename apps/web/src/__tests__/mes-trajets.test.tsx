@@ -64,3 +64,7 @@ describe('Revenu brut estimé', () => {
     expect(visibleTrips(items, 'drafts')).toHaveLength(2);
   });
 });
+
+describe('Lien de publication', () => {
+  it('propose « Proposer un trajet »', () => expect(render([])).toContain('href="/app/conduire/trajets/nouveau"'));
+});
