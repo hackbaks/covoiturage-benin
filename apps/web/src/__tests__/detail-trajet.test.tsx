@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { Quote, SearchResult, Trip } from '@/lib/api-types';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }) }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 import TripPage from '@/app/app/(connecte)/trajet/[id]/page';
@@ -101,7 +102,7 @@ describe('Page du détail', () => {
       qc.setQueryData(['seats', 't1'], { seatsAvailable: 2, bookable: true });
     });
     for (const s of ['Cotonou → Porto-Novo', '2 places restantes', 'Total à payer', '88 % de compatibilité', 'Koffi', 'Toyota Yaris']) expect(html).toContain(s);
-    expect(html).not.toContain('Réserver'); // la réservation arrive avec les écrans de paiement
+    expect(html).toContain('>Réserver</h2>');
   });
 
   it('signale un trajet complet ou non publié', () => {

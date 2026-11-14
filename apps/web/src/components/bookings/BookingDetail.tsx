@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button, Chips } from '@/components/ui/controls';
+import { Button, ButtonLink, Chips } from '@/components/ui/controls';
 import { QueryView } from '@/components/ui/QueryView';
 import { Badge, Banner, Body, Card, H1, H2, Row, Screen } from '@/components/ui/kit';
 import { useCountdown } from '@/components/ui/useCountdown';
@@ -81,11 +81,14 @@ export function BookingDetail({ id }: { id: string }) {
               {message ? <Banner tone={message.tone}>{message.text}</Banner> : null}
 
               {b.status === 'AWAITING_PAYMENT' ? (
-                <Banner tone={countdown === 0 ? 'bad' : 'warn'}>
-                  {countdown === 0
-                    ? 'Le délai de paiement est dépassé : la demande va expirer sans rien débiter.'
-                    : `En attente de ton paiement${countdown !== null ? ` : il reste ${formatCountdown(countdown)}` : ''}. Le conducteur n’est prévenu qu’après le paiement.`}
-                </Banner>
+                <>
+                  <Banner tone={countdown === 0 ? 'bad' : 'warn'}>
+                    {countdown === 0
+                      ? 'Le délai de paiement est dépassé : la demande va expirer sans rien débiter.'
+                      : `En attente de ton paiement${countdown !== null ? ` : il reste ${formatCountdown(countdown)}` : ''}. Le conducteur n’est prévenu qu’après le paiement.`}
+                  </Banner>
+                  {countdown !== 0 ? <ButtonLink href={`/app/paiement/${b.id}`} title="Payer maintenant" /> : null}
+                </>
               ) : null}
               {b.status === 'PENDING' ? (
                 <Banner tone="warn">En attente de la réponse du conducteur{b.expiresAt ? ` (au plus tard le ${formatDateTime(b.expiresAt)})` : ''}. Sans réponse, la demande expire et tu es remboursé(e).</Banner>
