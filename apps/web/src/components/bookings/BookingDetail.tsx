@@ -43,7 +43,7 @@ function SeatsEditor({ b }: { b: ReservationItem }) {
 
 /**
  * Détail d'une réservation (jumeau de app/booking/[id].tsx du mobile). Les boutons vers les écrans qui n'existent pas encore côté web
- * (payer, messages, évaluer, urgence, signalement, remplacement) s'ajoutent avec ces écrans.
+ * (payer, messages, urgence, signalement, remplacement) s'ajoutent avec ces écrans.
  */
 export function BookingDetail({ id }: { id: string }) {
   const booking = useQuery({ queryKey: ['reservation', id], queryFn: () => reservationDetail(id) });
@@ -118,6 +118,7 @@ export function BookingDetail({ id }: { id: string }) {
               </Card>
 
               {(b.status === 'PENDING' || b.status === 'ACCEPTED') && upcoming ? <SeatsEditor b={b} /> : null}
+              {b.completedAt && !b.reviewGiven ? <ButtonLink href={`/app/avis/${b.id}`} title="Évaluer ce trajet" /> : null}
               {b.reviewGiven ? (
                 <Body muted small>
                   Tu as évalué ce trajet ({b.reviewGiven.rating}/5).
