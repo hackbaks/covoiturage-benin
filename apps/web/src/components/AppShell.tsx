@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { SITE_NAME } from '@/lib/site';
+import { AppHeader } from './AppHeader';
 import { AppNav } from './AppNav';
 
 /** Coque de l'espace connecté : marque, navigation et zone de contenu. */
@@ -15,6 +16,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {SITE_NAME}
         </Link>
       </header>
+      <AppHeader />
       <AppNav />
       <main id="contenu" className="app-shell__main">
         {children}
