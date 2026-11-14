@@ -35,3 +35,8 @@
   .app-nav__link[aria-current='page'] { border-inline-start-color: var(--color-accent); background: var(--color-accent-soft); }
   .app-shell__main { grid-column: 2; grid-row: 1 / span 2; max-width: var(--content-editorial-max); margin-inline: 0; padding: var(--space-8) var(--page-gutter); }
 }
+
+/* Connexion : colonne centrée, sans navigation */
+.login-shell { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; background: var(--color-bg); padding: var(--space-8) var(--page-gutter); }
+.login-shell__brand { margin: 0 0 var(--space-8); font-family: var(--font-family-heading); font-weight: 700; font-size: var(--text-h6); }
+.login-shell__main { width: 100%; max-width: 28rem; }

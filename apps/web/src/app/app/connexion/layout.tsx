@@ -1,0 +1,21 @@
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { SITE_NAME } from '@/lib/site';
+import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/session';
+
+export const dynamic = 'force-dynamic';
+
+/** Écrans de connexion : sans barre d'onglets, centrés. Un utilisateur déjà connecté est renvoyé à l'accueil. */
+export default async function LoginLayout({ children }: { children: ReactNode }) {
+  const jar = await cookies();
+  if (jar.get(ACCESS_COOKIE) || jar.get(REFRESH_COOKIE)) redirect('/app');
+  return (
+    <div className="login-shell">
+      <p className="login-shell__brand">{SITE_NAME}</p>
+      <main id="contenu" className="login-shell__main">
+        {children}
+      </main>
+    </div>
+  );
+}
