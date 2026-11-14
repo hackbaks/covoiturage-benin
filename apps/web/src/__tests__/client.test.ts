@@ -83,3 +83,11 @@ describe('Routes de connexion', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 });
+
+describe('Réponse en texte (export CSV)', () => {
+  it('renvoie le texte brut quand la réponse est bonne, et lit l’erreur en JSON sinon', async () => {
+    const csv = 'date;montant\n2026-11-14;5000';
+    expect(await api<string>('transactions/export', { text: true }, vi.fn().mockResolvedValue(new Response(csv, { status: 200, headers: { 'content-type': 'text/csv' } })))).toBe(csv);
+    await expect(api('transactions/export', { text: true }, vi.fn().mockResolvedValue(json(403, { message: 'Forbidden' })))).rejects.toMatchObject({ status: 403 });
+  });
+});
