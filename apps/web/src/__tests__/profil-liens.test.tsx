@@ -25,6 +25,7 @@ describe('Liens du profil', () => {
     expect(html()).toContain('href="/app/transactions"');
     expect(html()).toContain('href="/app/identite"');
     expect(html()).toContain('href="/app/notifications"');
+    expect(html()).toContain('href="/app/evaluations/u1"');
     expect(html()).toContain('href="/app/incidents"');
     expect(html()).toContain('href="/app/bloques"');
     expect(html()).toContain('href="/app/urgence"');

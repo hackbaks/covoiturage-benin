@@ -103,6 +103,7 @@ describe('Page du détail', () => {
     });
     for (const s of ['Cotonou → Porto-Novo', '2 places restantes', 'Total à payer', '88 % de compatibilité', 'Koffi', 'Toyota Yaris']) expect(html).toContain(s);
     expect(html).toContain('>Réserver</h2>');
+    expect(html).toContain('href="/app/evaluations/d1"'); // « Voir les avis » du conducteur
   });
 
   it('signale un trajet complet ou non publié', () => {
