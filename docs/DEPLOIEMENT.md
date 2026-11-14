@@ -28,7 +28,7 @@ Retour arrière : remettre l'ancien `TAG`. Une migration déjà appliquée n'est
 - Le suivi d'erreurs (Sentry ou équivalent) **n'est pas intégré** : à brancher une fois l'outil choisi.
 
 ## Envoi des pièces depuis la PWA (CORS du stockage)
-Les pièces (identité, permis, photos de véhicule) partent **directement du navigateur vers le stockage S3** avec une autorisation signée par l'API : elles ne passent ni par le relais ni par l'API. Le navigateur n'accepte cet envoi que si le bucket l'autorise explicitement (règle CORS). Sans elle, chaque envoi échoue côté navigateur alors que l'API répond normalement.
+Les pièces (identité, permis, photos de véhicule) partent **directement du navigateur vers le stockage S3** avec une autorisation signée par l'API : elles ne passent ni par le relais ni par l'API. Le navigateur n'accepte cet envoi que si le bucket l'autorise explicitement (règle CORS). Sans elle, le navigateur considère chaque envoi comme échoué (il refuse de lire la réponse du stockage) et l'écran affiche « L'envoi du fichier a échoué », alors que l'API répond normalement ; le fichier, lui, atteint tout de même le bucket et y reste orphelin (sans conséquence, mais inutile : à purger si la règle a manqué longtemps).
 
 À appliquer sur le bucket `S3_BUCKET` (exemple S3 / compatible ; remplacer l'origine par `https://<WEB_DOMAIN>`) :
 ```json
