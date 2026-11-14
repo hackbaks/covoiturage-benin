@@ -54,7 +54,8 @@ describe('Destination d’une notification', () => {
   it('suit les cas du mobile, vers des pages web qui existent', () => {
     const cases: [Record<string, unknown>, string | null][] = [
       [{ type: 'REVIEW_REQUEST', bookingId: 'b' }, '/app/avis/b'],
-      [{ type: 'TRIP_CANCELLED', bookingId: 'b' }, '/app/reservation/b'],
+      [{ type: 'TRIP_CANCELLED', bookingId: 'b' }, '/app/remplacement/b'],
+      [{ type: 'REPLACEMENT_OFFERED', bookingId: 'b' }, '/app/remplacement/b'],
       [{ type: 'TRIP_CANCELLED', tripId: 't' }, '/app/conduire/trajet/t'],
       [{ type: 'BOOKING_REQUESTED', tripId: 't' }, '/app/conduire/trajet/t'],
       [{ type: 'PAYMENT_FAILED', bookingId: 'b' }, '/app/paiement/b'],

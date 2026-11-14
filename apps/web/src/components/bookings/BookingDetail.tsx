@@ -93,7 +93,12 @@ export function BookingDetail({ id }: { id: string }) {
               {b.status === 'PENDING' ? (
                 <Banner tone="warn">En attente de la réponse du conducteur{b.expiresAt ? ` (au plus tard le ${formatDateTime(b.expiresAt)})` : ''}. Sans réponse, la demande expire et tu es remboursé(e).</Banner>
               ) : null}
-              {b.trip.status === 'CANCELLED' && b.status === 'CANCELLED' ? <Banner>Le conducteur a annulé ce trajet.</Banner> : null}
+              {b.trip.status === 'CANCELLED' && b.status === 'CANCELLED' ? (
+                <>
+                  <Banner>Le conducteur a annulé ce trajet.</Banner>
+                  <ButtonLink href={`/app/remplacement/${b.id}`} title="Voir les trajets de remplacement" />
+                </>
+              ) : null}
 
               <Card as="section">
                 <H2>Détails</H2>
