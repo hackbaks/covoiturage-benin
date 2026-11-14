@@ -9,7 +9,9 @@ const STATUS_MESSAGES: Record<number, string> = {
   404: "Cet élément n'existe plus.",
   409: "Cette action n'est plus possible.",
   429: 'Trop de tentatives. Patientez un instant.',
+  502: 'Le serveur est injoignable. Vérifie ta connexion puis réessaie.',
   503: 'Le service est momentanément indisponible.',
+  504: 'Le serveur met trop de temps à répondre. Réessaie.',
 };
 
 const FALLBACK = 'Une erreur est survenue. Réessayez dans un instant.';

@@ -128,6 +128,8 @@ export function BookingDetail({ id }: { id: string }) {
               {b.status === 'ACCEPTED' && ['SCHEDULED', 'IN_PROGRESS'].includes(b.trip.status) ? (
                 <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share(b.tripId)} />
               ) : null}
+
+              {upcoming && ['AWAITING_PAYMENT', 'PENDING', 'ACCEPTED'].includes(b.status) ? <ButtonLink href={`/app/annulation/${b.id}`} title="Annuler la réservation" variant="danger" /> : null}
             </>
           );
         }}
