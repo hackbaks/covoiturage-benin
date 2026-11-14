@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/AppShell';
+import { OnboardingGate } from '@/components/onboarding/OnboardingGate';
 import { Providers } from '@/components/Providers';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/session';
 
@@ -16,7 +17,9 @@ export default async function ConnectedLayout({ children }: { children: ReactNod
   if (!jar.get(ACCESS_COOKIE) && !jar.get(REFRESH_COOKIE)) redirect('/app/connexion');
   return (
     <Providers>
-      <AppShell>{children}</AppShell>
+      <AppShell>
+        <OnboardingGate>{children}</OnboardingGate>
+      </AppShell>
     </Providers>
   );
 }
