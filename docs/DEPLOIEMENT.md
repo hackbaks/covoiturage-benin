@@ -27,6 +27,27 @@ Retour arrière : remettre l'ancien `TAG`. Une migration déjà appliquée n'est
 - Journaux JSON (pino) sur la sortie standard : `docker compose logs -f api`. Les numéros et codes OTP n'y figurent pas.
 - Le suivi d'erreurs (Sentry ou équivalent) **n'est pas intégré** : à brancher une fois l'outil choisi.
 
+## Envoi des pièces depuis la PWA (CORS du stockage)
+Les pièces (identité, permis, photos de véhicule) partent **directement du navigateur vers le stockage S3** avec une autorisation signée par l'API : elles ne passent ni par le relais ni par l'API. Le navigateur n'accepte cet envoi que si le bucket l'autorise explicitement (règle CORS). Sans elle, chaque envoi échoue côté navigateur alors que l'API répond normalement.
+
+À appliquer sur le bucket `S3_BUCKET` (exemple S3 / compatible ; remplacer l'origine par `https://<WEB_DOMAIN>`) :
+```json
+[
+  {
+    "AllowedOrigins": ["https://app.exemple.bj"],
+    "AllowedMethods": ["POST"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3000
+  }
+]
+```
+- Une seule origine, jamais `*` : le bucket est privé, mais un envoi autorisé depuis n'importe quel site n'est pas souhaitable.
+- `POST` seulement : l'autorisation signée est un formulaire `POST` ; aucune lecture directe n'est ouverte (les pièces sont lues par URL signée de courte durée).
+- Avec MinIO (préproduction) : `mc admin config set <alias> api cors_allow_origin="https://app.exemple.bj"` puis redémarrer.
+- Vérifier après application : depuis le navigateur, ajouter une pièce dans « Devenir conducteur » ; en cas d'échec la console affiche « blocked by CORS policy ».
+- Le site n'envoie pas d'en-tête `Content-Security-Policy` : aucune directive `connect-src` n'est à ajouter. Si une CSP est introduite plus tard, y autoriser le domaine du stockage.
+
 ## Textes juridiques
 L'application affiche les conditions d'utilisation, la politique de confidentialité et la charte du conducteur, et **enregistre l'acceptation de chaque version** (table `LegalAcceptance`). Sans acceptation de la version en vigueur, l'API refuse la réservation, le passage en mode conducteur et la publication de trajets.
 - Les textes sont dans `apps/api/src/legal/legal.constants.ts` ; ce sont des **projets**. Après validation par l'avocat : corriger les passages entre crochets, **changer le numéro de version** (tout le monde devra réaccepter), puis mettre `LEGAL_TEXTS_VALIDATED=true`.
