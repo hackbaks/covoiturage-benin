@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button, TextField } from '@/components/ui/controls';
+import { Button, ButtonLink, TextField } from '@/components/ui/controls';
 import { CheckRow } from '@/components/ui/CheckRow';
 import { FilePicker } from '@/components/ui/FilePicker';
 import { QueryView } from '@/components/ui/QueryView';
@@ -149,6 +149,7 @@ export function DriverApply() {
                   </Body>
                 </Card>
               ))}
+              <ButtonLink href="/app/conduire/vehicules/nouveau" title="Ajouter un véhicule" variant="secondary" />
               <Body small muted>
                 Les documents sont stockés de façon privée et vus uniquement par l’équipe de vérification.
               </Body>

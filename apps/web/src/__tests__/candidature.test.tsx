@@ -93,6 +93,10 @@ describe('Mon dossier', () => {
     expect(html).toContain('AB 1234 · 3 place(s) passagers');
   });
 
+  it('propose d’ajouter un véhicule', () => {
+    expect(render(profile())).toContain('href="/app/conduire/vehicules/nouveau"');
+  });
+
   it('la page se rend', () => {
     expect(DriverApplyPage()).toBeTruthy();
   });
