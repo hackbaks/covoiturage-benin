@@ -24,6 +24,7 @@ describe('Liens du profil', () => {
   it('donne accès aux transactions et à la vérification d’identité', () => {
     expect(html()).toContain('href="/app/transactions"');
     expect(html()).toContain('href="/app/identite"');
+    expect(html()).toContain('href="/app/notifications"');
     expect(html()).toContain('Vérifier mon identité');
   });
 });
