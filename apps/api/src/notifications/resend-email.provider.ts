@@ -11,9 +11,11 @@ const TIMEOUT_MS = 10_000;
  * livraison (voir NotificationsService.deliver). Ni l'adresse du destinataire ni le corps de la réponse ne sont journalisés
  * (seulement le code HTTP et l'adresse masquée).
  *
- * CONTRAT À VÉRIFIER AVEC LA DOCUMENTATION RESEND avant la mise en production : ce connecteur a été écrit sans accès à la
- * documentation (POST /emails, en-tête Authorization: Bearer, corps { from, to[], subject, text }). Le domaine d'expédition
- * (EMAIL_FROM) doit être vérifié chez Resend, sinon l'envoi est refusé.
+ * Contrat relu dans la documentation Resend (api-reference : send-email, introduction, errors) :
+ * - POST https://api.resend.com/emails, `Authorization: Bearer re_…`, corps { from, to[], subject, text } ;
+ * - `User-Agent` OBLIGATOIRE (sans lui : 403) ;
+ * - `Idempotency-Key` (1 à 256 caractères, valable 24 h) : un réessai ne duplique pas l'e-mail ;
+ * - 200 = succès ; 429 = limite de 10 requêtes/s par équipe ; 403 « domaine non vérifié » si EMAIL_FROM n'est pas d'un domaine vérifié.
  */
 export class ResendEmailProvider extends EmailProvider {
   readonly name = 'resend';
@@ -28,13 +30,19 @@ export class ResendEmailProvider extends EmailProvider {
     super();
   }
 
-  async send(to: string, subject: string, text: string): Promise<void> {
+  async send(to: string, subject: string, text: string, idempotencyKey?: string): Promise<void> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
       const res = await this.doFetch(RESEND_URL, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json',
+          'User-Agent': 'covoiturage-benin-api',
+          // Valide : 1 à 256 caractères. Au-delà, on n'envoie pas d'en-tête plutôt que de faire refuser l'e-mail.
+          ...(idempotencyKey && idempotencyKey.length <= 256 ? { 'Idempotency-Key': idempotencyKey } : {}),
+        },
         body: JSON.stringify({ from: this.from, to: [to], subject, text }),
         signal: controller.signal,
       });

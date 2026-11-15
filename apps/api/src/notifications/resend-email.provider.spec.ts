@@ -12,7 +12,18 @@ describe('ResendEmailProvider', () => {
     expect(url).toBe(RESEND_URL);
     expect(init.method).toBe('POST');
     expect(init.headers.Authorization).toBe('Bearer re_cle');
+    expect(init.headers['User-Agent']).toBeTruthy(); // exigé par Resend (403 sinon)
+    expect(init.headers['Idempotency-Key']).toBeUndefined();
     expect(JSON.parse(init.body)).toEqual({ from: 'Covoiturage <no-reply@covoiturage.bj>', to: ['awa@exemple.bj'], subject: 'Réservation acceptée', text: 'Koffi a accepté.' });
+  });
+
+  it('transmet la clé d’idempotence pour qu’un réessai ne duplique pas l’e-mail', async () => {
+    const fetchMock = jest.fn((_url: string, _init: { headers: Record<string, string> }) => ok());
+    const provider = new ResendEmailProvider('k', 'a@b.bj', fetchMock as never);
+    await provider.send('x@y.bj', 's', 't', 'notification-abc');
+    expect(fetchMock.mock.calls[0][1].headers['Idempotency-Key']).toBe('notification-abc');
+    await provider.send('x@y.bj', 's', 't', 'x'.repeat(257)); // trop longue : omise plutôt que refusée
+    expect(fetchMock.mock.calls[1][1].headers['Idempotency-Key']).toBeUndefined();
   });
 
   it('lève une erreur sur un refus, sans révéler l’adresse ni la clé', async () => {
