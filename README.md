@@ -1,6 +1,6 @@
 # Covoiturage Bénin
 
-Plateforme mobile (Android/iOS) et web de **partage de trajets** au Bénin. Un conducteur publie un trajet qu'il devait déjà effectuer et indique ses places libres ; un passager réserve une place et participe aux frais. Ce n'est pas un service de taxi/VTC.
+Plateforme mobile (Android/iOS) et web (application installable PWA) de **partage de trajets** au Bénin. Un conducteur publie un trajet qu'il devait déjà effectuer et indique ses places libres ; un passager réserve une place et la paie dans l'application (prix fixé par le conducteur, commission de la plateforme). Ce n'est pas un service de taxi/VTC. Le cadre juridique et financier de ce modèle reste à faire valider par des professionnels (voir [STATE.md](STATE.md) § 5).
 
 Marché de départ : trajets domicile-travail **Porto-Novo ↔ Cotonou**.
 
@@ -31,6 +31,7 @@ React Native (Expo) · NestJS · PostgreSQL + PostGIS · Redis/BullMQ · Socket.
 apps/api      NestJS
 apps/admin    Next.js (back-office)
 apps/mobile   React Native (Expo)
+apps/web      Next.js : site public et application web installable (PWA, routes /app)
 packages/     types partagés, spec OpenAPI
 infra/        Docker, CI, scripts
 docs/
@@ -42,8 +43,8 @@ pnpm install
 cp .env.example apps/api/.env      # puis adapter les secrets
 pnpm infra:up                      # PostgreSQL/PostGIS (port 5433), Redis, MinIO, Mailpit
 pnpm --filter @covoiturage/api prisma:deploy
-pnpm dev                           # API :3000, back-office :3001 (voir apps/admin/README.md)
-cd apps/mobile && npm install && npx expo start
+pnpm dev                           # API :3000, back-office :3001, site et PWA :3002 (voir apps/admin/README.md)
+cd apps/mobile && npm install && npx expo start      # ou, sans Expo : la PWA sur http://localhost:3002/app
 ```
 Documentation de l'API : http://localhost:3000/api/docs (hors production).
 
@@ -61,6 +62,7 @@ Documentation de l'API : http://localhost:3000/api/docs (hors production).
 | 9. Dossier hors informatique (juridique, données, assurance, finances, pilote) : lettres, documents 10 à 17, plan de lancement | Rédigé, à faire valider par des professionnels — [docs/gestion](docs/gestion/README.md) |
 | 10. Acceptation horodatée des conditions, de la confidentialité et de la charte (API et application) | Terminée — textes provisoires, validation juridique requise |
 | 11. Design system unique (fusion des trois spécifications, référence Omarchy mode clair) appliqué au back-office et à l'application mobile, avec configuration Claude Code | Terminé — [docs/design-system](docs/design-system/DESIGN_SYSTEM.md), [packages/design-system](packages/design-system/README.md), [.claude](.claude/README.md) |
+| 12. Application web installable (PWA) : tous les écrans du mobile, relais sécurisé vers l'API, hors-ligne, image Docker | Écrans terminés et testés (579 tests) ; jamais essayée contre la vraie API ni sur un téléphone — [STATE.md](STATE.md) § 2.6 |
 
 ### Créer le premier super-administrateur
 ```bash
@@ -70,5 +72,5 @@ Le compte se connecte ensuite par OTP. Les administrateurs doivent se reconnecte
 
 ### Points à valider avant la production
 - Les **numéros d'urgence** par défaut (117, 118, 112) sont modifiables dans le back-office : à vérifier auprès des autorités.
-- Le **barème de participation** et les **seuils anti-abus** sont des valeurs de départ, à fixer après validation du cadre de partage de frais.
+- La **commission** (10 % à la charge du conducteur par défaut), la politique d'annulation et les **seuils anti-abus** sont des valeurs de départ, à fixer après validation du cadre juridique et financier.
 - Les paramètres sont mis en cache 60 s par instance de l'API : un changement peut mettre jusqu'à une minute à se propager.
