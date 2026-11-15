@@ -1,16 +1,31 @@
-# HTTPS automatique (Let's Encrypt). Seuls Caddy expose des ports ; API, back-office et site/PWA restent sur le réseau interne.
+# HTTPS automatique (Let's Encrypt). Seul Caddy expose des ports ; API, back-office et site/PWA restent sur le réseau interne.
+# En-têtes communs : HSTS (le navigateur ne repasse plus jamais en http), pas de détection de type, pas d'affichage dans un cadre
+# d'un autre site, aucune fuite d'adresse complète vers d'autres sites, version du serveur masquée.
+(securite) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
 {$API_DOMAIN} {
+	import securite
 	encode gzip
 	# Socket.IO (chat) passe par le même reverse proxy ; les en-têtes X-Forwarded-For sont ajoutés par Caddy.
 	reverse_proxy api:3000
 }
 
 {$ADMIN_DOMAIN} {
+	import securite
 	encode gzip
 	reverse_proxy admin:3001
 }
 
 {$WEB_DOMAIN} {
+	import securite
 	encode gzip
 	reverse_proxy web:3002
 }
