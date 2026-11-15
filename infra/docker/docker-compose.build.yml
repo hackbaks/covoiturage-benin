@@ -1,0 +1,11 @@
+# Surcharge : construire les images SUR LE SERVEUR depuis ce dépôt, au lieu de les télécharger du registre (GHCR).
+# Utile sans GitHub Actions (quota épuisé) ou pour un premier essai. Utilisé par `infra/scripts/deploy.sh --build`.
+#   docker compose -f docker-compose.prod.yml -f docker-compose.build.yml --env-file prod.env build
+# Compter plusieurs minutes et ~2 Go de disque par construction ; préférer les images publiées dès que la CI est disponible.
+services:
+  api:
+    build: { context: ../.., dockerfile: apps/api/Dockerfile }
+  admin:
+    build: { context: ../.., dockerfile: apps/admin/Dockerfile }
+  web:
+    build: { context: ../.., dockerfile: apps/web/Dockerfile }

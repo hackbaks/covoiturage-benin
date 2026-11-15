@@ -112,7 +112,7 @@ export class NotificationsService {
       const message = render(n.type, payload);
 
       if (n.channel === 'EMAIL') {
-        if (prefs.allowEmail && user.email && this.email) await this.email.send(user.email, message.title, message.body);
+        if (prefs.allowEmail && user.email && this.email) await this.email.send(user.email, message.title, message.body, `notification-${n.id}`);
         return this.mark(n.id, 'SENT');
       }
       if (n.channel === 'IN_APP') return this.mark(n.id, 'SENT');

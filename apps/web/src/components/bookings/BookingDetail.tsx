@@ -93,7 +93,12 @@ export function BookingDetail({ id }: { id: string }) {
               {b.status === 'PENDING' ? (
                 <Banner tone="warn">En attente de la réponse du conducteur{b.expiresAt ? ` (au plus tard le ${formatDateTime(b.expiresAt)})` : ''}. Sans réponse, la demande expire et tu es remboursé(e).</Banner>
               ) : null}
-              {b.trip.status === 'CANCELLED' && b.status === 'CANCELLED' ? <Banner>Le conducteur a annulé ce trajet.</Banner> : null}
+              {b.trip.status === 'CANCELLED' && b.status === 'CANCELLED' ? (
+                <>
+                  <Banner>Le conducteur a annulé ce trajet.</Banner>
+                  <ButtonLink href={`/app/remplacement/${b.id}`} title="Voir les trajets de remplacement" />
+                </>
+              ) : null}
 
               <Card as="section">
                 <H2>Détails</H2>
@@ -121,6 +126,7 @@ export function BookingDetail({ id }: { id: string }) {
               </Card>
 
               {(b.status === 'PENDING' || b.status === 'ACCEPTED') && upcoming ? <SeatsEditor b={b} /> : null}
+              {b.status === 'PENDING' || b.status === 'ACCEPTED' ? <ButtonLink href={`/app/messages/${b.id}`} title="Messages avec le conducteur" /> : null}
               {b.completedAt && !b.reviewGiven ? <ButtonLink href={`/app/avis/${b.id}`} title="Évaluer ce trajet" /> : null}
               {b.reviewGiven ? (
                 <Body muted small>
@@ -129,10 +135,16 @@ export function BookingDetail({ id }: { id: string }) {
               ) : null}
 
               {b.status === 'ACCEPTED' && ['SCHEDULED', 'IN_PROGRESS'].includes(b.trip.status) ? (
-                <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share(b.tripId)} />
+                <>
+                  <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share(b.tripId)} />
+                  <ButtonLink href={`/app/urgence?tripId=${b.tripId}`} title="🆘 Urgence" variant="danger" />
+                </>
               ) : null}
 
               {upcoming && ['AWAITING_PAYMENT', 'PENDING', 'ACCEPTED'].includes(b.status) ? <ButtonLink href={`/app/annulation/${b.id}`} title="Annuler la réservation" variant="danger" /> : null}
+
+              {b.status === 'ACCEPTED' || b.completedAt ? <ButtonLink href={`/app/incidents/nouveau?bookingId=${b.id}&tripId=${b.tripId}`} title="Signaler un incident" variant="secondary" /> : null}
+              <ButtonLink href={`/app/signaler?bookingId=${b.id}&tripId=${b.tripId}&targetId=${b.driver.id}`} title="Signaler une personne" variant="secondary" />
             </>
           );
         }}

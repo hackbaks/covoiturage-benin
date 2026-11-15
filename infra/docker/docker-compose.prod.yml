@@ -3,6 +3,12 @@
 #   docker compose -f infra/docker/docker-compose.prod.yml --env-file infra/docker/prod.env up -d
 # Les images sont publiées par le workflow « Publication » (GHCR). Les secrets ne sont JAMAIS dans le dépôt.
 name: covoiturage
+
+# Journaux limités : sans cela le disque du serveur finit par se remplir.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
 services:
   caddy:
     image: caddy:2
@@ -15,7 +21,11 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
-    depends_on: [api, admin, web]
+    depends_on:
+      api: { condition: service_healthy }
+      admin: { condition: service_healthy }
+      web: { condition: service_healthy }
+    logging: *logging
 
   api:
     image: ${REGISTRY:?}/covoiturage-api:${TAG:-latest}
@@ -28,8 +38,10 @@ services:
       REDIS_URL: redis://redis:6379
     depends_on:
       postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
     stop_grace_period: 30s
+    logging: *logging
 
   # Applique les migrations avant le démarrage de l'API (idempotent).
   migrate:
@@ -40,6 +52,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     restart: "no"
+    logging: *logging
 
   admin:
     image: ${REGISTRY:?}/covoiturage-admin:${TAG:-latest}
@@ -48,7 +61,9 @@ services:
       NODE_ENV: production
       API_URL: http://api:3000/api/v1
       TRUSTED_PROXY_HOPS: "1"
-    depends_on: [api]
+    depends_on:
+      api: { condition: service_healthy }
+    logging: *logging
 
   # Site public et application web installable (PWA). Le navigateur ne parle jamais à l'API : ce serveur relaie les appels avec des cookies httpOnly.
   web:
@@ -57,7 +72,9 @@ services:
     environment:
       NODE_ENV: production
       API_URL: http://api:3000/api/v1
-    depends_on: [api]
+    depends_on:
+      api: { condition: service_healthy }
+    logging: *logging
 
   postgres:
     image: postgis/postgis:16-3.4
@@ -73,12 +90,18 @@ services:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       retries: 10
+    logging: *logging
 
   redis:
     image: redis:7-alpine
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+    logging: *logging
 
 volumes:
   pgdata:
