@@ -4,8 +4,53 @@ on:
   push:
     branches: [main, develop]
 
+# Une poussée plus récente annule l'exécution précédente de la même branche (les minutes d'Actions sont comptées).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Décide quoi exécuter d'après les fichiers modifiés : une PR qui ne touche que apps/web ne reconstruit pas l'API ni l'application
+  # mobile. Sur main, tout tourne toujours (aucun filtre). Un job ignoré compte comme réussi pour les règles de protection de branche.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      node: ${{ steps.f.outputs.node }}
+      mobile: ${{ steps.f.outputs.mobile }}
+      dockerfiles: ${{ steps.f.outputs.dockerfiles }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: f
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            files=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          else
+            files="ALL"
+          fi
+          echo "Fichiers modifiés :"; echo "$files"
+          any() { echo "$files" | grep -Eq "$1"; }
+          shared='^(packages/|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|turbo\.json|\.github/workflows/ci\.yml)'
+          api=false; admin=false; web=false; mobile=false
+          if [ "$files" = "ALL" ] || any "$shared" || any '^apps/api/'; then api=true; fi
+          if [ "$files" = "ALL" ] || any "$shared" || any '^apps/admin/'; then admin=true; fi
+          if [ "$files" = "ALL" ] || any "$shared" || any '^apps/web/'; then web=true; fi
+          if [ "$files" = "ALL" ] || any '^(apps/mobile/|packages/design-system/|\.github/workflows/ci\.yml)'; then mobile=true; fi
+          node=false
+          if [ "$api" = true ] || [ "$admin" = true ] || [ "$web" = true ]; then node=true; fi
+          list=""
+          [ "$api" = true ] && list="$list\"apps/api/Dockerfile\","
+          [ "$admin" = true ] && list="$list\"apps/admin/Dockerfile\","
+          [ "$web" = true ] && list="$list\"apps/web/Dockerfile\","
+          echo "node=$node" >> "$GITHUB_OUTPUT"
+          echo "mobile=$mobile" >> "$GITHUB_OUTPUT"
+          echo "dockerfiles=[${list%,}]" >> "$GITHUB_OUTPUT"
+
   node:
+    needs: changes
+    if: needs.changes.outputs.node == 'true'
     runs-on: ubuntu-latest
     env:
       RUN_DB_TESTS: '1'
@@ -31,6 +76,8 @@ jobs:
       - run: pnpm build
 
   mobile:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -45,10 +92,12 @@ jobs:
 
   # Vérifie que les images se construisent (sans les publier) : une régression de Dockerfile est détectée avant la version.
   docker:
+    needs: changes
+    if: needs.changes.outputs.dockerfiles != '[]'
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        dockerfile: [apps/api/Dockerfile, apps/admin/Dockerfile, apps/web/Dockerfile]
+        dockerfile: ${{ fromJSON(needs.changes.outputs.dockerfiles) }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
