@@ -68,6 +68,7 @@ export function ProfileView() {
         </Row>
       </Card>
 
+      <ButtonLink href="/app/transactions" title="Transactions" variant="secondary" />
       <ButtonLink href="/app/profil/modifier" title="Modifier mon profil" variant="secondary" />
       <ButtonLink href="/app/legal/TERMS" title="Conditions d’utilisation" variant="secondary" />
       <ButtonLink href="/app/legal/PRIVACY" title="Politique de confidentialité" variant="secondary" />
