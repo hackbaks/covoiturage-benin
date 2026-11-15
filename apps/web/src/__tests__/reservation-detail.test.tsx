@@ -88,6 +88,7 @@ describe('Détail d’une réservation', () => {
   it('trajet annulé par le conducteur', () => {
     const html = render(booking({ status: 'CANCELLED', trip: { ...booking().trip, status: 'CANCELLED' } }));
     expect(html).toContain('Le conducteur a annulé ce trajet.');
+    expect(html).toContain('href="/app/remplacement/b1"');
     expect(html).not.toContain('Modifier le nombre de places');
   });
 
