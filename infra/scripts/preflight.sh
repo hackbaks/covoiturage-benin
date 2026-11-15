@@ -65,15 +65,26 @@ esac
 
 # --- Paiement -------------------------------------------------------------------------------------------------------------------
 case "$(v PAYMENT_PROVIDER)" in
-  mtn | moov | orange) warn "PAYMENT_PROVIDER=$(v PAYMENT_PROVIDER) : ce connecteur n'est pas encore écrit, l'API refusera de démarrer (docs/PAIEMENTS.md)" ;;
+  fedapay)
+    need FEDAPAY_SECRET_KEY; need FEDAPAY_WEBHOOK_SECRET
+    case "$(v FEDAPAY_ENV)" in
+      live) ;;
+      sandbox | '')
+        if is_true ALLOW_SIMULATED_PAYMENTS; then warn "FEDAPAY EN SANDBOX : aucun argent réel ne circule. Préproduction uniquement, ne pas ouvrir au public."
+        else err "FEDAPAY_ENV est « sandbox » : interdit en production (préproduction : ALLOW_SIMULATED_PAYMENTS=true ; réel : FEDAPAY_ENV=live)"; fi ;;
+      *) err "FEDAPAY_ENV inconnu : « $(v FEDAPAY_ENV) » (sandbox ou live)" ;;
+    esac
+    [ -z "$(v API_DOMAIN)" ] || warn "Webhook à déclarer chez FedaPay : https://$(v API_DOMAIN)/api/v1/payments/webhooks/fedapay (événements transaction.*) ; son secret « wh_… » va dans FEDAPAY_WEBHOOK_SECRET"
+    ;;
+  mtn | moov | orange) err "PAYMENT_PROVIDER=$(v PAYMENT_PROVIDER) : ce connecteur n'existe pas, l'API refuse de démarrer (utiliser fedapay)" ;;
   stub | '')
     if is_true ALLOW_SIMULATED_PAYMENTS; then
       warn "PAIEMENTS SIMULÉS : aucun argent réel ne circule. Préproduction uniquement, ne pas ouvrir au public."
     else
-      err "PAYMENT_PROVIDER est « stub » ou absent : interdit en production. Préproduction : mettre ALLOW_SIMULATED_PAYMENTS=true ; production réelle : il faut un connecteur Mobile Money (docs/PAIEMENTS.md)"
+      err "PAYMENT_PROVIDER est « stub » ou absent : interdit en production. Préproduction : ALLOW_SIMULATED_PAYMENTS=true ; production réelle : PAYMENT_PROVIDER=fedapay avec FEDAPAY_ENV=live"
     fi
     ;;
-  *) err "PAYMENT_PROVIDER inconnu : « $(v PAYMENT_PROVIDER) » (stub, mtn, moov ou orange)" ;;
+  *) err "PAYMENT_PROVIDER inconnu : « $(v PAYMENT_PROVIDER) » (fedapay ou stub)" ;;
 esac
 
 # --- Textes juridiques ----------------------------------------------------------------------------------------------------------

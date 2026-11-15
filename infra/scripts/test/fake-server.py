@@ -16,7 +16,10 @@ class H(BaseHTTPRequestHandler):
         if p == '/sw.js': return self._send(200, {'Cache-Control': 'public, max-age=3600' if 'swcache' in BROKEN else 'no-cache, no-store, must-revalidate'})
         if p == '/app': return self._send(307, {'Location': '/app/connexion'})
         self._send(GET.get(p, 404))
-    def do_POST(self): self._send(403)
+    def do_POST(self):
+        p = self.path.split('?')[0]
+        if p == '/api/v1/payments/webhooks/fedapay': return self._send(200 if 'webhookopen' in BROKEN else 400)
+        self._send(403)
 class Quick(HTTPServer):
     def server_bind(self):  # évite la résolution DNS inverse de getfqdn(), lente sans réseau
         import socketserver

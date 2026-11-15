@@ -36,6 +36,11 @@ check_refuse "SMS en http refusé" 's#^SMS_API_URL=.*#SMS_API_URL=http://sms.exa
 check_refuse "cartes stub refusées" 's/^MAPS_PROVIDER=.*/MAPS_PROVIDER=stub/' "MAPS_PROVIDER"
 check_refuse "push console refusé" 's/^PUSH_PROVIDER=.*/PUSH_PROVIDER=console/' "PUSH_PROVIDER"
 check_refuse "paiement simulé refusé sans drapeau" 's/^PAYMENT_PROVIDER=.*/PAYMENT_PROVIDER=stub/' "ALLOW_SIMULATED_PAYMENTS=true"
+check_refuse "FedaPay sans clé secrète refusé" 's/^FEDAPAY_SECRET_KEY=.*/FEDAPAY_SECRET_KEY=/' "FEDAPAY_SECRET_KEY est vide"
+check_refuse "FedaPay sans secret de webhook refusé" 's/^FEDAPAY_WEBHOOK_SECRET=.*/FEDAPAY_WEBHOOK_SECRET=/' "FEDAPAY_WEBHOOK_SECRET est vide"
+check_refuse "FedaPay sandbox refusé en production" 's/^FEDAPAY_ENV=.*/FEDAPAY_ENV=sandbox/' "sandbox » : interdit en production"
+check_refuse "environnement FedaPay inconnu refusé" 's/^FEDAPAY_ENV=.*/FEDAPAY_ENV=demo/' "FEDAPAY_ENV inconnu"
+check_refuse "connecteur mtn inexistant refusé" 's/^PAYMENT_PROVIDER=.*/PAYMENT_PROVIDER=mtn/' "ce connecteur n'existe pas"
 check_refuse "paiement absent refusé" '/^PAYMENT_PROVIDER=/d' "stub » ou absent"
 check_refuse "fournisseur de paiement inconnu refusé" 's/^PAYMENT_PROVIDER=.*/PAYMENT_PROVIDER=paypal/' "PAYMENT_PROVIDER inconnu"
 check_refuse "textes juridiques non validés refusés" 's/^LEGAL_TEXTS_VALIDATED=.*/LEGAL_TEXTS_VALIDATED=false/' "Textes juridiques non validés"
@@ -73,7 +78,7 @@ start_server ""
 out="$(smoke)"; code=$?
 [ "$code" -eq 0 ] && ok "déploiement sain : toutes les vérifications passent" || { ko "déploiement sain refusé"; echo "$out"; }
 stop_server
-for broken in "/api/v1/health/ready:santé de l'API en panne" "/hors-ligne:site en panne" "/manifest.webmanifest:manifeste absent" "swcache:service worker mis en cache"; do
+for broken in "webhookopen:webhook de paiement ouvert à tous" "/api/v1/health/ready:santé de l'API en panne" "/hors-ligne:site en panne" "/manifest.webmanifest:manifeste absent" "swcache:service worker mis en cache"; do
   start_server "${broken%%:*}"
   out="$(smoke)"; code=$?
   { [ "$code" -eq 1 ] && printf '%s' "$out" | grep -q "FAIL"; } && ok "détecte : ${broken#*:}" || ko "ne détecte pas : ${broken#*:} (code=$code)"

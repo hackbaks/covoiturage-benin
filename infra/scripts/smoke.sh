@@ -22,6 +22,8 @@ retry "santé : base de données et services prêts" "$API_BASE/api/v1/health/re
 expect "vivacité" 200 "$(code "$API_BASE/api/v1/health/live")"
 expect "documentation interactive non exposée en production" "404|403|401" "$(code "$API_BASE/api/docs")"
 expect "route d'administration refuse sans jeton" "401|403" "$(code "$API_BASE/api/v1/admin/users")"
+# Webhook de paiement : sans signature valide il doit refuser (400) ; 404 si FedaPay n'est pas le fournisseur configuré. Jamais 200.
+expect "webhook de paiement refuse une requête non signée" "400|404" "$(code -X POST -H 'Content-Type: application/json' -d '{}' "$API_BASE/api/v1/payments/webhooks/fedapay")"
 
 echo "Back-office  ($ADMIN_BASE)"
 retry "page de connexion" "$ADMIN_BASE/login" 200
