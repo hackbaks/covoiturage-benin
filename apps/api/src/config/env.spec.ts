@@ -14,6 +14,14 @@ describe('validateEnv', () => {
     expect(env.OTP_TTL_SECONDS).toBe(300);
   });
 
+  it('exige la clé et l’expéditeur avec EMAIL_PROVIDER=resend', () => {
+    expect(validateEnv(base).EMAIL_PROVIDER).toBe('console');
+    expect(() => validateEnv({ ...base, EMAIL_PROVIDER: 'resend' })).toThrow('RESEND_API_KEY');
+    expect(() => validateEnv({ ...base, EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_x' })).toThrow('EMAIL_FROM');
+    expect(() => validateEnv({ ...base, EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_x', EMAIL_FROM: 'Covoiturage <no-reply@covoiturage.bj>' })).not.toThrow();
+    expect(() => validateEnv({ ...base, EMAIL_PROVIDER: 'inconnu' })).toThrow();
+  });
+
   it('refuse le fournisseur SMS console en production', () => {
     expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow('interdit en production');
   });
