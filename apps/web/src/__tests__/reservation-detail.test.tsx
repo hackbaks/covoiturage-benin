@@ -88,6 +88,7 @@ describe('Détail d’une réservation', () => {
   it('trajet annulé par le conducteur', () => {
     const html = render(booking({ status: 'CANCELLED', trip: { ...booking().trip, status: 'CANCELLED' } }));
     expect(html).toContain('Le conducteur a annulé ce trajet.');
+    expect(html).toContain('href="/app/remplacement/b1"');
     expect(html).not.toContain('Modifier le nombre de places');
   });
 
@@ -100,5 +101,36 @@ describe('Détail d’une réservation', () => {
   it('transmet l’identifiant de la page', async () => {
     const ui = (await BookingPage({ params: Promise.resolve({ id: 'b9' }) })) as React.ReactElement<{ id: string }>;
     expect(ui.props.id).toBe('b9');
+  });
+});
+
+describe('Signaler un incident', () => {
+  it('proposé pour une réservation acceptée ou terminée, avec la réservation et le trajet', () => {
+    expect(render(booking())).toContain('href="/app/incidents/nouveau?bookingId=b1&amp;tripId=t1"');
+    expect(render(booking({ completedAt: '2026-11-20T08:00:00Z' }))).toContain('Signaler un incident');
+  });
+
+  it('absent pour une demande encore en attente', () => {
+    expect(render(booking({ status: 'PENDING' }))).not.toContain('Signaler un incident');
+  });
+});
+
+describe('Sécurité depuis la réservation', () => {
+  it('signaler le conducteur et accéder à l’urgence', () => {
+    const html = render(booking());
+    expect(html).toContain('href="/app/signaler?bookingId=b1&amp;tripId=t1&amp;targetId=d1"');
+    expect(html).toContain('href="/app/urgence?tripId=t1"');
+  });
+
+  it('pas d’urgence pour une demande en attente', () => {
+    expect(render(booking({ status: 'PENDING' }))).not.toContain('/app/urgence');
+  });
+});
+
+describe('Messages avec le conducteur', () => {
+  it('disponibles pour une demande en attente ou acceptée, pas ensuite', () => {
+    expect(render(booking())).toContain('href="/app/messages/b1"');
+    expect(render(booking({ status: 'PENDING' }))).toContain('Messages avec le conducteur');
+    expect(render(booking({ status: 'CANCELLED' }))).not.toContain('/app/messages/b1');
   });
 });

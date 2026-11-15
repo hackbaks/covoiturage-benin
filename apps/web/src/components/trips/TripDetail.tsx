@@ -49,6 +49,7 @@ export function TripDetail({ id, places }: { id: string; places?: string }) {
               <VehicleBlock vehicle={t.vehicle} />
               <DriverBlock
                 trip={t}
+                reviewsHref={t.driver ? `/app/evaluations/${t.driver.id}` : undefined}
                 summary={{
                   rating: reputation.data?.rating ?? t.driver?.rating,
                   ratingCount: reputation.data?.ratingCount ?? t.driver?.ratingCount ?? 0,

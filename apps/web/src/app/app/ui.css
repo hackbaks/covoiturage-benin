@@ -129,3 +129,13 @@
 
 .ui-photos { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
 .ui-photos__item { display: flex; flex-direction: column; gap: var(--space-1); }
+
+/* Messagerie : bulles carrées (rayon des contrôles), les miens en accent, ceux de l'autre sur la surface */
+.ui-chat { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.ui-chat__msg { align-self: flex-start; max-width: 82%; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); background: var(--color-surface); color: var(--color-text); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.ui-chat__msg--mine { align-self: flex-end; background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+.ui-chat__body { font-size: 1rem; white-space: pre-wrap; }
+.ui-chat__meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: 0.75rem; color: var(--color-text-muted); }
+.ui-chat__msg--mine .ui-chat__meta { color: var(--color-on-accent); justify-content: flex-end; }
+.ui-chat__empty { color: var(--color-text-muted); }
+.ui-chat__composer { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: var(--space-2); padding-block: var(--space-3); background: var(--color-bg); border-top: var(--border-width) solid var(--color-border); }

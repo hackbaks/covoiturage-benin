@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTripTracking } from '@/components/driver/useTripTracking';
-import { Button } from '@/components/ui/controls';
+import { Button, ButtonLink } from '@/components/ui/controls';
 import { Confirm } from '@/components/ui/Confirm';
 import { QueryView } from '@/components/ui/QueryView';
 import { Badge, Banner, Body, Card, H1, H2, Row, Screen } from '@/components/ui/kit';
@@ -113,9 +113,11 @@ export function DriverTripDetail({ id }: { id: string }) {
                             <Button title="Refuser" variant="secondary" onClick={() => ask('Refuser cette demande ?', 'Le passager sera prévenu.', () => rejectBooking(b.id))} />
                           </Row>
                         ) : null}
+                        {b.status === 'PENDING' || b.status === 'ACCEPTED' ? <ButtonLink href={`/app/messages/${b.id}`} title="Messages" variant="secondary" /> : null}
                         {b.status === 'ACCEPTED' && t.status === 'SCHEDULED' ? (
                           <Button title="Passager absent" variant="secondary" onClick={() => ask('Signaler l’absence ?', 'À utiliser si la personne ne s’est pas présentée.', () => markNoShow(b.id))} />
                         ) : null}
+                        <ButtonLink href={`/app/signaler?bookingId=${b.id}&tripId=${t.id}&targetId=${b.passenger.id}`} title="Signaler" variant="secondary" />
                       </Card>
                     ))}
                   </section>
@@ -126,13 +128,16 @@ export function DriverTripDetail({ id }: { id: string }) {
             {t.status === 'SCHEDULED' ? (
               <>
                 <Button title="Démarrer le trajet" onClick={() => ask('Démarrer le trajet ?', 'Les demandes sans réponse expirent. Possible 30 minutes avant le départ.', () => startTrip(id))} />
+                <ButtonLink href={`/app/conduire/trajet/${id}/modifier`} title="Modifier le trajet" variant="secondary" />
                 <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share()} />
+                <ButtonLink href={`/app/conduire/trajet/${id}/annuler`} title="Annuler le trajet" variant="outline" />
               </>
             ) : null}
             {t.status === 'IN_PROGRESS' ? (
               <>
                 <Button title="Terminer le trajet" onClick={() => ask('Terminer le trajet ?', 'Les passagers pourront t’évaluer.', () => completeTrip(id))} />
                 <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share()} />
+                <ButtonLink href={`/app/urgence?tripId=${id}`} title="🆘 Urgence" variant="danger" />
               </>
             ) : null}
 

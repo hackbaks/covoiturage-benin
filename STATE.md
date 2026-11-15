@@ -1,10 +1,10 @@
 # Covoiturage Bénin — État d'avancement
 
-**Dernière mise à jour :** 2026-10-13
+**Dernière mise à jour :** 2026-11-14
 **Branche :** `main`
 **Référence fonctionnelle :** [FEATURES.md](FEATURES.md)
 
-Ce document dit **ce qui existe et a été vérifié**, **ce qui existe mais n'a jamais tourné en vrai**, et **ce qui reste à faire**. Il distingue volontairement « testé automatiquement » de « éprouvé en conditions réelles » : rien n'a encore été exécuté sur un téléphone, dans un navigateur contre l'API, ni avec un vrai opérateur de paiement.
+Ce document dit **ce qui existe et a été vérifié**, **ce qui existe mais n'a jamais tourné en vrai**, et **ce qui reste à faire**. Il distingue volontairement « testé automatiquement » de « éprouvé en conditions réelles » : rien n'a encore été exécuté sur un téléphone, contre la vraie API, ni avec un vrai opérateur de paiement. La PWA (§ 2.6) a été essayée dans un vrai navigateur, mais contre de fausses API.
 
 ---
 
@@ -16,6 +16,7 @@ Ce document dit **ce qui existe et a été vérifié**, **ce qui existe mais n'a
 | Back-office (Next.js 15) | 10 volets de FEATURES.md codés | 146 tests, build réussi (41 routes), `tsc` propre |
 | Application mobile (Expo / React Native) | Écrans des 11 volets codés | 212 tests, `tsc` propre, export Android réussi |
 | Site public (Next.js 15) | Pages W01 à W11 codées | 31 tests, build réussi |
+| **Application web PWA** (`apps/web`, routes `/app`) | Tous les écrans du mobile ont leur équivalent web (40 pages), installable sur téléphone | 579 tests, `tsc`, `eslint` et build de production réussis ; essai dans Chromium contre de fausses API (voir § 2.6) |
 | Design system unique | En place sur admin, mobile et web | 60 tests (parité CSS, contraste AA, non-régression, usage) |
 | Maquette Figma | **Partielle** (fondations, composants, 6 écrans mobiles) | Limites du plan gratuit (3 pages, quota d'appels) |
 | Dossier de gestion (juridique, finance, assurance) | Rédigé pour **l'ancien modèle** | **À refaire** (voir § 5) |
@@ -64,6 +65,23 @@ Chiffres relevés lors de la dernière validation complète sur la base commune 
 | 13 | Incidents et réclamations | Fait | Fait | Fait | Gel automatique des fonds en cas de litige de paiement, échanges avec l'équipe |
 | 14 | Sécurité et fiabilité | Fait | Fait | — | Idempotence, gardes atomiques, journaux en écriture seule, limites de débit, tests de concurrence |
 
+### 2.6 Application web (PWA)
+
+Décision : le front-end passe par une application web installable (PWA), sans Expo. Elle vit dans `apps/web` sous `/app` et reprend les écrans, les textes, les clés de requête et le design du mobile.
+
+- **Écrans** : connexion par code, accueil, recherche, résultats, détail d'un trajet, réservation, paiement, suivi, annulation, avis, reçu, messages, remplacement, profil, identité, transactions (filtres, reçus, export CSV), notifications et préférences, signalements, signaler une personne, personnes bloquées, urgence (SOS), évaluations, textes légaux, première prise de contact ; côté conducteur : onglet Conduire, candidature et pièces, véhicules et photos, proposer, modifier et annuler un trajet, mes trajets, détail d'un trajet (demandes, démarrer, terminer, position), reversements.
+- **Sécurité** : les jetons restent dans des cookies httpOnly (`cb_app_access`, `cb_app_refresh`) ; le navigateur ne parle jamais à l'API, tout passe par le relais `/relais/[...path]` (jeton ajouté côté serveur, renouvellement, routes `admin|auth|docs|health` bloquées, origine contrôlée à l'écriture, 502/504 propres si l'API coupe).
+- **Paiement** : même clé d'idempotence réutilisée après une coupure ou un rechargement (conservée par réservation), nouvelle clé seulement après un échec confirmé.
+- **PWA** : manifeste (couleurs du design system), icônes, service worker (page hors ligne, aucune mise en cache de l'API), image Docker et CI dédiées.
+- **Parité avec le mobile** : les bibliothèques pures sont copiées avec des tests de dérive qui échouent si l'une des deux versions change seule ; des tests vérifient que chaque lien mène à une page qui existe.
+
+**Écarts assumés avec le mobile**
+- Partage de position pendant un trajet : seulement page ouverte au premier plan (une PWA ne suit pas en arrière-plan).
+- Messages : actualisation toutes les 6 s au lieu du temps réel Socket.IO (les jetons illisibles par le JavaScript l'interdisent ; un jeton court dédié serait une décision de sécurité à part).
+- Notifications : centre de notifications dans l'application ; pas de notification push du navigateur (Web Push non faite).
+- Pièces et photos : envoi direct vers le stockage, qui exige une règle CORS (voir `docs/DEPLOIEMENT.md`) ; sans elle le fichier arrive mais le navigateur signale un échec.
+- Export CSV : téléchargé par le navigateur (le mobile le partage).
+
 ### 2.4 Base de données
 
 Migrations `0001` à `0012` appliquées :
@@ -83,6 +101,7 @@ Migrations `0001` à `0012` appliquées :
 | Élément | Pourquoi c'est un risque |
 |---|---|
 | Application mobile | Jamais lancée sur un appareil ni un émulateur. Tests avec API simulée, `tsc` et export Android seulement |
+| Application web PWA | Contrôlée dans Chromium contre de fausses API (connexion, profil, recherche, paiement avec coupure, pièces avec et sans CORS, pages conducteur, messages, urgence) ; **jamais contre la vraie API**, jamais sur un vrai téléphone ni dans Safari iOS (installation sur l'écran d'accueil non essayée) |
 | Back-office et site public | Rendu contrôlé en HTML statique ; aucune capture ni contrôle visuel dans un navigateur ; les modales et aperçus interactifs du back-office ne sont pas exercés |
 | Parcours de paiement | Seul le fournisseur simulé a tourné (un numéro finissant par `0000` échoue). Aucun opérateur réel |
 | Images Docker et déploiement | Jamais construits ni lancés en entier |
@@ -98,7 +117,7 @@ Migrations `0001` à `0012` appliquées :
 1. **Connecteur Mobile Money réel** (Orange Money, MTN MoMo, Moov Money) : contrats, clés, rapprochement de statut (un paiement interrompu passe en échec après 10 minutes sans interroger l'opérateur ; avec un vrai fournisseur il faut interroger le statut sinon un client débité peut rester sans réservation). Voir `docs/PAIEMENTS.md`.
 2. **Revue de sécurité dédiée** du code de paiement, d'identité, de véhicules et d'incidents (non faite). À confier à un relecteur indépendant.
 3. **Refonte du cadre juridique et financier** pour le modèle « prix libre + commission + paiement dans l'application » (voir § 5).
-4. **Essai sur appareil** de l'application mobile et recette des parcours critiques (réserver et payer, annuler, remplacement, urgence).
+4. **Essai sur appareil** de l'application mobile et de la PWA (Android Chrome, Safari iOS) et recette des parcours critiques (réserver et payer, annuler, remplacement, urgence), puis passage de la PWA contre la vraie API.
 5. **Services externes** : agrégateur SMS, prestataire d'e-mail, stockage chiffré réel, comptes de publication Play Store / App Store, noms de domaine, surveillance.
 
 ### 4.2 Fonctionnel
@@ -109,6 +128,7 @@ Migrations `0001` à `0012` appliquées :
 - Export des transactions en PDF : non fait (CSV seulement) ; export CSV mobile partagé en texte.
 - Compatibilité détaillée sur mobile : visible seulement si le trajet a été trouvé via la recherche.
 - Carte intégrée et recherche par carte (mobile, site, admin).
+- PWA : notifications push du navigateur (Web Push), messages en temps réel, suivi de position en arrière-plan et règle CORS du stockage à appliquer ; texte « participation aux frais » du README et des pages publiques à aligner sur le modèle actuel.
 - Formulaire de contact du site public : affiché mais envoi désactivé (aucun endpoint).
 - Site public : recherche et détail sur données de démonstration, car la recherche de l'API exige une connexion ; textes légaux copiés de l'API (à relier à l'API).
 - Trajets récurrents : ne vérifient pas encore que le véhicule est actif.

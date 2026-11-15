@@ -35,6 +35,7 @@ function TripRow({ t, tab, onAction, busy }: { t: DriverTripItem; tab: TripsTab;
       </Body>
       {gross !== null ? <Body small>Revenu brut estimé : {formatXof(gross)} (avant commission)</Body> : null}
       {tab === 'drafts' ? <Button title="Publier" onClick={() => onAction('publish', t)} loading={busy} /> : null}
+      {tab === 'drafts' || (tab === 'upcoming' && t.status === 'SCHEDULED') ? <ButtonLink href={`/app/conduire/trajet/${t.id}/modifier`} title="Modifier" variant="secondary" /> : null}
       {tab === 'upcoming' ? <ButtonLink href={`/app/conduire/trajet/${t.id}`} title="Ouvrir" variant="secondary" /> : null}
       {tab === 'past' && t.status !== 'ARCHIVED' ? <Button title="Archiver" variant="secondary" onClick={() => onAction('archive', t)} loading={busy} /> : null}
       {t.status === 'DRAFT' || t.status === 'SCHEDULED' ? <Button title="Supprimer" variant="danger" onClick={() => onAction('delete', t)} disabled={busy} /> : null}
@@ -82,6 +83,7 @@ export function DriverTrips() {
         value={tab}
         onChange={setTab}
       />
+      <ButtonLink href="/app/conduire/trajets/nouveau" title="Proposer un trajet" />
       {error ? <Banner>{error}</Banner> : null}
 
       {tab === 'past' && payouts.data ? (
@@ -90,6 +92,7 @@ export function DriverTrips() {
           <KeyValue label="Déjà reversé" value={formatXof(payouts.data.paidXof)} strong />
           <KeyValue label="À venir" value={formatXof(payouts.data.upcomingXof)} />
           {payouts.data.frozenXof > 0 ? <KeyValue label="Gelé (litige)" value={formatXof(payouts.data.frozenXof)} /> : null}
+          <ButtonLink href="/app/reversements" title="Voir les reversements" variant="secondary" />
         </Card>
       ) : null}
 

@@ -95,7 +95,7 @@ const render = (t: Trip, list: TripBooking[]) => {
 describe('Trajet côté conducteur', () => {
   it('trajet à venir : places réservées, prix, démarrer et partager', () => {
     const html = render(trip(), []);
-    for (const s of ['Cotonou → Porto-Novo', '2/3 place(s) réservée(s)', 'Demandes et passagers', 'Aucune demande pour l’instant.', 'Démarrer le trajet', 'Partager mon trajet avec un proche']) expect(html).toContain(s);
+    for (const s of ['Cotonou → Porto-Novo', '2/3 place(s) réservée(s)', 'Demandes et passagers', 'Aucune demande pour l’instant.', 'Démarrer le trajet', 'Partager mon trajet avec un proche', 'href="/app/conduire/trajet/t1/modifier"', 'href="/app/conduire/trajet/t1/annuler"']) expect(html).toContain(s);
     expect(html).not.toContain('Terminer le trajet');
   });
 
@@ -115,6 +115,18 @@ describe('Trajet côté conducteur', () => {
     expect(html).toContain('Terminer le trajet');
     expect(html).not.toContain('Démarrer le trajet');
     expect(html).not.toContain('Passager absent');
+  });
+
+  it('messages avec un passager en attente ou accepté', () => {
+    expect(render(trip(), [booking({ status: 'PENDING' })])).toContain('href="/app/messages/b1"');
+    expect(render(trip(), [booking({ status: 'ACCEPTED' })])).toContain('href="/app/messages/b1"');
+    expect(render(trip(), [booking({ status: 'REJECTED' })])).not.toContain('/app/messages/');
+  });
+
+  it('signaler un passager, et urgence pendant le trajet', () => {
+    expect(render(trip(), [booking({ status: 'ACCEPTED' })])).toContain('href="/app/signaler?bookingId=b1&amp;tripId=t1&amp;targetId=p1"');
+    expect(render(trip({ status: 'IN_PROGRESS' }), [])).toContain('href="/app/urgence?tripId=t1"');
+    expect(render(trip(), [])).not.toContain('/app/urgence');
   });
 
   it('trajet terminé ou annulé : aucune action', () => {

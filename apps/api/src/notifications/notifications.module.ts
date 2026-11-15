@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../admin/audit.service';
 import { RolesGuard } from '../auth/roles.guard';
 import { ConsoleEmailProvider, EmailProvider } from './email.provider';
+import { ResendEmailProvider } from './resend-email.provider';
 import { ExpoPushProvider } from './expo-push.provider';
 import { FcmPushProvider, ConsolePushProvider, PushProvider } from './push.provider';
 import { NotificationCenterService } from './notification-center.service';
@@ -15,7 +16,15 @@ import type { Env } from '../config/env';
 @Module({
   controllers: [NotificationsController, NotificationsAdminController],
   providers: [
-    { provide: EmailProvider, useFactory: () => new ConsoleEmailProvider() },
+    {
+      provide: EmailProvider,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): EmailProvider => {
+        if (config.get('EMAIL_PROVIDER', { infer: true }) !== 'resend') return new ConsoleEmailProvider();
+        // La présence de la clé et de l'expéditeur est garantie par la validation de la configuration (config/env.ts).
+        return new ResendEmailProvider(config.get('RESEND_API_KEY', { infer: true }) as string, config.get('EMAIL_FROM', { infer: true }) as string);
+      },
+    },
     NotificationCenterService,
     NotificationsAdminService,
     AuditService,
