@@ -74,6 +74,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # Scripts d'exploitation (déploiement, sauvegarde, contrôle) : testés sans Docker, ~15 s.
+      - run: bash infra/scripts/test/run.sh
 
   mobile:
     needs: changes
