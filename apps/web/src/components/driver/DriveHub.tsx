@@ -66,6 +66,7 @@ export function DriveHub() {
               {d.eligibility.eligible ? <ButtonLink href="/app/conduire/trajets/nouveau" title="Proposer un trajet" /> : <Button title="Proposer un trajet" disabled />}
               <ButtonLink href="/app/conduire/trajets" title="Mes trajets et revenus" variant="secondary" />
               <ButtonLink href="/app/conduire/vehicules" title="Mes véhicules" variant="secondary" />
+              <ButtonLink href="/app/reversements" title="Mes reversements" variant="secondary" />
               {!d.eligibility.eligible ? <Body small muted>La publication est disponible dès que ton dossier est vérifié et complet.</Body> : null}
               {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
 

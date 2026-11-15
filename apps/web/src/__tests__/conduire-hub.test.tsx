@@ -34,7 +34,7 @@ describe('Onglet Conduire', () => {
 
   it('conducteur éligible : dossier, raccourcis, prochains trajets triés, trajets réguliers', () => {
     const html = render(driver(), [trip({ id: 'b', departureAt: '2030-01-02T07:00:00.000Z' }), trip({ id: 'a' }), trip({ id: 'x', status: 'COMPLETED' })], [rule, { ...rule, id: 'r2', active: false }]);
-    for (const s of ['Mon dossier', 'Véhicule vérifié'.length ? 'Vérifié' : '', 'href="/app/conduire/trajets/nouveau"', 'href="/app/conduire/trajets"', 'href="/app/conduire/vehicules"', 'Mes prochains trajets', '1/3 place(s) réservée(s)', 'Trajets réguliers', 'Calavi → Cotonou', 'Arrêter ce trajet régulier']) expect(html).toContain(s);
+    for (const s of ['Mon dossier', 'Véhicule vérifié'.length ? 'Vérifié' : '', 'href="/app/conduire/trajets/nouveau"', 'href="/app/conduire/trajets"', 'href="/app/conduire/vehicules"', 'href="/app/reversements"', 'Mes prochains trajets', '1/3 place(s) réservée(s)', 'Trajets réguliers', 'Calavi → Cotonou', 'Arrêter ce trajet régulier']) expect(html).toContain(s);
     expect(html.indexOf('/app/conduire/trajet/a')).toBeLessThan(html.indexOf('/app/conduire/trajet/b'));
     expect(html).not.toContain('/app/conduire/trajet/x');
     expect(html.match(/Arrêter ce trajet régulier"/g)?.length ?? 0).toBeLessThanOrEqual(1);
