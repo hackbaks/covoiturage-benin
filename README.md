@@ -38,6 +38,8 @@ docs/
 ```
 
 ## Démarrage local
+Guide pas à pas, comptes de démonstration et parcours à essayer : [docs/TESTER_EN_LOCAL.md](docs/TESTER_EN_LOCAL.md).
+
 ```bash
 pnpm install
 cp .env.example apps/api/.env      # puis adapter les secrets
