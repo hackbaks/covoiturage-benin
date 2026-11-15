@@ -33,9 +33,12 @@ const schema = z.object({
   /** Jeton d'accès Expo (sécurité renforcée des notifications), facultatif. */
   EXPO_ACCESS_TOKEN: z.string().optional(),
   FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
-  /** Canal e-mail des notifications. Seul « console » (journalisation, rien n'est expédié) existe : le prestataire reste à choisir (docs/NOTIFICATIONS.md). */
-  EMAIL_PROVIDER: z.enum(['console']).default('console'),
+  /** Canal e-mail des notifications : « console » (journalisation, rien n'est expédié) ou « resend » (docs/NOTIFICATIONS.md). */
+  EMAIL_PROVIDER: z.enum(['console', 'resend']).default('console'),
+  /** Expéditeur, ex. « Covoiturage <no-reply@covoiturage.bj> ». Le domaine doit être vérifié chez Resend. */
   EMAIL_FROM: z.string().optional(),
+  /** Clé d'API Resend (EMAIL_PROVIDER=resend). */
+  RESEND_API_KEY: z.string().optional(),
   /** Désactive les tâches périodiques (tests, scripts d'administration). */
   JOBS_ENABLED: z.preprocess((v) => !(v === false || v === 'false' || v === '0'), z.boolean()).default(true),
   GOOGLE_MAPS_API_KEY: z.string().optional(),
@@ -61,6 +64,9 @@ const schema = z.object({
 }).refine((e) => !(e.NODE_ENV === 'production' && e.SMS_PROVIDER === 'http' && !e.SMS_API_URL?.startsWith('https://')), {
   path: ['SMS_API_URL'],
   message: 'SMS_API_URL doit utiliser https:// en production (le jeton et les codes y transitent)',
+}).refine((e) => e.EMAIL_PROVIDER !== 'resend' || (!!e.RESEND_API_KEY && !!e.EMAIL_FROM), {
+  path: ['RESEND_API_KEY'],
+  message: 'RESEND_API_KEY et EMAIL_FROM sont requis avec EMAIL_PROVIDER=resend',
 }).refine((e) => e.PUSH_PROVIDER !== 'fcm' || !!e.FCM_SERVICE_ACCOUNT_JSON, {
   path: ['FCM_SERVICE_ACCOUNT_JSON'],
   message: 'FCM_SERVICE_ACCOUNT_JSON est requis avec PUSH_PROVIDER=fcm',

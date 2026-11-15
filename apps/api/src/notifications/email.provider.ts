@@ -6,7 +6,8 @@ import { Logger } from '@nestjs/common';
  */
 export abstract class EmailProvider {
   abstract readonly name: string;
-  abstract send(to: string, subject: string, text: string): Promise<void>;
+  /** `idempotencyKey` : un même envoi répété (réessai) ne doit produire qu'un seul e-mail chez le prestataire. */
+  abstract send(to: string, subject: string, text: string, idempotencyKey?: string): Promise<void>;
 }
 
 /** Masque l'adresse pour les journaux : « ab***@domaine.bj ». */
