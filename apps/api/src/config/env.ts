@@ -42,8 +42,12 @@ const schema = z.object({
   /** Désactive les tâches périodiques (tests, scripts d'administration). */
   JOBS_ENABLED: z.preprocess((v) => !(v === false || v === 'false' || v === '0'), z.boolean()).default(true),
   GOOGLE_MAPS_API_KEY: z.string().optional(),
-  /** Connecteur de paiement Mobile Money. « stub » (simulation) est interdit en production ; les connecteurs réels restent à écrire (docs/PAIEMENTS.md). */
-  PAYMENT_PROVIDER: z.enum(['stub', 'mtn', 'moov', 'orange']).default('stub'),
+  /** Connecteur de paiement Mobile Money : « fedapay » (docs/PAIEMENTS.md) ou « stub » (simulation, interdit en production). mtn, moov et orange ne sont pas écrits. */
+  PAYMENT_PROVIDER: z.enum(['stub', 'fedapay', 'mtn', 'moov', 'orange']).default('stub'),
+  /** FedaPay (PAYMENT_PROVIDER=fedapay) : clé secrète du compte, environnement, et secret du point de terminaison de webhook (« wh_… », différent entre test et réel). */
+  FEDAPAY_SECRET_KEY: z.string().optional(),
+  FEDAPAY_ENV: z.enum(['sandbox', 'live']).default('sandbox'),
+  FEDAPAY_WEBHOOK_SECRET: z.string().optional(),
   /** Préproduction uniquement : autorise le fournisseur de paiement simulé en mode production (aucun argent réel ne circule). Ne jamais activer devant de vrais utilisateurs. */
   ALLOW_SIMULATED_PAYMENTS: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).default(false),
   /** Exige l'acceptation des conditions (et de la charte pour les conducteurs). Par défaut : actif en production seulement. */
@@ -64,6 +68,15 @@ const schema = z.object({
 }).refine((e) => !(e.NODE_ENV === 'production' && e.SMS_PROVIDER === 'http' && !e.SMS_API_URL?.startsWith('https://')), {
   path: ['SMS_API_URL'],
   message: 'SMS_API_URL doit utiliser https:// en production (le jeton et les codes y transitent)',
+}).refine((e) => e.PAYMENT_PROVIDER !== 'fedapay' || (!!e.FEDAPAY_SECRET_KEY && !!e.FEDAPAY_WEBHOOK_SECRET), {
+  path: ['FEDAPAY_SECRET_KEY'],
+  message: 'FEDAPAY_SECRET_KEY et FEDAPAY_WEBHOOK_SECRET sont requis avec PAYMENT_PROVIDER=fedapay',
+}).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'fedapay' && e.FEDAPAY_ENV === 'sandbox' && !e.ALLOW_SIMULATED_PAYMENTS), {
+  path: ['FEDAPAY_ENV'],
+  message: 'FedaPay en mode sandbox (aucun argent réel) est interdit en production ; en préproduction seulement : ALLOW_SIMULATED_PAYMENTS=true',
+}).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'fedapay' && e.FEDAPAY_ENV === 'live'), {
+  path: ['FEDAPAY_ENV'],
+  message: 'FedaPay réel est interdit en production tant que la confirmation asynchrone des paiements (webhook, rapprochement) n’est pas livrée : un paiement non confirmé à temps serait traité comme un échec alors que le client peut encore confirmer',
 }).refine((e) => e.EMAIL_PROVIDER !== 'resend' || (!!e.RESEND_API_KEY && !!e.EMAIL_FROM), {
   path: ['RESEND_API_KEY'],
   message: 'RESEND_API_KEY et EMAIL_FROM sont requis avec EMAIL_PROVIDER=resend',

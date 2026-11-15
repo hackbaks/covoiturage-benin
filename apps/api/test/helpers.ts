@@ -96,7 +96,7 @@ export function buildServices() {
   // Paiements : fournisseur simulé et déterministe (numéro finissant par 0000 refusé).
   const provider = new StubPaymentProvider();
   const payments = new PaymentsService(prisma, provider, settings, notifications, bookings, audit);
-  const settlement = new SettlementService(prisma, provider, notifications);
+  const settlement = new SettlementService(prisma, provider, notifications, payments);
   const transactions = new TransactionsService(prisma, audit);
   // Le changement de places est relié au paiement, comme dans l'application.
   const changes = new BookingChangesService(prisma, notifications, settings);

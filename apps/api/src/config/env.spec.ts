@@ -14,6 +14,18 @@ describe('validateEnv', () => {
     expect(env.OTP_TTL_SECONDS).toBe(300);
   });
 
+  it('FedaPay : exige la clé secrète et le secret de webhook, et refuse le sandbox en production', () => {
+    const prod = { ...base, NODE_ENV: 'production', SMS_PROVIDER: 'http', SMS_API_URL: 'https://sms.test/send', SMS_API_KEY: 'k', PUSH_PROVIDER: 'expo', S3_ACCESS_KEY: 'k', S3_SECRET_KEY: 's', MAPS_PROVIDER: 'google', GOOGLE_MAPS_API_KEY: 'g', LEGAL_TEXTS_VALIDATED: 'true', PAYMENT_PROVIDER: 'fedapay' };
+    const keys = { FEDAPAY_SECRET_KEY: 'sk_x', FEDAPAY_WEBHOOK_SECRET: 'wh_x' };
+    expect(() => validateEnv({ ...base, PAYMENT_PROVIDER: 'fedapay' })).toThrow('FEDAPAY_SECRET_KEY');
+    expect(() => validateEnv({ ...base, PAYMENT_PROVIDER: 'fedapay', FEDAPAY_SECRET_KEY: 'sk_x' })).toThrow('FEDAPAY_WEBHOOK_SECRET');
+    expect(validateEnv({ ...base, PAYMENT_PROVIDER: 'fedapay', ...keys }).FEDAPAY_ENV).toBe('sandbox');
+    expect(() => validateEnv({ ...prod, ...keys })).toThrow('sandbox');
+    expect(() => validateEnv({ ...prod, ...keys, FEDAPAY_ENV: 'live' })).toThrow('confirmation asynchrone'); // levé quand le traitement des paiements en attente sera livré
+    expect(() => validateEnv({ ...prod, ...keys, FEDAPAY_ENV: 'sandbox', ALLOW_SIMULATED_PAYMENTS: 'true' })).not.toThrow(); // préproduction
+    expect(() => validateEnv({ ...base, PAYMENT_PROVIDER: 'fedapay', ...keys, FEDAPAY_ENV: 'bac-a-sable' })).toThrow();
+  });
+
   it('exige la clé et l’expéditeur avec EMAIL_PROVIDER=resend', () => {
     expect(validateEnv(base).EMAIL_PROVIDER).toBe('console');
     expect(() => validateEnv({ ...base, EMAIL_PROVIDER: 'resend' })).toThrow('RESEND_API_KEY');

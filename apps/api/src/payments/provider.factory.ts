@@ -1,12 +1,11 @@
 import { PaymentProvider } from './provider';
 import { StubPaymentProvider } from './stub.provider';
 
-export type PaymentProviderKind = 'stub' | 'mtn' | 'moov' | 'orange';
+export type PaymentProviderKind = 'stub' | 'fedapay' | 'mtn' | 'moov' | 'orange';
 
 /**
- * Choisit le connecteur de paiement. Seul « stub » existe : les connecteurs Mobile Money réels (MTN MoMo, Moov Money,
- * Orange Money) exigent un contrat et des identifiants chez chaque opérateur (docs/PAIEMENTS.md). Demander un
- * connecteur absent fait échouer le démarrage plutôt que de simuler des paiements en silence.
+ * Choisit le connecteur de paiement. « stub » (simulation) et « fedapay » (construit dans payments.module.ts, qui a besoin de la base et de la configuration).
+ * Demander un connecteur absent (mtn, moov, orange) fait échouer le démarrage plutôt que de simuler des paiements en silence.
  */
 export function createPaymentProvider(kind: PaymentProviderKind): PaymentProvider {
   if (kind === 'stub') return new StubPaymentProvider();

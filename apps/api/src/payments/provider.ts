@@ -36,7 +36,25 @@ export interface PayoutRequest {
  */
 export abstract class PaymentProvider {
   abstract readonly name: string;
+  /**
+   * Où en est un débit dont le résultat est inconnu ou en attente (client qui n'a pas encore confirmé, appel interrompu, webhook) ?
+   * `ok` : débité ; `failed` : refusé ou annulé ; `pending` : pas encore de décision ; `absent` : le fournisseur n'a jamais reçu ce débit
+   * (aucun argent n'a pu être pris). `providerRef` est la référence chez le fournisseur si elle est connue. Ne modifie rien.
+   */
+  abstract reconcileCharge(idempotencyKey: string, providerRef: string | null): Promise<{ status: 'ok' | 'failed' | 'pending' | 'absent'; providerRef?: string }>;
   abstract charge(request: ChargeRequest): Promise<ProviderResult>;
   abstract refund(request: RefundRequest): Promise<ProviderResult>;
   abstract payout(request: PayoutRequest): Promise<ProviderResult>;
+}
+
+/**
+ * Le fournisseur a bien reçu l'opération mais n'a pas (encore) rendu de décision (ex. Mobile Money : le client n'a pas encore
+ * confirmé sur son téléphone). Ce n'est NI un succès NI un échec : l'appelant ne doit surtout pas marquer l'opération comme
+ * échouée (le client pourrait confirmer ensuite et être débité sans réservation). `providerRef` identifie l'opération chez le fournisseur.
+ */
+export class ProviderPendingError extends Error {
+  constructor(readonly providerRef: string, message = "Le fournisseur n'a pas encore confirmé l'opération") {
+    super(message);
+    this.name = 'ProviderPendingError';
+  }
 }

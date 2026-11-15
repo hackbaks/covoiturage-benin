@@ -2,8 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { MAX_SETTLEMENT_ATTEMPTS, PaymentMethod, STALE_PENDING_PAYMENT_MS, settlementRetryDelayMs } from './constants';
+import { MAX_SETTLEMENT_ATTEMPTS, PaymentMethod, settlementRetryDelayMs } from './constants';
 import { payoutViolation } from './payout-guard';
+import { PaymentsService } from './payments.service';
 import { PaymentProvider, ProviderResult } from './provider';
 
 const TX_OPTIONS = { timeout: 30_000, maxWait: 10_000 } as const;
@@ -29,6 +30,7 @@ export class SettlementService {
     private readonly prisma: PrismaService,
     private readonly provider: PaymentProvider,
     private readonly notifications: NotificationsService,
+    private readonly payments: PaymentsService,
   ) {}
 
   // ------------------------------------------------------------ remboursements
@@ -195,31 +197,12 @@ export class SettlementService {
   // ------------------------------------------------------------------ reprise
 
   /**
-   * Un paiement resté « en cours » trop longtemps (serveur interrompu pendant l'appel) passe à FAILED pour que le
-   * passager puisse réessayer. Avec un connecteur réel, un rapprochement (statut chez le fournisseur) doit précéder
-   * ce passage : voir docs/PAIEMENTS.md.
+   * Rapproche les paiements restés « en cours » avec le fournisseur (voir PaymentsService.reconcilePending) : confirmés, refusés,
+   * ou jamais reçus par lui et trop anciens (serveur interrompu pendant l'appel) → échec pour que le passager puisse réessayer.
+   * Renvoie le nombre de paiements passés en échec.
    */
   async failStalePayments(now = new Date()): Promise<number> {
-    const stale = await this.prisma.payment.findMany({
-      where: { status: 'PENDING', createdAt: { lt: new Date(now.getTime() - STALE_PENDING_PAYMENT_MS) } },
-      select: { id: true, payerId: true, bookingId: true, idempotencyKey: true },
-      take: 100,
-    });
-    let failed = 0;
-    for (const p of stale) {
-      const response = { paymentId: p.id, bookingId: p.bookingId, status: 'FAILED', failureReason: 'Délai de traitement dépassé', bookingStatus: 'AWAITING_PAYMENT' };
-      const done = await this.prisma.$transaction(async (tx) => {
-        const res = await tx.payment.updateMany({ where: { id: p.id, status: 'PENDING' }, data: { status: 'FAILED', failureReason: response.failureReason } });
-        if (res.count !== 1) return false;
-        await tx.idempotencyRecord.createMany({ data: [{ scope: 'payment', key: p.idempotencyKey, userId: p.payerId, response }], skipDuplicates: true });
-        return true;
-      });
-      if (done) {
-        failed++;
-        await this.notifications.enqueue(p.payerId, 'PAYMENT_FAILED', { reason: response.failureReason, paymentId: p.id }, `payment-failed:${p.id}`);
-      }
-    }
-    return failed;
+    return (await this.payments.reconcilePending(now)).failed;
   }
 
   /** Une exception du fournisseur signifie « résultat inconnu » : traitée comme un échec, reprise avec la même clé. */
