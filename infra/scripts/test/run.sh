@@ -39,6 +39,8 @@ check_refuse "paiement simulé refusé sans drapeau" 's/^PAYMENT_PROVIDER=.*/PAY
 check_refuse "paiement absent refusé" '/^PAYMENT_PROVIDER=/d' "stub » ou absent"
 check_refuse "fournisseur de paiement inconnu refusé" 's/^PAYMENT_PROVIDER=.*/PAYMENT_PROVIDER=paypal/' "PAYMENT_PROVIDER inconnu"
 check_refuse "textes juridiques non validés refusés" 's/^LEGAL_TEXTS_VALIDATED=.*/LEGAL_TEXTS_VALIDATED=false/' "Textes juridiques non validés"
+check_refuse "Resend sans clé refusé" 's/^SMS_API_KEY=cle/SMS_API_KEY=cle\nEMAIL_PROVIDER=resend\nEMAIL_FROM=a@b.bj/' "RESEND_API_KEY est vide"
+check_refuse "e-mail inconnu refusé" 's/^SMS_API_KEY=cle/SMS_API_KEY=cle\nEMAIL_PROVIDER=sendgrid/' "EMAIL_PROVIDER inconnu"
 check_refuse "valeur obligatoire vide refusée" 's/^GOOGLE_MAPS_API_KEY=.*/GOOGLE_MAPS_API_KEY=/' "GOOGLE_MAPS_API_KEY est vide"
 
 # Préproduction : paiements simulés + textes provisoires acceptés, avec avertissements visibles.

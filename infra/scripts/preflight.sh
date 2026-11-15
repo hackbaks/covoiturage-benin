@@ -56,6 +56,13 @@ case "$(v SMS_API_URL)" in https://* | '') ;; *) err "SMS_API_URL doit commencer
 case "$(v PUSH_PROVIDER)" in fcm | expo) ;; *) err "PUSH_PROVIDER doit valoir « expo » ou « fcm » (« console » est interdit en production)" ;; esac
 [ "$(v PUSH_PROVIDER)" != fcm ] || need FCM_SERVICE_ACCOUNT_JSON
 
+# --- E-mail ---------------------------------------------------------------------------------------------------------------------
+case "$(v EMAIL_PROVIDER)" in
+  resend) need RESEND_API_KEY; need EMAIL_FROM ;;
+  console | '') warn "EMAIL_PROVIDER=console : aucun e-mail n'est envoyé (le canal e-mail des notifications est inactif)" ;;
+  *) err "EMAIL_PROVIDER inconnu : « $(v EMAIL_PROVIDER) » (console ou resend)" ;;
+esac
+
 # --- Paiement -------------------------------------------------------------------------------------------------------------------
 case "$(v PAYMENT_PROVIDER)" in
   mtn | moov | orange) warn "PAYMENT_PROVIDER=$(v PAYMENT_PROVIDER) : ce connecteur n'est pas encore écrit, l'API refusera de démarrer (docs/PAIEMENTS.md)" ;;
