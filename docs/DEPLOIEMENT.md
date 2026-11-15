@@ -10,7 +10,7 @@ Fichier : `infra/docker/docker-compose.prod.yml`. Les images sont publiées sur 
 | **Préproduction** (données fictives, paiements simulés ou FedaPay sandbox, textes provisoires) | **Oui**, avec `ALLOW_SIMULATED_PAYMENTS=true` et `ALLOW_DRAFT_LEGAL_TEXTS=true` (voir ci-dessous) |
 | **Production ouverte au public** | **Pas encore.** Il faut : (1) un compte FedaPay **réel et validé** (`PAYMENT_PROVIDER=fedapay`, `FEDAPAY_ENV=live`), après validation du connecteur **en sandbox** (liste dans `docs/PAIEMENTS.md` § 4 bis : le connecteur n'a jamais parlé à FedaPay) ; (2) les textes juridiques validés (`LEGAL_TEXTS_VALIDATED=true`) ; (3) le webhook déclaré chez FedaPay. Voir `STATE.md` § 4.1 |
 
-Les scripts ci-dessous ont été **testés sans Docker** (faux `docker`, faux serveur HTTP : `bash infra/scripts/test/run.sh`, 70 vérifications) et le compose est validé par `docker compose config`. **Les images n'ont jamais été lancées de bout en bout** : le premier vrai déploiement en préproduction reste l'essai décisif.
+Les scripts ci-dessous ont été **testés sans Docker** (faux `docker`, faux serveur HTTP : `bash infra/scripts/test/run.sh`, 78 vérifications) et le compose est validé par `docker compose config`. **Les images n'ont jamais été lancées de bout en bout** : le premier vrai déploiement en préproduction reste l'essai décisif.
 
 ## Scripts d'exploitation (`infra/scripts/`)
 | Script | Rôle |
