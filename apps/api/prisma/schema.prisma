@@ -809,3 +809,11 @@ model ReplacementCase {
 
   @@index([status, createdAt])
 }
+
+/// Mémoire « clé d'idempotence → objet chez le prestataire de paiement » : empêche de créer deux fois le même débit, remboursement ou reversement lors d'un rejeu.
+model ProviderOperation {
+  key        String   @id
+  kind       String
+  providerId String
+  createdAt  DateTime @default(now())
+}

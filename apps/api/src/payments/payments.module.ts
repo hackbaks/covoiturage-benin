@@ -1,4 +1,4 @@
-import { Logger, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../admin/audit.service';
 import { RolesGuard } from '../auth/roles.guard';
@@ -11,7 +11,8 @@ import { PaymentsController } from './payments.controller';
 import { PaymentsJobs } from './payments.jobs';
 import { PaymentsService } from './payments.service';
 import { PaymentProvider } from './provider';
-import { createPaymentProvider } from './provider.factory';
+import { buildPaymentProvider } from './provider.setup';
+import { PrismaService } from '../prisma/prisma.service';
 import { SettlementService } from './settlement.service';
 import { TransactionsService } from './transactions.service';
 
@@ -21,14 +22,8 @@ import { TransactionsService } from './transactions.service';
   providers: [
     {
       provide: PaymentProvider,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) => {
-        const kind = config.get('PAYMENT_PROVIDER', { infer: true });
-        if (kind === 'stub' && config.get('NODE_ENV', { infer: true }) === 'production') {
-          new Logger('Payments').warn('PAIEMENTS SIMULÉS (ALLOW_SIMULATED_PAYMENTS) : aucun argent réel ne circule. Préproduction uniquement, ne pas ouvrir au public.');
-        }
-        return createPaymentProvider(kind);
-      },
+      inject: [ConfigService, PrismaService],
+      useFactory: (config: ConfigService<Env, true>, prisma: PrismaService) => buildPaymentProvider(config, prisma),
     },
     PaymentsService,
     PaymentAdjustmentsService,
