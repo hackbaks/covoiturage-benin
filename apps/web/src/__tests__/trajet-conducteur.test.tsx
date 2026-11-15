@@ -95,7 +95,7 @@ const render = (t: Trip, list: TripBooking[]) => {
 describe('Trajet côté conducteur', () => {
   it('trajet à venir : places réservées, prix, démarrer et partager', () => {
     const html = render(trip(), []);
-    for (const s of ['Cotonou → Porto-Novo', '2/3 place(s) réservée(s)', 'Demandes et passagers', 'Aucune demande pour l’instant.', 'Démarrer le trajet', 'Partager mon trajet avec un proche']) expect(html).toContain(s);
+    for (const s of ['Cotonou → Porto-Novo', '2/3 place(s) réservée(s)', 'Demandes et passagers', 'Aucune demande pour l’instant.', 'Démarrer le trajet', 'Partager mon trajet avec un proche', 'href="/app/conduire/trajet/t1/modifier"']) expect(html).toContain(s);
     expect(html).not.toContain('Terminer le trajet');
   });
 

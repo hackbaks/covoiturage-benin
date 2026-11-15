@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTripTracking } from '@/components/driver/useTripTracking';
-import { Button } from '@/components/ui/controls';
+import { Button, ButtonLink } from '@/components/ui/controls';
 import { Confirm } from '@/components/ui/Confirm';
 import { QueryView } from '@/components/ui/QueryView';
 import { Badge, Banner, Body, Card, H1, H2, Row, Screen } from '@/components/ui/kit';
@@ -126,6 +126,7 @@ export function DriverTripDetail({ id }: { id: string }) {
             {t.status === 'SCHEDULED' ? (
               <>
                 <Button title="Démarrer le trajet" onClick={() => ask('Démarrer le trajet ?', 'Les demandes sans réponse expirent. Possible 30 minutes avant le départ.', () => startTrip(id))} />
+                <ButtonLink href={`/app/conduire/trajet/${id}/modifier`} title="Modifier le trajet" variant="secondary" />
                 <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share()} />
               </>
             ) : null}
