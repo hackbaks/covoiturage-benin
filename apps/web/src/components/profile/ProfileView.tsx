@@ -69,6 +69,7 @@ export function ProfileView() {
         <ButtonLink href="/app/identite" title={identity === 'VERIFIED' ? 'Voir ma vérification' : 'Vérifier mon identité'} variant="secondary" />
       </Card>
 
+      {user ? <ButtonLink href={`/app/evaluations/${user.id}`} title="Mes évaluations" variant="secondary" /> : null}
       <ButtonLink href="/app/notifications" title="Notifications" variant="secondary" />
       <ButtonLink href="/app/transactions" title="Transactions" variant="secondary" />
       <ButtonLink href="/app/incidents" title="Mes signalements" variant="secondary" />
