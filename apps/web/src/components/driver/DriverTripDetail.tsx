@@ -113,6 +113,7 @@ export function DriverTripDetail({ id }: { id: string }) {
                             <Button title="Refuser" variant="secondary" onClick={() => ask('Refuser cette demande ?', 'Le passager sera prévenu.', () => rejectBooking(b.id))} />
                           </Row>
                         ) : null}
+                        {b.status === 'PENDING' || b.status === 'ACCEPTED' ? <ButtonLink href={`/app/messages/${b.id}`} title="Messages" variant="secondary" /> : null}
                         {b.status === 'ACCEPTED' && t.status === 'SCHEDULED' ? (
                           <Button title="Passager absent" variant="secondary" onClick={() => ask('Signaler l’absence ?', 'À utiliser si la personne ne s’est pas présentée.', () => markNoShow(b.id))} />
                         ) : null}

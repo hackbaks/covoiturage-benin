@@ -126,3 +126,11 @@ describe('Sécurité depuis la réservation', () => {
     expect(render(booking({ status: 'PENDING' }))).not.toContain('/app/urgence');
   });
 });
+
+describe('Messages avec le conducteur', () => {
+  it('disponibles pour une demande en attente ou acceptée, pas ensuite', () => {
+    expect(render(booking())).toContain('href="/app/messages/b1"');
+    expect(render(booking({ status: 'PENDING' }))).toContain('Messages avec le conducteur');
+    expect(render(booking({ status: 'CANCELLED' }))).not.toContain('/app/messages/b1');
+  });
+});

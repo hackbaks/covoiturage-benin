@@ -53,6 +53,7 @@ describe('Centre de notifications', () => {
 describe('Destination d’une notification', () => {
   it('suit les cas du mobile, vers des pages web qui existent', () => {
     const cases: [Record<string, unknown>, string | null][] = [
+      [{ type: 'NEW_MESSAGE', bookingId: 'b' }, '/app/messages/b'],
       [{ type: 'REVIEW_REQUEST', bookingId: 'b' }, '/app/avis/b'],
       [{ type: 'TRIP_CANCELLED', bookingId: 'b' }, '/app/remplacement/b'],
       [{ type: 'REPLACEMENT_OFFERED', bookingId: 'b' }, '/app/remplacement/b'],
