@@ -102,3 +102,14 @@ describe('Détail d’une réservation', () => {
     expect(ui.props.id).toBe('b9');
   });
 });
+
+describe('Signaler un incident', () => {
+  it('proposé pour une réservation acceptée ou terminée, avec la réservation et le trajet', () => {
+    expect(render(booking())).toContain('href="/app/incidents/nouveau?bookingId=b1&amp;tripId=t1"');
+    expect(render(booking({ completedAt: '2026-11-20T08:00:00Z' }))).toContain('Signaler un incident');
+  });
+
+  it('absent pour une demande encore en attente', () => {
+    expect(render(booking({ status: 'PENDING' }))).not.toContain('Signaler un incident');
+  });
+});
