@@ -6,7 +6,7 @@ import { formatXof } from '../src/lib/format';
 import { INCIDENT_CATEGORIES, mentionsCappedFee, paymentTone, preferenceLabels } from '../src/lib/labels';
 import { computeAmounts, describeCancellationPolicy, describeCommission, hoursUntil, previewSentence, refundOnCancel } from '../src/lib/money';
 import { routeForNotification } from '../src/lib/notificationRoute';
-import { attemptAfter, IDEMPOTENCY_PATTERN, isValidPayPhone, newIdempotencyKey, startAttempt, viewOf } from '../src/lib/payment';
+import { attemptAfter, IDEMPOTENCY_PATTERN, isValidPayPhone, newIdempotencyKey, outcomeFromPayment, startAttempt, viewOf } from '../src/lib/payment';
 import { activeFilterCount, arriveBeforeIso, EMPTY_FILTERS, filterError, mergePlaceSuggestions, parseHm, savedFilters, savedSearchTitle, toFilterParams } from '../src/lib/search';
 import { buildNewTrip, buildTripUpdate, parseFare, TripFormState } from '../src/trips/payload';
 import { totalFor } from '../src/ui/TripCard';
@@ -85,6 +85,22 @@ describe('paiement : clé d’idempotence', () => {
     expect(viewOf(outcome('HELD', 'AWAITING_PAYMENT'))).toBe('failed');
     expect(viewOf(outcome('FAILED'))).toBe('failed');
     expect(viewOf(outcome('REFUNDED', 'EXPIRED'))).toBe('refunded');
+  });
+  it('un paiement en attente de confirmation n’est ni un échec ni un remboursement, et garde sa clé', () => {
+    expect(viewOf(outcome('PENDING', 'AWAITING_PAYMENT'))).toBe('waiting');
+    const a = startAttempt();
+    expect(attemptAfter(a, outcome('PENDING', 'AWAITING_PAYMENT'))).toBe(a);
+  });
+  it('le paiement relu auprès du serveur devient un résultat : confirmé, refusé, remboursé ou encore en attente', () => {
+    const record = (status: 'PENDING' | 'HELD' | 'FAILED' | 'REFUNDED' | 'RELEASED', booking = 'PENDING') => ({
+      id: 'p', bookingId: 'b', status, subtotalXof: 3000, commissionXof: 300, passengerPaysXof: 3000, driverNetXof: 2700, method: 'MTN_MOMO', payerPhoneMasked: '******0000', failureReason: status === 'FAILED' ? 'Paiement refusé ou annulé' : null, booking: { status: booking },
+    });
+    expect(viewOf(outcomeFromPayment(record('HELD')))).toBe('confirmed');
+    expect(viewOf(outcomeFromPayment(record('RELEASED', 'ACCEPTED')))).toBe('confirmed');
+    expect(viewOf(outcomeFromPayment(record('FAILED')))).toBe('failed');
+    expect(outcomeFromPayment(record('FAILED')).failureReason).toBe('Paiement refusé ou annulé');
+    expect(viewOf(outcomeFromPayment(record('REFUNDED', 'CANCELLED')))).toBe('refunded');
+    expect(viewOf(outcomeFromPayment(record('PENDING', 'AWAITING_PAYMENT')))).toBe('waiting');
   });
   it('valide le numéro Mobile Money', () => {
     expect(isValidPayPhone('+229 01 97 00 00 00')).toBe(true);

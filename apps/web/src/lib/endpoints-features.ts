@@ -1,7 +1,7 @@
 import { api } from './client';
 import type {
   AvailableSeats, Booking, CancelResult, CancellationPolicy, CommissionConfig, DriverTripItem, HistoryItem, IdentityStatusView, LatLng, Page, PaymentMethod,
-  PaymentOutcome, PayoutsResponse, PlaceHint, Quote, RatingItem, RatingSummary, Receipt, ReservationItem, SavedSearch, SeatsChangeResult, Trip, TripPreferences,
+  PaymentOutcome, PaymentRecord, PayoutsResponse, PlaceHint, Quote, RatingItem, RatingSummary, Receipt, ReservationItem, SavedSearch, SeatsChangeResult, Trip, TripPreferences,
   TripReviewInput, TransactionType, Vehicle, VehicleDetail, VehicleVerificationInfo, Waypoint, PresignedUpload, SearchResponse, TripStatus,
 } from './api-types';
 
@@ -25,6 +25,7 @@ export const getQuote = (tripId: string, seats: number) => get<Quote>('/bookings
 
 // ---- Paiement
 /** `Idempotency-Key` : une clé par tentative, conservée pour les relances (voir lib/payment.ts). */
+export const getPayment = (id: string) => get<PaymentRecord>(`/payments/${id}`);
 export const processPayment = (key: string, body: { bookingId: string; method: PaymentMethod; phone: string }) => post<PaymentOutcome>('/payments/process', body, { idempotencyKey: key });
 export const getReceipt = (paymentId: string) => get<Receipt>(`/receipts/${paymentId}`);
 export interface HistoryQuery { type?: TransactionType; status?: string; from?: Date; to?: Date; take?: number; skip?: number }

@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { apiErrorMessage, getQuote, httpStatus, processPayment, reservationDetail } from '../../src/api';
+import { useEffect, useState } from 'react';
+import { apiErrorMessage, getPayment, getQuote, httpStatus, processPayment, reservationDetail } from '../../src/api';
 import type { PaymentMethod, PaymentOutcome } from '../../src/api/types';
 import { useAuth } from '../../src/auth/store';
 import { formatCountdown } from '../../src/lib/countdown';
 import { formatDateTime } from '../../src/lib/datetime';
 import { formatXof } from '../../src/lib/format';
-import { Attempt, attemptAfter, isValidPayPhone, methodLabel, PAYMENT_METHODS, startAttempt, viewOf } from '../../src/lib/payment';
+import { Attempt, attemptAfter, isValidPayPhone, methodLabel, outcomeFromPayment, PAYMENT_METHODS, PENDING_POLL_MS, startAttempt, viewOf } from '../../src/lib/payment';
 import { DemoBanner, KeyValue } from '../../src/ui/extras';
 import { Banner, Body, Button, Card, Chips, H1, H2, Screen, TextField } from '../../src/ui/kit';
 import { QueryView } from '../../src/ui/QueryView';
@@ -54,11 +54,44 @@ export default function Payment() {
   const view = viewOf(outcome);
   const expired = remaining === 0;
 
+  // Paiement en attente de confirmation sur le téléphone : on relit le paiement jusqu'à son règlement (webhook ou rapprochement côté serveur).
+  const watch = useQuery({ queryKey: ['payment-wait', outcome?.paymentId], queryFn: () => getPayment(outcome!.paymentId), enabled: view === 'waiting', refetchInterval: PENDING_POLL_MS });
+  useEffect(() => {
+    if (view !== 'waiting' || !watch.data || watch.data.status === 'PENDING') return;
+    const settled = outcomeFromPayment(watch.data);
+    setOutcome(settled);
+    setAttempt((cur) => attemptAfter(cur, settled));
+    void qc.invalidateQueries({ queryKey: ['reservation', bookingId] });
+    void qc.invalidateQueries({ queryKey: ['bookings'] });
+    void qc.invalidateQueries({ queryKey: ['reservations'] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watch.data, view]);
+
   return (
     <Screen>
       <DemoBanner />
       <QueryView query={booking}>
         {(b) => {
+          if (view === 'waiting' && outcome) {
+            return (
+              <>
+                <H1>Confirme le paiement</H1>
+                <Banner tone="warn">
+                  Une demande de confirmation a été envoyée à ton téléphone{outcome.payerPhoneMasked ? ` (${outcome.payerPhoneMasked})` : ''}. Valide-la avec ton code {methodLabel(outcome.method)}.
+                </Banner>
+                <Card>
+                  <KeyValue label="Montant" value={formatXof(outcome.amounts.passengerPaysXof)} strong />
+                  <KeyValue label="Moyen de paiement" value={methodLabel(outcome.method)} />
+                </Card>
+                <Body>En attente de ta confirmation… cet écran se met à jour tout seul.</Body>
+                <Body small muted>
+                  Ne ferme pas cet écran tant que tu n’as pas validé. Tu ne seras pas débité(e) deux fois, et si la demande n’aboutit pas, rien n’est prélevé.
+                  {remaining !== null && remaining > 0 ? ` Il te reste ${formatCountdown(remaining)} pour confirmer.` : ''}
+                </Body>
+                <Button title="Voir ma réservation" variant="secondary" onPress={() => router.replace({ pathname: '/booking/[id]', params: { id: b.id } })} />
+              </>
+            );
+          }
           if (view === 'confirmed' && outcome) {
             return (
               <>

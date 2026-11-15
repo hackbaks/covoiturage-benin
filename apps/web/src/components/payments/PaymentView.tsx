@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, ButtonLink, Chips, TextField } from '@/components/ui/controls';
 import { DemoBanner, KeyValue } from '@/components/ui/extras';
 import { QueryView } from '@/components/ui/QueryView';
@@ -11,16 +11,40 @@ import { useCountdown } from '@/components/ui/useCountdown';
 import type { PaymentMethod, PaymentOutcome } from '@/lib/api-types';
 import { formatCountdown } from '@/lib/countdown';
 import { formatDateTime } from '@/lib/datetime';
-import { getQuote, processPayment, reservationDetail } from '@/lib/endpoints-features';
+import { getPayment, getQuote, processPayment, reservationDetail } from '@/lib/endpoints-features';
 import { ApiError, errorMessage } from '@/lib/errors';
 import { formatXof } from '@/lib/format';
-import { attemptAfter, isValidPayPhone, methodLabel, PAYMENT_METHODS, viewOf, type Attempt } from '@/lib/payment';
+import { attemptAfter, isValidPayPhone, methodLabel, outcomeFromPayment, PAYMENT_METHODS, PENDING_POLL_MS, viewOf, type Attempt } from '@/lib/payment';
 import { clearAttempt, loadAttempt, saveAttempt } from '@/lib/payment-attempt';
 import { useMe } from '@/lib/queries';
 
 /** Pas de réponse exploitable (navigateur hors ligne : 0 ; serveur injoignable ou trop lent : 502, 504) : le paiement a peut-être abouti. */
 const OUTCOME_UNKNOWN = new Set([0, 502, 504]);
 const NETWORK_CUT = 'La connexion a été coupée. Vérifie ton réseau puis appuie sur « Relancer » : tu ne seras pas débité(e) deux fois.';
+
+/** Attente de la confirmation du client sur son téléphone : ni débité ni échoué, l'écran se met à jour tout seul au règlement. */
+export function PaymentWaiting({ outcome, remaining, bookingId }: { outcome: PaymentOutcome; remaining: number | null; bookingId: string }) {
+  return (
+    <>
+      <H1>Confirme le paiement</H1>
+      <Banner tone="warn">
+        Une demande de confirmation a été envoyée à ton téléphone{outcome.payerPhoneMasked ? ` (${outcome.payerPhoneMasked})` : ''}. Valide-la avec ton code {methodLabel(outcome.method)}.
+      </Banner>
+      <Card as="section">
+        <KeyValue label="Montant" value={formatXof(outcome.amounts.passengerPaysXof)} strong />
+        <KeyValue label="Moyen de paiement" value={methodLabel(outcome.method)} />
+      </Card>
+      <p role="status" aria-live="polite" className="ui-body">
+        En attente de ta confirmation… cet écran se met à jour tout seul.
+      </p>
+      <Body muted small>
+        Ne ferme pas cet écran tant que tu n’as pas validé. Tu ne seras pas débité(e) deux fois, et si la demande n’aboutit pas, rien n’est prélevé.
+        {remaining !== null && remaining > 0 ? ` Il te reste ${formatCountdown(remaining)} pour confirmer.` : ''}
+      </Body>
+      <ButtonLink href={`/app/reservation/${bookingId}`} title="Voir ma réservation" variant="secondary" />
+    </>
+  );
+}
 
 /**
  * Paiement Mobile Money d'une réservation (jumeau de app/payment/[bookingId].tsx du mobile). Écran transactionnel : aucune animation.
@@ -50,7 +74,8 @@ export function PaymentView({ bookingId }: { bookingId: string }) {
       setOutcome(res);
       const next = attemptAfter(attempt, res); // échec confirmé : nouvelle clé pour « Réessayer »
       setAttempt(next);
-      if (res.status === 'FAILED') saveAttempt(store, bookingId, next);
+      // Échec confirmé : nouvelle clé. En attente de confirmation du client : on GARDE la clé (un rechargement ou une relance ne débite pas deux fois).
+      if (res.status === 'FAILED' || res.status === 'PENDING') saveAttempt(store, bookingId, next);
       else clearAttempt(store, bookingId); // réglé (confirmé ou remboursé) : plus rien à relancer
       void qc.invalidateQueries({ queryKey: ['reservation', bookingId] });
       void qc.invalidateQueries({ queryKey: ['reservations'] });
@@ -65,11 +90,27 @@ export function PaymentView({ bookingId }: { bookingId: string }) {
   const view = viewOf(outcome);
   const expired = remaining === 0;
 
+  // Paiement en attente de confirmation sur le téléphone : on relit le paiement jusqu'à son règlement (webhook ou rapprochement côté serveur).
+  const watch = useQuery({ queryKey: ['payment-wait', outcome?.paymentId], queryFn: () => getPayment(outcome!.paymentId), enabled: view === 'waiting', refetchInterval: PENDING_POLL_MS });
+  useEffect(() => {
+    if (view !== 'waiting' || !watch.data || watch.data.status === 'PENDING') return;
+    const settled = outcomeFromPayment(watch.data);
+    setOutcome(settled);
+    const next = attemptAfter(attempt, settled);
+    setAttempt(next);
+    if (settled.status === 'FAILED') saveAttempt(store, bookingId, next);
+    else clearAttempt(store, bookingId);
+    void qc.invalidateQueries({ queryKey: ['reservation', bookingId] });
+    void qc.invalidateQueries({ queryKey: ['reservations'] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watch.data, view]);
+
   return (
     <Screen>
       <DemoBanner />
       <QueryView query={booking}>
         {(b) => {
+          if (view === 'waiting' && outcome) return <PaymentWaiting outcome={outcome} remaining={remaining} bookingId={b.id} />;
           if (view === 'confirmed' && outcome) {
             return (
               <>
