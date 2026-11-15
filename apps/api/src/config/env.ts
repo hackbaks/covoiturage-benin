@@ -41,6 +41,8 @@ const schema = z.object({
   GOOGLE_MAPS_API_KEY: z.string().optional(),
   /** Connecteur de paiement Mobile Money. « stub » (simulation) est interdit en production ; les connecteurs réels restent à écrire (docs/PAIEMENTS.md). */
   PAYMENT_PROVIDER: z.enum(['stub', 'mtn', 'moov', 'orange']).default('stub'),
+  /** Préproduction uniquement : autorise le fournisseur de paiement simulé en mode production (aucun argent réel ne circule). Ne jamais activer devant de vrais utilisateurs. */
+  ALLOW_SIMULATED_PAYMENTS: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).default(false),
   /** Exige l'acceptation des conditions (et de la charte pour les conducteurs). Par défaut : actif en production seulement. */
   LEGAL_ENFORCEMENT: z.preprocess((v) => (v === undefined || v === '' ? undefined : v === true || v === 'true' || v === '1'), z.boolean().optional()),
   /** À passer à « true » uniquement quand l'avocat a validé les textes embarqués (docs/gestion). Requis en production. */
@@ -68,9 +70,9 @@ const schema = z.object({
 }).refine((e) => !(e.NODE_ENV === 'production' && e.MAPS_PROVIDER === 'stub'), {
   path: ['MAPS_PROVIDER'],
   message: 'Le fournisseur cartographique "stub" est interdit en production',
-}).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'stub'), {
+}).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'stub' && !e.ALLOW_SIMULATED_PAYMENTS), {
   path: ['PAYMENT_PROVIDER'],
-  message: 'Le fournisseur de paiement "stub" (simulation) est interdit en production',
+  message: 'Le fournisseur de paiement "stub" (simulation) est interdit en production ; en préproduction seulement : ALLOW_SIMULATED_PAYMENTS=true',
 }).refine((e) => !(e.NODE_ENV === 'production' && e.LEGAL_ENFORCEMENT === false), {
   path: ['LEGAL_ENFORCEMENT'],
   message: "L'acceptation des conditions ne peut pas être désactivée en production",

@@ -49,6 +49,10 @@ describe('validateEnv', () => {
     expect(validateEnv(base).PAYMENT_PROVIDER).toBe('stub');
     expect(() => validateEnv(prod)).toThrow('simulation');
     expect(() => validateEnv({ ...prod, PAYMENT_PROVIDER: 'stub' })).toThrow('interdit en production');
+    // Préproduction : le paiement simulé n'est toléré que sur demande explicite.
+    expect(() => validateEnv({ ...prod, PAYMENT_PROVIDER: 'stub', ALLOW_SIMULATED_PAYMENTS: 'true' })).not.toThrow();
+    expect(() => validateEnv({ ...prod, PAYMENT_PROVIDER: 'stub', ALLOW_SIMULATED_PAYMENTS: 'false' })).toThrow('ALLOW_SIMULATED_PAYMENTS');
+    expect(validateEnv(base).ALLOW_SIMULATED_PAYMENTS).toBe(false);
     expect(() => validateEnv({ ...prod, PAYMENT_PROVIDER: 'mtn' })).not.toThrow();
     expect(() => validateEnv({ ...base, PAYMENT_PROVIDER: 'inconnu' })).toThrow();
   });
