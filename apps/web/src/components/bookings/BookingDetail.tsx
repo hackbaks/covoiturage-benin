@@ -129,12 +129,16 @@ export function BookingDetail({ id }: { id: string }) {
               ) : null}
 
               {b.status === 'ACCEPTED' && ['SCHEDULED', 'IN_PROGRESS'].includes(b.trip.status) ? (
-                <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share(b.tripId)} />
+                <>
+                  <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share(b.tripId)} />
+                  <ButtonLink href={`/app/urgence?tripId=${b.tripId}`} title="🆘 Urgence" variant="danger" />
+                </>
               ) : null}
 
               {upcoming && ['AWAITING_PAYMENT', 'PENDING', 'ACCEPTED'].includes(b.status) ? <ButtonLink href={`/app/annulation/${b.id}`} title="Annuler la réservation" variant="danger" /> : null}
 
               {b.status === 'ACCEPTED' || b.completedAt ? <ButtonLink href={`/app/incidents/nouveau?bookingId=${b.id}&tripId=${b.tripId}`} title="Signaler un incident" variant="secondary" /> : null}
+              <ButtonLink href={`/app/signaler?bookingId=${b.id}&tripId=${b.tripId}&targetId=${b.driver.id}`} title="Signaler une personne" variant="secondary" />
             </>
           );
         }}

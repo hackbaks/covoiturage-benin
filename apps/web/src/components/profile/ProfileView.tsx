@@ -73,10 +73,12 @@ export function ProfileView() {
       <ButtonLink href="/app/transactions" title="Transactions" variant="secondary" />
       <ButtonLink href="/app/incidents" title="Mes signalements" variant="secondary" />
       <ButtonLink href="/app/profil/modifier" title="Modifier mon profil" variant="secondary" />
+      <ButtonLink href="/app/bloques" title="Personnes bloquées" variant="secondary" />
       <ButtonLink href="/app/legal/TERMS" title="Conditions d’utilisation" variant="secondary" />
       <ButtonLink href="/app/legal/PRIVACY" title="Politique de confidentialité" variant="secondary" />
       <ButtonLink href="/app/legal/DRIVER_CHARTER" title="Charte du conducteur" variant="secondary" />
 
+      <ButtonLink href="/app/urgence" title="🆘 Urgence" variant="danger" />
       {error ? <Banner>{error}</Banner> : null}
       <Button title="Se déconnecter" variant="secondary" onClick={() => void logout()} />
       <Button title="Supprimer mon compte" variant="danger" onClick={() => setConfirming(true)} />
