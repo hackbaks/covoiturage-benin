@@ -21,7 +21,7 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, PAYMENT_PROVIDER: 'fedapay', FEDAPAY_SECRET_KEY: 'sk_x' })).toThrow('FEDAPAY_WEBHOOK_SECRET');
     expect(validateEnv({ ...base, PAYMENT_PROVIDER: 'fedapay', ...keys }).FEDAPAY_ENV).toBe('sandbox');
     expect(() => validateEnv({ ...prod, ...keys })).toThrow('sandbox');
-    expect(() => validateEnv({ ...prod, ...keys, FEDAPAY_ENV: 'live' })).toThrow('confirmation asynchrone'); // levé quand le traitement des paiements en attente sera livré
+    expect(() => validateEnv({ ...prod, ...keys, FEDAPAY_ENV: 'live' })).not.toThrow();
     expect(() => validateEnv({ ...prod, ...keys, FEDAPAY_ENV: 'sandbox', ALLOW_SIMULATED_PAYMENTS: 'true' })).not.toThrow(); // préproduction
     expect(() => validateEnv({ ...base, PAYMENT_PROVIDER: 'fedapay', ...keys, FEDAPAY_ENV: 'bac-a-sable' })).toThrow();
   });

@@ -74,9 +74,6 @@ const schema = z.object({
 }).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'fedapay' && e.FEDAPAY_ENV === 'sandbox' && !e.ALLOW_SIMULATED_PAYMENTS), {
   path: ['FEDAPAY_ENV'],
   message: 'FedaPay en mode sandbox (aucun argent réel) est interdit en production ; en préproduction seulement : ALLOW_SIMULATED_PAYMENTS=true',
-}).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'fedapay' && e.FEDAPAY_ENV === 'live'), {
-  path: ['FEDAPAY_ENV'],
-  message: 'FedaPay réel est interdit en production tant que la confirmation asynchrone des paiements (webhook, rapprochement) n’est pas livrée : un paiement non confirmé à temps serait traité comme un échec alors que le client peut encore confirmer',
 }).refine((e) => e.EMAIL_PROVIDER !== 'resend' || (!!e.RESEND_API_KEY && !!e.EMAIL_FROM), {
   path: ['RESEND_API_KEY'],
   message: 'RESEND_API_KEY et EMAIL_FROM sont requis avec EMAIL_PROVIDER=resend',

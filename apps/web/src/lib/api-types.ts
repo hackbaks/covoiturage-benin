@@ -308,10 +308,26 @@ export interface Quote {
 
 export type PaymentMethod = 'MTN_MOMO' | 'MOOV_MONEY' | 'ORANGE_MONEY';
 
+/** Paiement tel que renvoyé par GET /payments/:id (champs utiles au suivi d'un paiement en attente). */
+export interface PaymentRecord {
+  id: string;
+  bookingId: string;
+  status: 'PENDING' | 'HELD' | 'FAILED' | 'REFUNDED' | 'PARTIALLY_REFUNDED' | 'RELEASED' | 'DISPUTED';
+  subtotalXof: number;
+  commissionXof: number;
+  passengerPaysXof: number;
+  driverNetXof: number;
+  method: string;
+  payerPhoneMasked: string | null;
+  failureReason: string | null;
+  booking?: { status: string };
+}
+
 export interface PaymentOutcome {
   paymentId: string;
   bookingId: string;
-  status: 'HELD' | 'FAILED' | 'REFUNDED';
+  /** PENDING : le client n'a pas encore confirmé sur son téléphone (paiement Mobile Money asynchrone). */
+  status: 'HELD' | 'FAILED' | 'REFUNDED' | 'PENDING';
   bookingStatus: string;
   amounts: { subtotalXof: number; commissionXof: number; passengerPaysXof: number; driverNetXof: number };
   method: string;

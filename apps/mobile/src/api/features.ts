@@ -2,7 +2,7 @@ import type { AxiosInstance } from 'axios';
 import { apiClient } from './instance';
 import type {
   AvailableSeats, Booking, CancelResult, CancellationPolicy, CommissionConfig, DriverTripItem, HistoryItem, IdentityStatusView, LatLng, Page, PaymentMethod,
-  PaymentOutcome, PayoutsResponse, PlaceHint, Quote, RatingItem, RatingSummary, Receipt, ReservationItem, SavedSearch, SeatsChangeResult, Trip, TripPreferences,
+  PaymentOutcome, PaymentRecord, PayoutsResponse, PlaceHint, Quote, RatingItem, RatingSummary, Receipt, ReservationItem, SavedSearch, SeatsChangeResult, Trip, TripPreferences,
   TripReviewInput, TransactionType, Vehicle, VehicleDetail, VehicleVerificationInfo, Waypoint, PresignedUpload, SearchResponse, TripStatus,
 } from './types';
 
@@ -21,6 +21,7 @@ export const getQuote = (tripId: string, seats: number) => data<Quote>(h().get('
 
 // ---- Paiement
 /** `Idempotency-Key` : une clé par tentative, conservée pour les relances (voir lib/payment.ts). */
+export const getPayment = (id: string) => data<PaymentRecord>(h().get(`/payments/${id}`));
 export const processPayment = (key: string, body: { bookingId: string; method: PaymentMethod; phone: string }) =>
   data<PaymentOutcome>(h().post('/payments/process', body, { headers: { 'Idempotency-Key': key } }));
 export const getReceipt = (paymentId: string) => data<Receipt>(h().get(`/receipts/${paymentId}`));
