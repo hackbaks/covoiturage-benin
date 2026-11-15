@@ -5,6 +5,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { BookingsModule } from '../bookings/bookings.module';
 import type { Env } from '../config/env';
 import { PaymentsAdminController } from './payments-admin.controller';
+import { PaymentsWebhookController } from './payments-webhook.controller';
 import { PaymentsConfigController } from './payments-config.controller';
 import { PaymentAdjustmentsService } from './payment-adjustments.service';
 import { PaymentsController } from './payments.controller';
@@ -18,7 +19,7 @@ import { TransactionsService } from './transactions.service';
 
 @Module({
   imports: [BookingsModule],
-  controllers: [PaymentsController, PaymentsAdminController, PaymentsConfigController],
+  controllers: [PaymentsController, PaymentsAdminController, PaymentsConfigController, PaymentsWebhookController],
   providers: [
     {
       provide: PaymentProvider,

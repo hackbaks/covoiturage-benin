@@ -58,7 +58,7 @@ export class FedaPayPaymentProvider extends PaymentProvider {
 
   constructor(private readonly client: FedaPayClient, private readonly store: OperationStore, options: FedaPayOptions = {}) {
     super();
-    this.waitMs = options.waitMs ?? 60_000;
+    this.waitMs = options.waitMs ?? 10_000; // doit rester sous le délai du relais web (20 s) : au-delà, le client reçoit « en attente » et suit le paiement
     this.pollMs = options.pollMs ?? 3_000;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
@@ -112,6 +112,17 @@ export class FedaPayPaymentProvider extends PaymentProvider {
     if (decision === 'ok') return { ok: true, providerRef: transactionId };
     if (decision === 'failed') return { ok: false, reason: 'Paiement refusé ou annulé' };
     throw new ProviderPendingError(transactionId);
+  }
+
+  /** Relit l'état d'un débit chez FedaPay (rapprochement, webhook). La clé retrouve la transaction même si la référence n'a pas été enregistrée côté application. */
+  async reconcileCharge(idempotencyKey: string, providerRef: string | null) {
+    const transactionId = providerRef ?? (await this.store.get(`charge:${idempotencyKey}`));
+    if (!transactionId) return { status: 'absent' as const };
+    const tx = unwrap<{ status?: string }>(await this.client.request('GET', `/transactions/${transactionId}`), 'transaction');
+    const status = tx?.status ?? '';
+    if (TX_PAID.has(status)) return { status: 'ok' as const, providerRef: transactionId };
+    if (TX_FAILED.has(status)) return { status: 'failed' as const, providerRef: transactionId };
+    return { status: 'pending' as const, providerRef: transactionId };
   }
 
   // ------------------------------------------------- remboursement et reversement

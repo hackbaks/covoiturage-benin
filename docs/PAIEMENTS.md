@@ -61,14 +61,41 @@ Paramètres (table `Setting`) : `commission`, `cancellation`, `payouts.delayHour
 Interface `PaymentProvider` (`charge`, `refund`, `payout`), chaque opération idempotente sur une clé fournie par l'appelant. Variable d'environnement `PAYMENT_PROVIDER` :
 
 - `stub` (défaut hors production) : simulation déterministe, un numéro finissant par `0000` est refusé. **Refus de démarrer en production.**
+- `fedapay` : connecteur FedaPay (MTN et Moov au Bénin), voir § 4 bis.
 - `mtn`, `moov`, `orange` : **non implémentés**. Les choisir fait échouer le démarrage de l'API (message explicite) plutôt que de simuler des paiements.
+
+### 4 bis. FedaPay
+
+Choisi comme prestataire (`PAYMENT_PROVIDER=fedapay`). Code : `apps/api/src/payments/fedapay/`. Contrat relevé dans docs.fedapay.com et dans le code du SDK officiel `fedapay` (Node.js).
+
+**Configuration** : `FEDAPAY_SECRET_KEY` (clé secrète du compte), `FEDAPAY_ENV` (`sandbox` ou `live`), `FEDAPAY_WEBHOOK_SECRET` (secret `wh_…` du point de terminaison, différent entre test et réel). Le sandbox est refusé en production (sauf `ALLOW_SIMULATED_PAYMENTS=true` en préproduction).
+
+**Paiement** (« sans redirection ») : création de la transaction (`POST /transactions`) → jeton (`POST /transactions/{id}/token`) → demande de confirmation sur le téléphone du client (`POST /mtn_open` ou `/moov`) → relecture du statut. Le client confirme avec son code Mobile Money : le résultat n'est **pas immédiat**.
+- Décision rapide (≈ 10 s) : fonds en séquestre (`approved`, `transferred`) ou échec (`declined`, `canceled`).
+- Sinon : la réponse de `POST /payments/process` est `status: "PENDING"` (le paiement reste `PENDING` avec sa référence FedaPay). **Ce n'est ni un échec ni un succès** : l'application attend, puis le paiement est réglé par le **webhook** (rapide) ou par le **rapprochement** chaque minute (filet). Un paiement en attente n'est jamais déclaré échoué par simple écoulement du temps tant que FedaPay le connaît.
+- Rejouer la même `Idempotency-Key` pendant l'attente répond tout de suite « en attente » ; après règlement, elle rend le résultat final.
+- Confirmation tardive d'un client dont la réservation a expiré ou été annulée entre-temps : fonds remboursés automatiquement (pas de réservation fantôme).
+
+**Webhook** : déclarer dans le tableau de bord FedaPay (Webhooks) l'URL `https://<API_DOMAIN>/api/v1/payments/webhooks/fedapay`, événements `transaction.*`. La signature (`X-FEDAPAY-SIGNATURE`, HMAC-SHA256 de `<horodatage>.<corps brut>`, tolérance 5 min) est vérifiée avant tout ; le contenu ne sert qu'à savoir quelle transaction relire (le statut est toujours relu chez FedaPay). Réponses : 200 (authentique, même inconnu), 400 (signature invalide), 500 (échec de traitement, FedaPay réessaie : le traitement est idempotent).
+
+**Idempotence** : FedaPay n'a pas d'en-tête d'idempotence. Chaque objet créé (transaction, dépôt) est mémorisé sous la clé d'idempotence (table `ProviderOperation`) ; un rejeu **reprend** l'objet existant. Limite : si le processus s'arrête entre la réponse de FedaPay et l'enregistrement de la clé, un rejeu crée un second objet (la clé figure dans `custom_metadata` / `merchant_reference` pour le retrouver au rapprochement).
+
+**Remboursements et reversements** : par « dépôts » FedaPay (`POST /payouts` puis `PUT /payouts/start`) vers le client de la transaction d'origine (remboursement) ou le numéro du conducteur (reversement, opérateur détecté par FedaPay). La documentation ne décrit pas d'API de remboursement (le bouton du tableau de bord est limité à MTN). Un dépôt non terminé est repris avec la même clé (jamais deux dépôts).
+
+**Limites connues**
+- **Orange Money** n'est pas proposé par FedaPay au Bénin : un paiement Orange est refusé (« Ce moyen de paiement n'est pas disponible »). Celtiis (`sbin`) existe chez FedaPay mais n'est pas dans l'application.
+- **Frais FedaPay** non modélisés : ils réduisent le solde réel ; la commission de l'application doit les couvrir (décision financière) et le rapprochement comptable doit les isoler.
+- Numéros béninois : la documentation FedaPay donne des exemples à 8 chiffres (« +22997… ») ; le passage à 10 chiffres (« 01… ») est à valider en sandbox.
+- **Rien n'a été envoyé à FedaPay** à l'écriture : validation en sandbox obligatoire avant toute mise en service (voir la liste ci-dessous).
+
+**À valider en sandbox (compte de test, clés de test)** : (1) paiement MTN et Moov approuvé / refusé / abandonné ; (2) forme réelle des réponses (`v1/transaction`, `v1/payouts`) et des statuts ; (3) webhook réel et signature ; (4) remboursement par dépôt vers le client de la transaction (le champ `customer: {id}` est-il accepté par `POST /payouts` ?) ; (5) reversement vers un conducteur sans `mode` ; (6) numéros à 8 et 10 chiffres ; (7) frais prélevés.
 
 ### Ce qui manque avant la mise en production
 
 1. **Contrats et agrément** : contrat marchand (collecte et décaissement) avec MTN MoMo, Moov Money et Orange Money (ou un agrégateur agréé), statut juridique de l'opération de séquestre et de reversement (établissement de paiement, banque partenaire, compte de cantonnement), à faire valider par un avocat et un expert-comptable.
 2. **Clés et identifiants** : clés d'API, secrets, identifiants marchand par opérateur, dans un gestionnaire de secrets (jamais dans le dépôt), rotation, comptes de recette.
 3. **Connecteurs** : une classe par opérateur qui étend `PaymentProvider`, branchée dans `provider.factory.ts`.
-4. **Notifications de statut (webhooks)** et **rapprochement** : un paiement dont l'appel a été interrompu reste `PENDING` puis passe à `FAILED` après 10 min (`failStalePayments`). Avec un vrai fournisseur, il faut interroger le statut de la transaction avant ce passage, sinon un client débité pourrait rester sans réservation. Il faut aussi un rapprochement quotidien entre le grand livre et les relevés des opérateurs.
+4. **Rapprochement quotidien** entre le grand livre et les relevés du prestataire (les paiements en attente sont déjà rapprochés chaque minute avec FedaPay : webhook et `reconcilePending`).
 5. **Remboursement d'un débit réussi mais non enregistré** (cas limite : débit effectué puis paiement déjà déclaré périmé) : journalisé en erreur, à rapprocher manuellement.
 6. **Montant des frais opérateurs**, taxes (TVA sur la commission), reçu fiscal conforme, déclaration des transactions (impôts, APDP).
 7. **Reversement** : aujourd'hui vers le numéro de téléphone du compte du conducteur. Prévoir un numéro de reversement dédié et vérifié.
@@ -92,6 +119,6 @@ Interface `PaymentProvider` (`charge`, `refund`, `payout`), chaque opération id
 | `BookingJobs.expirePending` | 1 min | Expire les demandes sans réponse et rembourse |
 | `SettlementService.processRefunds` | 30 s | Verse les remboursements, reprend les échecs |
 | `SettlementService.processPayouts` | 1 min | Exécute les reversements échus |
-| `SettlementService.failStalePayments` | 5 min | Débloque les paiements restés en cours |
+| `SettlementService.failStalePayments` (→ `PaymentsService.reconcilePending`) | 1 min | Rapproche les paiements en attente avec le fournisseur : confirmés → séquestre, refusés → échec, jamais reçus et périmés → échec |
 
 Toutes sont sûres à plusieurs instances (verrou de ligne `FOR UPDATE SKIP LOCKED`, gardes d'état, clés d'idempotence côté fournisseur) et désactivables avec `JOBS_ENABLED=false`.

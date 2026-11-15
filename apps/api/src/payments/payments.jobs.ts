@@ -28,7 +28,8 @@ export class PaymentsJobs {
     if (this.enabled) await this.settlement.processPayouts().catch((e) => this.logger.error(`Reversements : ${e.message}`));
   }
 
-  @Interval(5 * 60_000)
+  // Chaque minute : un paiement Mobile Money confirmé après coup doit apparaître vite (le webhook est le chemin rapide, ceci le filet).
+  @Interval(60_000)
   async stalePaymentsTick() {
     if (this.enabled) await this.settlement.failStalePayments().catch((e) => this.logger.error(`Paiements en suspens : ${e.message}`));
   }

@@ -32,6 +32,13 @@ export class StubPaymentProvider extends PaymentProvider {
     return this.run('payout', `payout:${request.idempotencyKey}`, request.phone, request.amountXof);
   }
 
+  /** Le simulé est synchrone : un débit est soit connu (réussi ou refusé), soit jamais reçu. */
+  async reconcileCharge(idempotencyKey: string, providerRef: string | null) {
+    const known = this.results.get(`charge:${idempotencyKey}`);
+    if (!known) return { status: 'absent' as const };
+    return known.ok ? { status: 'ok' as const, providerRef: known.providerRef ?? providerRef ?? undefined } : { status: 'failed' as const };
+  }
+
   private async run(kind: 'charge' | 'refund' | 'payout', key: string, phone: string, amountXof: number): Promise<ProviderResult> {
     if (this.latencyMs) await delay(this.latencyMs);
     const known = this.results.get(key);
