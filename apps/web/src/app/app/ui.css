@@ -139,3 +139,19 @@
 .ui-chat__msg--mine .ui-chat__meta { color: var(--color-on-accent); justify-content: flex-end; }
 .ui-chat__empty { color: var(--color-text-muted); }
 .ui-chat__composer { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: var(--space-2); padding-block: var(--space-3); background: var(--color-bg); border-top: var(--border-width) solid var(--color-border); }
+
+/* Titre présent pour les lecteurs d'écran quand l'en-tête de l'écran affiche déjà le titre */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Écran d'état (hors ligne, page introuvable) : icône, titre, texte, action, centrés */
+.status-screen { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); text-align: center; }
+.status-screen__icon { color: var(--color-text-muted); }
+
+/* Squelette de chargement */
+.ui-skeleton { display: flex; flex-direction: column; gap: var(--space-3); }
+.ui-skeleton__line, .ui-skeleton__block { background: var(--color-surface-muted); border-radius: var(--radius-sm); animation: ui-pulse 1.4s ease-in-out infinite; }
+.ui-skeleton__line { height: 1rem; width: 70%; }
+.ui-skeleton__line--title { height: 1.75rem; width: 50%; }
+.ui-skeleton__block { height: 8rem; border-radius: var(--radius-card); }
+@keyframes ui-pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .ui-skeleton__line, .ui-skeleton__block { animation: none; } }

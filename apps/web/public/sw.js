@@ -1,5 +1,5 @@
 /*
- * Service worker de la PWA Covoiturage Bénin.
+ * Service worker de la PWA TOUDZ.
  * Règles :
  *  - la page « hors ligne » et les icônes sont mises en cache à l'installation ;
  *  - fichiers statiques de Next (/_next/static, noms à empreinte) et icônes : cache d'abord ;
@@ -8,7 +8,7 @@
  *    les données personnelles (réservations, paiements, pièces d'identité) ne sont pas stockées par le navigateur.
  * Changer VERSION invalide les anciens caches.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `covoiturage-${VERSION}`;
 const OFFLINE_URL = '/hors-ligne';
 const PRECACHE = [OFFLINE_URL, '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon.svg'];

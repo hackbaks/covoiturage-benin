@@ -41,7 +41,8 @@ async function refresh(refreshToken: string, doFetch: Fetch): Promise<{ tokens?:
       if (isTokenPair(t)) return { tokens: { accessToken: t.accessToken, refreshToken: t.refreshToken }, rejected: false };
     }
     // Jeton refusé = session terminée. Une panne du serveur (5xx) ne doit PAS déconnecter l'utilisateur.
-    return { rejected: r.status === 401 || r.status === 403 };
+    // 400 : jeton mal formé (cookie corrompu), jamais valable : même traitement qu'un refus.
+    return { rejected: r.status === 400 || r.status === 401 || r.status === 403 };
   } catch {
     return { rejected: false };
   }
@@ -56,7 +57,8 @@ export async function relay(input: RelayInput, doFetch: Fetch = fetch): Promise<
   if (WRITE.has(input.method) && !isSameOrigin(input.headers.origin, input.headers.host)) return { status: 403, body: null, contentType: null };
   if (!input.cookies.access && !input.cookies.refresh) return { status: 401, body: null, contentType: null };
 
-  let access = input.cookies.access;
+  // Un jeton d'accès qui n'a pas la forme d'un JWT (cookie corrompu) est ignoré : renouvelé ou, à défaut, session terminée.
+  let access = input.cookies.access && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(input.cookies.access) ? input.cookies.access : undefined;
   let renewed: TokenPair | undefined;
   let refreshToken = input.cookies.refresh;
 

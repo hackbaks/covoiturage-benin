@@ -64,6 +64,7 @@ export function Chat({ bookingId }: { bookingId: string }) {
 
   return (
     <Screen>
+      <h1 className="sr-only">Messages</h1>
       <Body small muted>
         Les échanges restent dans l’application : les numéros de téléphone écrits sont masqués. (mise à jour automatique)
       </Body>

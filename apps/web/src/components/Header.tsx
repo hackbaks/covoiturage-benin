@@ -36,6 +36,9 @@ export function Header() {
               </li>
             ))}
           </ul>
+          <Link href="/app" className="btn" onClick={close}>
+            Ouvrir l&apos;application web
+          </Link>
           <Link href={DOWNLOAD_HREF} className="btn btn--primary" onClick={close}>
             Télécharger l&apos;application
           </Link>
