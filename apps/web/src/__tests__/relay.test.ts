@@ -8,7 +8,7 @@ const base = (over: Partial<RelayInput> = {}): RelayInput => ({
   search: '?a=1',
   headers: { contentType: null, origin: null, host: 'app.exemple.bj', idempotencyKey: null, accept: null },
   body: null,
-  cookies: { access: 'A1', refresh: 'R1' },
+  cookies: { access: 'a.b.A1', refresh: 'R1' },
   ...over,
 });
 const urls = (f: ReturnType<typeof vi.fn>) => f.mock.calls.map((c) => String(c[0]));
@@ -27,13 +27,27 @@ describe('Relais vers l’API', () => {
     expect(f).not.toHaveBeenCalled();
   });
 
+  it('ignore un jeton d’accès corrompu : il est renouvelé avec le jeton de rafraîchissement, jamais envoyé à l’API', async () => {
+    const f = vi.fn().mockResolvedValueOnce(json(200, { accessToken: 'a.b.A2', refreshToken: 'R2' })).mockResolvedValueOnce(json(200, {}));
+    const out = await relay(base({ cookies: { access: 'corrompu', refresh: 'R1' } }), f);
+    expect(out.status).toBe(200);
+    expect(urls(f)[0]).toContain('/auth/refresh');
+    expect((f.mock.calls[1][1] as RequestInit).headers).toMatchObject({ Authorization: 'Bearer a.b.A2' });
+  });
+
+  it('termine la session (cookies effacés) quand le jeton d’accès est corrompu et que le refus du rafraîchissement est définitif', async () => {
+    const f = vi.fn().mockResolvedValueOnce(json(400, {}));
+    const out = await relay(base({ cookies: { access: 'corrompu', refresh: 'aussi-corrompu' } }), f);
+    expect(out).toMatchObject({ status: 401, clear: true });
+  });
+
   it('transmet le jeton du cookie, la clé d’idempotence et le corps', async () => {
     const f = vi.fn().mockResolvedValue(json(201, { id: 'b1' }));
     const body = new TextEncoder().encode('{"seats":1}').buffer as ArrayBuffer;
     const out = await relay(base({ method: 'POST', path: 'bookings', search: '', body, headers: { contentType: 'application/json', origin: 'https://app.exemple.bj', host: 'app.exemple.bj', idempotencyKey: 'k1', accept: null } }), f);
     expect(out.status).toBe(201);
     const init = f.mock.calls[0][1] as RequestInit;
-    expect(init.headers).toMatchObject({ Authorization: 'Bearer A1', 'Idempotency-Key': 'k1', 'Content-Type': 'application/json' });
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer a.b.A1', 'Idempotency-Key': 'k1', 'Content-Type': 'application/json' });
     expect(init.body).toBe(body);
     expect(out.tokens).toBeUndefined();
   });
@@ -42,21 +56,21 @@ describe('Relais vers l’API', () => {
     const f = vi
       .fn()
       .mockResolvedValueOnce(json(401, {}))
-      .mockResolvedValueOnce(json(200, { accessToken: 'A2', refreshToken: 'R2' }))
+      .mockResolvedValueOnce(json(200, { accessToken: 'a.b.A2', refreshToken: 'R2' }))
       .mockResolvedValueOnce(json(200, { ok: true }));
     const out = await relay(base(), f);
     expect(out.status).toBe(200);
-    expect(out.tokens).toEqual({ accessToken: 'A2', refreshToken: 'R2' });
+    expect(out.tokens).toEqual({ accessToken: 'a.b.A2', refreshToken: 'R2' });
     expect(urls(f)[1]).toMatch(/\/auth\/refresh$/);
-    expect((f.mock.calls[2][1] as RequestInit).headers).toMatchObject({ Authorization: 'Bearer A2' });
+    expect((f.mock.calls[2][1] as RequestInit).headers).toMatchObject({ Authorization: 'Bearer a.b.A2' });
   });
 
   it('renouvelle d’abord si le jeton d’accès a expiré (cookie absent)', async () => {
-    const f = vi.fn().mockResolvedValueOnce(json(200, { accessToken: 'A2', refreshToken: 'R2' })).mockResolvedValueOnce(json(200, {}));
+    const f = vi.fn().mockResolvedValueOnce(json(200, { accessToken: 'a.b.A2', refreshToken: 'R2' })).mockResolvedValueOnce(json(200, {}));
     const out = await relay(base({ cookies: { refresh: 'R1' } }), f);
     expect(out.status).toBe(200);
     expect(urls(f)[0]).toMatch(/\/auth\/refresh$/);
-    expect(out.tokens?.accessToken).toBe('A2');
+    expect(out.tokens?.accessToken).toBe('a.b.A2');
   });
 
   it('termine la session si le jeton de rafraîchissement est refusé', async () => {
@@ -88,16 +102,16 @@ describe('Relais : API injoignable ou trop lente en plein appel', () => {
   });
 
   it('une écriture coupée garde les jetons renouvelés pour ne pas perdre la session', async () => {
-    const f = vi.fn().mockResolvedValueOnce(json(200, { accessToken: 'A2', refreshToken: 'R2' })).mockRejectedValueOnce(new TypeError('fetch failed'));
+    const f = vi.fn().mockResolvedValueOnce(json(200, { accessToken: 'a.b.A2', refreshToken: 'R2' })).mockRejectedValueOnce(new TypeError('fetch failed'));
     const out = await relay(base({ cookies: { refresh: 'R1' } }), f);
     expect(out.status).toBe(502);
-    expect(out.tokens).toEqual({ accessToken: 'A2', refreshToken: 'R2' });
+    expect(out.tokens).toEqual({ accessToken: 'a.b.A2', refreshToken: 'R2' });
   });
 
   it('une coupure après un 401 puis un renouvellement réussi donne aussi 502', async () => {
-    const f = vi.fn().mockResolvedValueOnce(json(401, {})).mockResolvedValueOnce(json(200, { accessToken: 'A2', refreshToken: 'R2' })).mockRejectedValueOnce(new TypeError('x'));
+    const f = vi.fn().mockResolvedValueOnce(json(401, {})).mockResolvedValueOnce(json(200, { accessToken: 'a.b.A2', refreshToken: 'R2' })).mockRejectedValueOnce(new TypeError('x'));
     const out = await relay(base(), f);
     expect(out.status).toBe(502);
-    expect(out.tokens?.accessToken).toBe('A2');
+    expect(out.tokens?.accessToken).toBe('a.b.A2');
   });
 });

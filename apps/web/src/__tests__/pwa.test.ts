@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { colors } from '@covoiturage/design-system/tokens';
 import manifest from '@/app/manifest';
-import OfflinePage from '@/app/(site)/hors-ligne/page';
+import OfflinePage from '@/app/hors-ligne/page';
 
 const publicDir = path.resolve(__dirname, '../../public');
 
@@ -51,6 +51,12 @@ describe('Service worker', () => {
   });
 
   it('la page hors ligne est rendue sans dépendre du réseau', () => {
-    expect(renderToStaticMarkup(OfflinePage())).toContain('Vous n’êtes pas connecté.');
+    expect(renderToStaticMarkup(OfflinePage())).toContain('Tu n’es pas connecté');
+  });
+
+  it('la page hors ligne n’embarque ni l’en-tête ni le pied de page du site public', () => {
+    const html = renderToStaticMarkup(OfflinePage());
+    expect(html).not.toContain('site-header');
+    expect(html).not.toContain('site-footer');
   });
 });

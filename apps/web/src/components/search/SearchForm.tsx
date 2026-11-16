@@ -40,6 +40,7 @@ export function SearchForm() {
 
   return (
     <Screen>
+      <h1 className="sr-only">Rechercher un trajet</h1>
       <PlaceField label="Départ" value={origin} onChange={setOrigin} />
       <PlaceField label="Destination" value={destination} onChange={setDestination} allowCurrentLocation={false} />
       <DateTimeField label="Départ souhaité" value={departAt} onChange={setDepartAt} minimum={new Date()} />

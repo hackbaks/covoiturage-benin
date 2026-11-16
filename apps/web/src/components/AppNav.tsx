@@ -3,16 +3,19 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Car, House, Ticket, UserRound, type LucideIcon } from 'lucide-react';
-import { activeTab, APP_TABS } from '@/lib/app-nav';
+import { activeTab, APP_TABS, isBareScreen, isTabRoot } from '@/lib/app-nav';
 
 /** Icônes Lucide des onglets (traits fins, comme dans l'application mobile). */
 const icons: Record<string, LucideIcon> = { '/app': House, '/app/reservations': Ticket, '/app/conduire': Car, '/app/profil': UserRound };
 
 /** Navigation de l'espace connecté : barre d'onglets en bas sur téléphone, barre latérale sur grand écran. */
 export function AppNav() {
-  const current = activeTab(usePathname());
+  const pathname = usePathname();
+  const current = activeTab(pathname);
+  // Téléphone : la barre n'existe que sur les quatre écrans racines (comme les onglets du mobile) ; grand écran : barre latérale toujours là.
+  const mode = isBareScreen(pathname) ? ' app-nav--bare' : isTabRoot(pathname) ? '' : ' app-nav--sub';
   return (
-    <nav className="app-nav" aria-label="Navigation principale">
+    <nav className={`app-nav${mode}`} aria-label="Navigation principale">
       <ul className="app-nav__list">
         {APP_TABS.map((tab) => {
           const active = current?.href === tab.href;
