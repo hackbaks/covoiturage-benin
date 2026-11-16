@@ -13,7 +13,7 @@ Plateforme de partage de trajets au Bénin. Répondre en français. Monorepo pnp
 
 ## Design system
 
-- **Une seule source** : `packages/design-system`. Référence visuelle : **Omarchy, mode clair** (Flexoki Light). Spécification : `docs/design-system/DESIGN_SYSTEM.md` ; décisions de fusion : `docs/design-system/FUSION.md`.
+- **Une seule source** : `packages/design-system`. Charte visuelle : **TOUDZ** (blanc et bleu `#1646C4`, Inter, icônes Lucide, angles 10/12/16 px) : `docs/design-system/CHARTE_TOUDZ.md`. Spécification historique : `docs/design-system/DESIGN_SYSTEM.md` ; décisions de fusion : `docs/design-system/FUSION.md`.
 - **Jamais de couleur, de police ni de rayon écrits en dur** dans `apps/*` : variables CSS `var(--color-…)` sur le web, `useTheme()` et `space` sur mobile. Un hook (`.claude/hooks/design-guard.mjs`) et un test (`test/usage.test.ts`) le vérifient.
 - **Ne jamais supprimer un token** : `src/legacy.ts` et `test/no-regression.test.ts` garantissent qu'aucun token des trois sources d'origine ne se perd.
 - Après toute modification des tokens : `pnpm --filter @covoiturage/design-system sync:mobile` puis `pnpm --filter @covoiturage/design-system test`.

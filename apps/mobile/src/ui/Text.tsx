@@ -5,7 +5,7 @@ import { typographyNative } from '../design/tokens.generated';
 const designFamilies: readonly string[] = [typographyNative.heading, typographyNative.headingBold, typographyNative.body, typographyNative.bodyMedium, typographyNative.bodyBold, typographyNative.reading];
 
 /**
- * Texte de l'application : applique la police du design system (JetBrains Mono pour le corps) selon la graisse demandée.
+ * Texte de l'application : applique la police du design system (Inter) selon la graisse demandée.
  * Les polices personnalisées ont un fichier par graisse : `fontWeight` est alors neutralisé pour éviter un gras artificiel.
  * Tant que les fichiers ne sont pas chargés, la police système est utilisée et rien n'est modifié.
  */

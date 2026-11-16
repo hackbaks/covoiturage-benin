@@ -51,7 +51,7 @@ export default function Sos() {
       <H2>Appeler les secours</H2>
       {numbers.map((n) => {
         const url = telUrl(n.number);
-        return url ? <Button key={n.number} title={`📞 ${n.label} : ${n.number}`} variant="danger" onPress={() => void Linking.openURL(url)} /> : null;
+        return url ? <Button key={n.number} title={`${n.label} : ${n.number}`} variant="danger" onPress={() => void Linking.openURL(url)} /> : null;
       })}
 
       <H2>Prévenir notre équipe</H2>

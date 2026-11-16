@@ -72,7 +72,7 @@ export function Chat({ bookingId }: { bookingId: string }) {
       {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
       {!chat.isPending ? (
         <ul className="ui-chat" aria-label="Messages" aria-live="polite">
-          {messages.length === 0 ? <li className="ui-chat__empty">Aucun message. Dis bonjour 👋</li> : null}
+          {messages.length === 0 ? <li className="ui-chat__empty">Aucun message. Dis bonjour</li> : null}
           {messages.map((m) => {
             const mine = m.senderId === me;
             return (

@@ -43,21 +43,20 @@ describe('les applications consomment le design system, jamais des valeurs écri
       expect(scan('couleur écrite en dur')).toEqual([]);
     });
 
-    it(`${name} : aucune police étrangère à la référence (Geist, JetBrains Mono)`, () => {
-      expect(scan('police étrangère à la référence')).toEqual([]);
+    it(`${name} : aucune nom de police écrit en dur (la police Inter vient du design system)`, () => {
+      expect(scan('police écrite en dur')).toEqual([]);
     });
   }
 
   it('le back-office charge les polices et la feuille de variables du design system', () => {
     const layout = readFileSync(rel('apps/admin/src/app/layout.tsx'), 'utf8');
     expect(layout).toContain('@covoiturage/design-system/theme.css');
-    expect(layout).toContain('@fontsource-variable/geist');
-    expect(layout).toContain('@fontsource-variable/jetbrains-mono');
+    expect(layout).toContain('@fontsource-variable/inter');
   });
 
   it('le site public charge les polices, les variables et la révélation du design system', () => {
     const layout = readFileSync(rel('apps/web/src/app/layout.tsx'), 'utf8');
-    for (const entry of ['@covoiturage/design-system/theme.css', '@covoiturage/design-system/web/reveal.css', '@fontsource-variable/geist', '@fontsource-variable/jetbrains-mono']) {
+    for (const entry of ['@covoiturage/design-system/theme.css', '@covoiturage/design-system/web/reveal.css', '@fontsource-variable/inter']) {
       expect(layout).toContain(entry);
     }
   });
@@ -68,7 +67,7 @@ describe('les applications consomment le design system, jamais des valeurs écri
     expect(css).toContain('var(--tap-target-min)');
     expect(css).not.toContain('prefers-color-scheme: dark');
     expect(css).not.toMatch(/box-shadow|gradient\(|backdrop-filter|blur\(/);
-    expect(css).not.toMatch(/border-radius:(?!\s*(var\(--radius-none\)|0))/);
+    expect(css).not.toMatch(/border-radius:\s*\d+(\.\d+)?px/);
   });
 
   it('le back-office s’appuie sur les variables du design system et reste en mode clair', () => {
@@ -76,7 +75,7 @@ describe('les applications consomment le design system, jamais des valeurs écri
     expect(css).toContain('var(--color-accent)');
     expect(css).toContain('var(--control-height-md)');
     expect(css).not.toContain('prefers-color-scheme: dark');
-    expect(css).not.toMatch(/border-radius:\s*(8|10|12|16)px/);
+    expect(css).not.toMatch(/border-radius:\s*\d+(\.\d+)?px/);
   });
 
   it('le thème mobile vient du fichier généré et reste en mode clair', () => {
@@ -99,7 +98,7 @@ describe('les applications consomment le design system, jamais des valeurs écri
     expect(violations('#add { margin: 0 }')).toEqual([]);
     expect(violations('router.push("/aide#fee")')).toEqual([]);
     expect(violations('// Inter-section : texte libre')).toEqual([]);
-    expect(violations("fontFamily: 'Inter'")).toContain('police étrangère à la référence');
+    expect(violations("fontFamily: 'Inter'")).toContain('police écrite en dur');
   });
 
   it('la configuration Claude Code du design system est complète et cohérente', () => {

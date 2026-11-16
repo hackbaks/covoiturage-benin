@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Covoiturage Bénin",
+    "name": "TOUDZ",
     "slug": "covoiturage-benin",
     "scheme": "covoiturage",
     "version": "0.1.0",
@@ -20,7 +20,11 @@
         "ACCESS_FINE_LOCATION",
         "CAMERA",
         "POST_NOTIFICATIONS"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1646C4"
+      }
     },
     "plugins": [
       "expo-router",
@@ -29,25 +33,31 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Covoiturage Bénin utilise ta position pour te proposer des trajets proches, envoyer une alerte d'urgence et, pendant un trajet, la partager avec tes proches."
+          "locationWhenInUsePermission": "TOUDZ utilise ta position pour te proposer des trajets proches, envoyer une alerte d'urgence et, pendant un trajet, la partager avec tes proches."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Covoiturage Bénin accède à tes photos pour ajouter tes documents et ta photo de profil.",
-          "cameraPermission": "Covoiturage Bénin utilise l'appareil photo pour photographier tes documents."
+          "photosPermission": "TOUDZ accède à tes photos pour ajouter tes documents et ta photo de profil.",
+          "cameraPermission": "TOUDZ utilise l'appareil photo pour photographier tes documents."
         }
       ],
       [
         "expo-notifications",
         {
-          "color": "#0b7a4b"
+          "color": "#1646C4"
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1646C4"
     }
   }
 }

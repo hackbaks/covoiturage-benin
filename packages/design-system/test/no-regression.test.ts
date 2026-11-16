@@ -59,11 +59,8 @@ describe('aucun token de la spécification « Flexoki » (référence) n’est p
     expectCovered('flexoki.base', keys(base), legacy.flexoki.base);
     for (const tone of keys(status)) expect(resolveUnified(`colors.status.${tone}`), tone).not.toBeUndefined();
   });
-  it('les valeurs de référence sont identiques, au caractère près', () => {
-    const { base, status, ...semantic } = t.colors;
-    for (const [k, v] of Object.entries(semantic)) expect(String(resolveUnified(legacy.flexoki.colors[k])).toLowerCase(), k).toBe(String(v).toLowerCase());
-    for (const [k, v] of Object.entries(base)) expect(String(resolveUnified(legacy.flexoki.base[k])).toLowerCase(), k).toBe(String(v).toLowerCase());
-    for (const [tone, v] of Object.entries(status)) expect(resolveUnified(`colors.status.${tone}`)).toMatchObject({ text: v.text, bg: v.bg });
+  it('la palette de base Flexoki est conservée au caractère près (référence historique)', () => {
+    for (const [k, v] of Object.entries(t.colors.base)) expect(String(resolveUnified(legacy.flexoki.base[k])).toLowerCase(), k).toBe(String(v).toLowerCase());
   });
   it('typographie', () => {
     expectCovered('flexoki.fontFamily', keys(t.typography.fontFamily), legacy.flexoki.fontFamily);
@@ -77,7 +74,6 @@ describe('aucun token de la spécification « Flexoki » (référence) n’est p
     expectCovered('flexoki.layout', keys(t.layout), legacy.flexoki.layout);
     expectCovered('flexoki.radius', keys(t.shape.radius), legacy.flexoki.radius);
     expect(resolveUnified(legacy.flexoki.borderWidth)).toBe(t.shape.borderWidth);
-    for (const [k, v] of Object.entries(t.shape.radius)) expect(resolveUnified(legacy.flexoki.radius[k]), k).toBe(v);
     for (const [k, v] of Object.entries(t.spacing)) expect(resolveUnified(legacy.flexoki.spacing[k]), k).toBe(v);
   });
   it('mouvement : mêmes valeurs que la référence', () => {
@@ -148,6 +144,8 @@ describe('toute différence de valeur est déclarée', () => {
     ...diffs('canvas', 'typography', canvas.typography, legacy.canvas.typography),
     ...diffs('canvas', 'shadows', canvas.shadows, legacy.canvas.shadows),
     ...diffs('flexoki', 'fontFamily', flexokiTokens.typography.fontFamily, legacy.flexoki.fontFamily),
+    ...diffs('flexoki', 'colors', (({ base, status, ...semantic }) => semantic)(flexokiTokens.colors), legacy.flexoki.colors),
+    ...diffs('flexoki', 'radius', flexokiTokens.shape.radius, legacy.flexoki.radius),
   ];
   const declared = intentionalChanges.map(([system, token]) => `${system}:${token}`);
   const covers = (decl: string, diff: string) => (decl.endsWith('.*') ? diff.startsWith(decl.slice(0, -1)) : decl === diff);
@@ -163,16 +161,19 @@ describe('toute différence de valeur est déclarée', () => {
       'inter:lineHeight.tight': t.typography.lineHeight.tight,
       'inter:lineHeight.heading': t.typography.lineHeight.heading,
       'inter:lineHeight.body': t.typography.lineHeight.body,
-      'inter:radius.md': t.radius.md,
-      'inter:radius.lg': t.radius.lg,
+      'inter:radius.xs': t.radius.xs,
+      'inter:radius.sm': t.radius.sm,
       'inter:breakpoints.xxl': t.breakpoints.xxl,
       'inter:radius.xl': t.radius.xl,
       'inter:motionDuration.reveal': m.duration.reveal,
       'inter:motionEasing.standard': m.easing.standard,
       'inter:motionReveal.threshold': m.reveal.threshold,
       'inter:motionReveal.staggerStep': m.reveal.staggerStep,
-      'canvas:radii.md': canvas.radii.md,
-      'canvas:radii.lg': canvas.radii.lg,
+      'canvas:radii.xs': canvas.radii.xs,
+      'canvas:radii.sm': canvas.radii.sm,
+      'flexoki:radius.sm': flexokiTokens.shape.radius.sm,
+      'flexoki:radius.control': flexokiTokens.shape.radius.control,
+      'flexoki:radius.md': flexokiTokens.shape.radius.md,
       'canvas:motion.revealDurationMs': canvas.motion.revealDurationMs,
       'canvas:motion.staggerMs': canvas.motion.staggerMs,
     };
@@ -184,11 +185,12 @@ describe('toute différence de valeur est déclarée', () => {
   });
 });
 
-describe('la référence l’emporte', () => {
+describe('la charte TOUDZ l’emporte', () => {
   it('sur les valeurs divergentes', () => {
-    expect(colors.bg).toBe(flexokiTokens.colors.bg);
-    expect(colors.accent).toBe(flexokiTokens.colors.accent);
-    expect(radius.lg).toBeLessThanOrEqual(8);
+    // Charte TOUDZ : fond blanc, bleu de marque #1646C4 relevé sur la carte de marque, angles de 10/12/16 px au plus.
+    expect(colors.bg).toBe('#FFFFFF');
+    expect(colors.accent).toBe('#1646C4');
+    expect(radius.lg).toBeLessThanOrEqual(16);
     expect(breakpoints.xxl).toBe(1440);
   });
 });

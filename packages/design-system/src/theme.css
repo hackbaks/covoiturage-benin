@@ -8,38 +8,38 @@
   color-scheme: light;
 
   /* ---- Couleurs (canoniques) ---- */
-  --color-bg: #fffcf0;
-  --color-bg-subtle: #f2efe4;
-  --color-surface: #fffcf0;
+  --color-bg: #ffffff;
+  --color-bg-subtle: #f5f7fa;
+  --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-surface-muted: #e5e2d8;
-  --color-surface-inverse: #100f0f;
-  --color-text: #100f0f;
-  --color-text-secondary: #403e3c;
-  --color-text-muted: #575653;
-  --color-text-disabled: #878580;
-  --color-text-on-inverse: #fffcf0;
-  --color-border: #d6d3c8;
-  --color-border-strong: #a8a59b;
-  --color-border-control: #878580;
-  --color-accent: #205ea6;
-  --color-accent-hover: #17477f;
-  --color-accent-pressed: #12365f;
-  --color-accent-soft: #e4effb;
+  --color-surface-muted: #e9eef5;
+  --color-surface-inverse: #0b1b33;
+  --color-text: #0b1b33;
+  --color-text-secondary: #33445c;
+  --color-text-muted: #5b6b82;
+  --color-text-disabled: #8a97ab;
+  --color-text-on-inverse: #ffffff;
+  --color-border: #e3e8ef;
+  --color-border-strong: #b8c2d1;
+  --color-border-control: #7a8aa0;
+  --color-accent: #1646c4;
+  --color-accent-hover: #113a9f;
+  --color-accent-pressed: #0d2e80;
+  --color-accent-soft: #eaf0ff;
   --color-on-accent: #ffffff;
-  --color-accent-warm: #bc5215;
-  --color-focus-ring: #205ea6;
-  --color-overlay: rgb(16 15 15 / 42%);
-  --color-success-text: #48631f;
-  --color-success-bg: #e8eedc;
-  --color-warning-text: #805b00;
-  --color-warning-bg: #fff0c2;
-  --color-danger-text: #a22e27;
-  --color-danger-bg: #fce7e3;
-  --color-info-text: #205ea6;
-  --color-info-bg: #e4effb;
-  --color-neutral-text: #403e3c;
-  --color-neutral-bg: #f2efe4;
+  --color-accent-warm: #b45309;
+  --color-focus-ring: #1646c4;
+  --color-overlay: rgb(11 27 51 / 42%);
+  --color-success-text: #137a3a;
+  --color-success-bg: #e6f6ec;
+  --color-warning-text: #8a5100;
+  --color-warning-bg: #fff4db;
+  --color-danger-text: #b42318;
+  --color-danger-bg: #feecea;
+  --color-info-text: #1646c4;
+  --color-info-bg: #eaf0ff;
+  --color-neutral-text: #33445c;
+  --color-neutral-bg: #eef1f6;
 
   /* Palette de base Flexoki Light */
   --palette-paper: #fffcf0;
@@ -114,10 +114,10 @@
   --cb-color-neutral-bg: var(--color-neutral-bg);
 
   /* ---- Typographie ---- */
-  --font-family-heading: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-family-body: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, sfmono-regular, consolas, monospace;
-  --font-family-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, sfmono-regular, consolas, monospace;
-  --font-family-reading: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-family-heading: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-family-body: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-family-mono: ui-monospace, sfmono-regular, consolas, monospace;
+  --font-family-reading: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
 
   --text-caption: 0.75rem;
   --text-label: 0.8125rem;
@@ -220,10 +220,11 @@
 
   /* ---- Géométrie ---- */
   --radius-none: 0;
-  --radius-sm: 2px;
-  --radius-control: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --radius-sm: 6px;
+  --radius-control: 10px;
+  --radius-md: 12px;
+  --radius-card: 12px;
+  --radius-lg: 16px;
   --radius-pill: 999px;
   --border-width: 1px;
   --border-width-strong: 1.5px;
@@ -237,10 +238,10 @@
 
   /* ---- Ombres (aucune par défaut) ---- */
   --shadow-none: none;
-  --shadow-sm: 0 2px 8px rgb(16 15 15 / 7%);
-  --shadow-popover: 0 8px 24px rgb(16 15 15 / 10%);
-  --shadow-modal: 0 12px 32px rgb(16 15 15 / 12%);
-  --shadow-sheet: 0 -8px 28px rgb(16 15 15 / 12%);
+  --shadow-sm: 0 1px 2px rgb(11 27 51 / 8%);
+  --shadow-popover: 0 8px 24px rgb(11 27 51 / 10%);
+  --shadow-modal: 0 12px 32px rgb(11 27 51 / 12%);
+  --shadow-sheet: 0 -8px 28px rgb(11 27 51 / 12%);
   --shadow-md: var(--shadow-modal);
 
   /* ---- Couches ---- */

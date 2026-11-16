@@ -188,7 +188,7 @@ describe('design system dans apps/web', () => {
 
   it('le layout charge polices, variables et révélation du design system', () => {
     const layout = readFileSync(path.join(srcDir, 'app/layout.tsx'), 'utf8');
-    for (const s of ['@fontsource-variable/geist', '@fontsource-variable/jetbrains-mono', '@covoiturage/design-system/theme.css', '@covoiturage/design-system/web/reveal.css']) {
+    for (const s of ['@fontsource-variable/inter', '@covoiturage/design-system/theme.css', '@covoiturage/design-system/web/reveal.css']) {
       expect(layout).toContain(s);
     }
   });

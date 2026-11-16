@@ -1,16 +1,16 @@
 /**
- * Tokens du design system unique de Covoiturage Bénin.
+ * Tokens du design system unique de TOUDZ (anciennement « Covoiturage Bénin »).
  *
- * Référence visuelle : Omarchy, mode clair (palette Flexoki Light, titres Geist, corps JetBrains Mono, géométrie carrée,
- * un seul accent bleu). Cette base vient de la spécification « Flexoki » ; les deux autres spécifications (palette bleu-gris
- * « Inter » et palette « canvas ») y apportent seulement ce que la référence ne couvre pas : tailles tactiles, échelle
- * d'affichage, couches z, ombres de superposition, cartographie, mouvement détaillé, états métier.
- * En cas de conflit de valeur, la référence l'emporte (voir docs/design-system/FUSION.md).
+ * Direction visuelle « sobre et professionnelle » : fond blanc, bleu de marque #1646C4 pour l'action, vert pour une
+ * validation réussie, rouge pour une erreur, ambre pour une attente ; police Inter ; icônes Lucide (traits fins) ;
+ * angles légèrement arrondis (contrôles 10 px, cartes 12 px) ; aucune ombre par défaut.
+ * Elle remplace la référence précédente (Omarchy / Flexoki Light, géométrie carrée, Geist + JetBrains Mono) : aucun token n'a
+ * été supprimé, seules les valeurs ont changé (les valeurs d'origine sont documentées dans src/legacy.ts).
  *
  * Module neutre : aucune dépendance DOM ni React Native.
  */
 
-/** Palette de base Flexoki Light (valeurs brutes ; les composants utilisent les rôles sémantiques ci-dessous). */
+/** Palette de base Flexoki Light : conservée seulement comme référence historique (non dépréciée côté code, plus utilisée par l'interface). */
 export const palette = {
   paper: '#FFFCF0',
   ink: '#100F0F',
@@ -35,69 +35,65 @@ export const palette = {
 export const colors = {
   base: palette,
 
-  bg: '#FFFCF0',
-  bgSubtle: '#F2EFE4',
-  surface: '#FFFCF0',
+  bg: '#FFFFFF',
+  bgSubtle: '#F5F7FA',
+  surface: '#FFFFFF',
   surfaceRaised: '#FFFFFF',
-  surfaceMuted: '#E5E2D8',
-  /** Bandeau exceptionnel ou pied de page sombre (apport de la spécification « canvas »). */
-  surfaceInverse: '#100F0F',
+  surfaceMuted: '#E9EEF5',
+  /** Bandeau exceptionnel ou pied de page sombre. */
+  surfaceInverse: '#0B1B33',
 
-  text: '#100F0F',
-  textSecondary: '#403E3C',
-  textMuted: '#575653',
-  textDisabled: '#878580',
-  textOnInverse: '#FFFCF0',
+  text: '#0B1B33',
+  textSecondary: '#33445C',
+  textMuted: '#5B6B82',
+  textDisabled: '#8A97AB',
+  textOnInverse: '#FFFFFF',
 
-  border: '#D6D3C8',
-  borderStrong: '#A8A59B',
-  /**
-   * Bordure d'un contrôle de saisie. Les spécifications demandent à la fois « bordure forte #A8A59B » et un contraste
-   * d'au moins 3:1 pour les contrôles ; #A8A59B n'atteint que 2,4:1. #878580 (palette Flexoki) atteint 3,59:1.
-   */
-  borderControl: '#878580',
+  border: '#E3E8EF',
+  borderStrong: '#B8C2D1',
+  /** Bordure d'un contrôle de saisie : 3,52:1 sur blanc (WCAG 1.4.11 exige 3:1). */
+  borderControl: '#7A8AA0',
 
-  accent: '#205EA6',
-  accentHover: '#17477F',
-  accentPressed: '#12365F',
-  accentSoft: '#E4EFFB',
+  /** Bleu de marque TOUDZ (relevé sur la carte de marque : #1646C4). 7,76:1 sur blanc. */
+  accent: '#1646C4',
+  accentHover: '#113A9F',
+  accentPressed: '#0D2E80',
+  accentSoft: '#EAF0FF',
   onAccent: '#FFFFFF',
-  /** Accent éditorial peu fréquent, jamais pour encoder un statut critique. Texte seulement sur `bg` ou `surfaceRaised` (4,7:1 et plus) ; sur `bgSubtle` (4,2:1), grand texte ou décor. */
-  accentWarm: '#BC5215',
+  /** Accent éditorial peu fréquent, jamais pour encoder un statut critique (5,02:1 sur blanc). */
+  accentWarm: '#B45309',
 
-  focusRing: '#205EA6',
-  overlay: 'rgba(16, 15, 15, 0.42)',
+  focusRing: '#1646C4',
+  overlay: 'rgba(11, 27, 51, 0.42)',
 
   status: {
-    success: { text: '#48631F', bg: '#E8EEDC', source: '#879A39' },
-    warning: { text: '#805B00', bg: '#FFF0C2', source: '#D0A215' },
-    danger: { text: '#A22E27', bg: '#FCE7E3', source: '#D14D41' },
-    info: { text: '#205EA6', bg: '#E4EFFB', source: '#205EA6' },
-    neutral: { text: '#403E3C', bg: '#F2EFE4', source: '#878580' },
+    success: { text: '#137A3A', bg: '#E6F6EC', source: '#16A34A' },
+    warning: { text: '#8A5100', bg: '#FFF4DB', source: '#D97706' },
+    danger: { text: '#B42318', bg: '#FEECEA', source: '#DC2626' },
+    info: { text: '#1646C4', bg: '#EAF0FF', source: '#1646C4' },
+    neutral: { text: '#33445C', bg: '#EEF1F6', source: '#8A97AB' },
   },
 } as const;
 
 export const typography = {
   fontFamily: {
-    heading: '"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif',
-    body: '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace',
-    mono: '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace',
-    /**
-     * Rôle ajouté pour les longs textes de lecture (textes juridiques, aide) : la spécification « canvas » demande une
-     * sans-serif pour la lecture prolongée. N'est pas utilisé pour l'interface courante, qui reste en monospace.
-     */
-    reading: '"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif',
+    heading: '"Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif',
+    body: '"Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif',
+    /** Chiffres et codes : monospace système (aucune police de données supplémentaire à charger). */
+    mono: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+    /** Longs textes de lecture (textes juridiques, aide). */
+    reading: '"Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif',
   },
   /** Noms de familles chargées nativement (expo-font) et leurs repli système. */
   native: {
-    heading: 'Geist_600SemiBold',
-    headingBold: 'Geist_700Bold',
-    body: 'JetBrainsMono_400Regular',
-    bodyMedium: 'JetBrainsMono_500Medium',
-    bodyBold: 'JetBrainsMono_700Bold',
-    reading: 'Geist_400Regular',
+    heading: 'Inter_600SemiBold',
+    headingBold: 'Inter_700Bold',
+    body: 'Inter_400Regular',
+    bodyMedium: 'Inter_500Medium',
+    bodyBold: 'Inter_600SemiBold',
+    reading: 'Inter_400Regular',
     fallbackHeading: 'System',
-    fallbackBody: 'monospace',
+    fallbackBody: 'System',
   },
   /** Tailles de rôle (px web / sp natif). */
   size: {
@@ -160,26 +156,28 @@ export const layout = {
   sectionSpace: { editorialMin: 64, editorialMax: 128, productMin: 32, productMax: 72 },
 } as const;
 
-/** Géométrie carrée par défaut ; les rayons sont des exceptions contrôlées. */
+/** Angles légèrement arrondis : contrôles 10 px, cartes 12 px, grands panneaux 16 px, pastilles complètes. */
 export const radius = {
   none: 0,
-  sm: 2,
-  control: 4,
-  md: 6,
-  /** Plafond des grands panneaux (feuilles basses, modales) : la référence reste carrée. */
-  lg: 8,
+  sm: 6,
+  control: 10,
+  md: 12,
+  /** Cartes, bandeaux et blocs d'information. */
+  card: 12,
+  /** Grands panneaux (feuilles basses, modales). */
+  lg: 16,
   pill: 999,
 } as const;
 
 export const border = { width: 1, widthStrong: 1.5 } as const;
 
-/** Aucune ombre par défaut ; les ombres servent seulement aux superpositions. */
+/** Aucune ombre par défaut ; les ombres servent seulement aux superpositions, toujours très légères. */
 export const shadow = {
   none: 'none',
-  sm: '0 2px 8px rgba(16, 15, 15, 0.07)',
-  popover: '0 8px 24px rgba(16, 15, 15, 0.1)',
-  modal: '0 12px 32px rgba(16, 15, 15, 0.12)',
-  sheet: '0 -8px 28px rgba(16, 15, 15, 0.12)',
+  sm: '0 1px 2px rgba(11, 27, 51, 0.08)',
+  popover: '0 8px 24px rgba(11, 27, 51, 0.1)',
+  modal: '0 12px 32px rgba(11, 27, 51, 0.12)',
+  sheet: '0 -8px 28px rgba(11, 27, 51, 0.12)',
 } as const;
 
 export const controlSize = {

@@ -21,53 +21,53 @@ export const colors = {
     "cyan": "#3AA99F",
     "brown": "#683B15"
   },
-  "bg": "#FFFCF0",
-  "bgSubtle": "#F2EFE4",
-  "surface": "#FFFCF0",
+  "bg": "#FFFFFF",
+  "bgSubtle": "#F5F7FA",
+  "surface": "#FFFFFF",
   "surfaceRaised": "#FFFFFF",
-  "surfaceMuted": "#E5E2D8",
-  "surfaceInverse": "#100F0F",
-  "text": "#100F0F",
-  "textSecondary": "#403E3C",
-  "textMuted": "#575653",
-  "textDisabled": "#878580",
-  "textOnInverse": "#FFFCF0",
-  "border": "#D6D3C8",
-  "borderStrong": "#A8A59B",
-  "borderControl": "#878580",
-  "accent": "#205EA6",
-  "accentHover": "#17477F",
-  "accentPressed": "#12365F",
-  "accentSoft": "#E4EFFB",
+  "surfaceMuted": "#E9EEF5",
+  "surfaceInverse": "#0B1B33",
+  "text": "#0B1B33",
+  "textSecondary": "#33445C",
+  "textMuted": "#5B6B82",
+  "textDisabled": "#8A97AB",
+  "textOnInverse": "#FFFFFF",
+  "border": "#E3E8EF",
+  "borderStrong": "#B8C2D1",
+  "borderControl": "#7A8AA0",
+  "accent": "#1646C4",
+  "accentHover": "#113A9F",
+  "accentPressed": "#0D2E80",
+  "accentSoft": "#EAF0FF",
   "onAccent": "#FFFFFF",
-  "accentWarm": "#BC5215",
-  "focusRing": "#205EA6",
-  "overlay": "rgba(16, 15, 15, 0.42)",
+  "accentWarm": "#B45309",
+  "focusRing": "#1646C4",
+  "overlay": "rgba(11, 27, 51, 0.42)",
   "status": {
     "success": {
-      "text": "#48631F",
-      "bg": "#E8EEDC",
-      "source": "#879A39"
+      "text": "#137A3A",
+      "bg": "#E6F6EC",
+      "source": "#16A34A"
     },
     "warning": {
-      "text": "#805B00",
-      "bg": "#FFF0C2",
-      "source": "#D0A215"
+      "text": "#8A5100",
+      "bg": "#FFF4DB",
+      "source": "#D97706"
     },
     "danger": {
-      "text": "#A22E27",
-      "bg": "#FCE7E3",
-      "source": "#D14D41"
+      "text": "#B42318",
+      "bg": "#FEECEA",
+      "source": "#DC2626"
     },
     "info": {
-      "text": "#205EA6",
-      "bg": "#E4EFFB",
-      "source": "#205EA6"
+      "text": "#1646C4",
+      "bg": "#EAF0FF",
+      "source": "#1646C4"
     },
     "neutral": {
-      "text": "#403E3C",
-      "bg": "#F2EFE4",
-      "source": "#878580"
+      "text": "#33445C",
+      "bg": "#EEF1F6",
+      "source": "#8A97AB"
     }
   }
 } as const;
@@ -112,10 +112,11 @@ export const spacing = {
 
 export const radius = {
   "none": 0,
-  "sm": 2,
-  "control": 4,
-  "md": 6,
-  "lg": 8,
+  "sm": 6,
+  "control": 10,
+  "md": 12,
+  "card": 12,
+  "lg": 16,
   "pill": 999
 } as const;
 
@@ -144,14 +145,14 @@ export const zIndex = {
 } as const;
 
 export const typographyNative = {
-  "heading": "Geist_600SemiBold",
-  "headingBold": "Geist_700Bold",
-  "body": "JetBrainsMono_400Regular",
-  "bodyMedium": "JetBrainsMono_500Medium",
-  "bodyBold": "JetBrainsMono_700Bold",
-  "reading": "Geist_400Regular",
+  "heading": "Inter_600SemiBold",
+  "headingBold": "Inter_700Bold",
+  "body": "Inter_400Regular",
+  "bodyMedium": "Inter_500Medium",
+  "bodyBold": "Inter_600SemiBold",
+  "reading": "Inter_400Regular",
   "fallbackHeading": "System",
-  "fallbackBody": "monospace",
+  "fallbackBody": "System",
   "size": {
     "caption": 12,
     "label": 13,
@@ -233,18 +234,18 @@ export const mapPalette = {
   "water": "#E4EFFB",
   "park": "#E8EEDC",
   "road": "#FFFCF0",
-  "roadBorder": "#D6D3C8",
-  "arterial": "#E5E2D8",
-  "label": "#575653",
+  "roadBorder": "#E3E8EF",
+  "arterial": "#E9EEF5",
+  "label": "#5B6B82",
   "labelStroke": "#F7F4EA",
-  "boundary": "#D6D3C8",
+  "boundary": "#E3E8EF",
   "poiLabel": "#6B6A63",
-  "route": "#205EA6",
-  "routeOutline": "#FFFCF0",
-  "origin": "#205EA6",
-  "destination": "#100F0F",
-  "meetingPoint": "#BC5215",
-  "selectedHalo": "#E4EFFB"
+  "route": "#1646C4",
+  "routeOutline": "#FFFFFF",
+  "origin": "#1646C4",
+  "destination": "#0B1B33",
+  "meetingPoint": "#B45309",
+  "selectedHalo": "#EAF0FF"
 } as const;
 
 export const googleMapsFallbackStyle = [
@@ -260,7 +261,7 @@ export const googleMapsFallbackStyle = [
     "elementType": "labels.text.fill",
     "stylers": [
       {
-        "color": "#575653"
+        "color": "#5B6B82"
       }
     ]
   },
@@ -277,7 +278,7 @@ export const googleMapsFallbackStyle = [
     "elementType": "geometry.stroke",
     "stylers": [
       {
-        "color": "#D6D3C8"
+        "color": "#E3E8EF"
       }
     ]
   },
@@ -322,7 +323,7 @@ export const googleMapsFallbackStyle = [
     "elementType": "geometry.stroke",
     "stylers": [
       {
-        "color": "#D6D3C8"
+        "color": "#E3E8EF"
       }
     ]
   },
@@ -331,7 +332,7 @@ export const googleMapsFallbackStyle = [
     "elementType": "geometry",
     "stylers": [
       {
-        "color": "#E5E2D8"
+        "color": "#E9EEF5"
       }
     ]
   },
@@ -378,63 +379,63 @@ export const statusLabel = {
 
 export const lightTheme = {
   "dark": false,
-  "bg": "#FFFCF0",
-  "surface": "#FFFCF0",
-  "text": "#100F0F",
-  "muted": "#575653",
-  "border": "#D6D3C8",
-  "primary": "#205EA6",
+  "bg": "#FFFFFF",
+  "surface": "#FFFFFF",
+  "text": "#0B1B33",
+  "muted": "#5B6B82",
+  "border": "#E3E8EF",
+  "primary": "#1646C4",
   "onPrimary": "#FFFFFF",
-  "danger": "#A22E27",
-  "warn": "#805B00",
-  "good": "#48631F",
-  "focus": "#205EA6",
-  "bgSubtle": "#F2EFE4",
+  "danger": "#B42318",
+  "warn": "#8A5100",
+  "good": "#137A3A",
+  "focus": "#1646C4",
+  "bgSubtle": "#F5F7FA",
   "surfaceRaised": "#FFFFFF",
-  "surfaceMuted": "#E5E2D8",
-  "textSecondary": "#403E3C",
-  "textDisabled": "#878580",
-  "borderStrong": "#A8A59B",
-  "borderControl": "#878580",
-  "accentSoft": "#E4EFFB",
-  "accentHover": "#17477F",
-  "accentPressed": "#12365F",
-  "accentWarm": "#BC5215",
-  "overlay": "rgba(16, 15, 15, 0.42)",
+  "surfaceMuted": "#E9EEF5",
+  "textSecondary": "#33445C",
+  "textDisabled": "#8A97AB",
+  "borderStrong": "#B8C2D1",
+  "borderControl": "#7A8AA0",
+  "accentSoft": "#EAF0FF",
+  "accentHover": "#113A9F",
+  "accentPressed": "#0D2E80",
+  "accentWarm": "#B45309",
+  "overlay": "rgba(11, 27, 51, 0.42)",
   "status": {
     "success": {
-      "text": "#48631F",
-      "bg": "#E8EEDC",
-      "source": "#879A39"
+      "text": "#137A3A",
+      "bg": "#E6F6EC",
+      "source": "#16A34A"
     },
     "warning": {
-      "text": "#805B00",
-      "bg": "#FFF0C2",
-      "source": "#D0A215"
+      "text": "#8A5100",
+      "bg": "#FFF4DB",
+      "source": "#D97706"
     },
     "danger": {
-      "text": "#A22E27",
-      "bg": "#FCE7E3",
-      "source": "#D14D41"
+      "text": "#B42318",
+      "bg": "#FEECEA",
+      "source": "#DC2626"
     },
     "info": {
-      "text": "#205EA6",
-      "bg": "#E4EFFB",
-      "source": "#205EA6"
+      "text": "#1646C4",
+      "bg": "#EAF0FF",
+      "source": "#1646C4"
     },
     "neutral": {
-      "text": "#403E3C",
-      "bg": "#F2EFE4",
-      "source": "#878580"
+      "text": "#33445C",
+      "bg": "#EEF1F6",
+      "source": "#8A97AB"
     }
   }
 } as const;
 
 export const fontFamiliesLoaded = {
-  "heading": "Geist_600SemiBold",
-  "headingBold": "Geist_700Bold",
-  "body": "JetBrainsMono_400Regular",
-  "bodyMedium": "JetBrainsMono_500Medium",
-  "bodyBold": "JetBrainsMono_700Bold",
-  "reading": "Geist_400Regular"
+  "heading": "Inter_600SemiBold",
+  "headingBold": "Inter_700Bold",
+  "body": "Inter_400Regular",
+  "bodyMedium": "Inter_500Medium",
+  "bodyBold": "Inter_600SemiBold",
+  "reading": "Inter_400Regular"
 } as const;

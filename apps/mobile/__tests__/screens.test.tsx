@@ -106,13 +106,13 @@ describe('écran d’urgence', () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
     await render(<Sos />);
 
-    await fireEvent.press(screen.getByLabelText('📞 Police / Gendarmerie : 117'));
+    await fireEvent.press(screen.getByLabelText('Police / Gendarmerie : 117'));
     expect(open).toHaveBeenCalledWith('tel:117');
 
     await fireEvent.press(screen.getByLabelText('Envoyer une alerte'));
     expect(await screen.findByText(/Impossible de joindre notre équipe/)).toBeTruthy();
     // Les numéros restent affichés et utilisables
-    expect(screen.getByLabelText('📞 Sapeurs-pompiers : 118')).toBeTruthy();
+    expect(screen.getByLabelText('Sapeurs-pompiers : 118')).toBeTruthy();
     expect(screen.getByLabelText('Réessayer')).toBeTruthy();
   });
 
@@ -124,6 +124,6 @@ describe('écran d’urgence', () => {
     const sent = api.triggerEmergency.mock.calls[0][0];
     expect(sent.lat).toBeUndefined();
     expect(sent.lng).toBeUndefined();
-    expect(screen.getByLabelText('📞 Police : 117')).toBeTruthy(); // numéros du serveur
+    expect(screen.getByLabelText('Police : 117')).toBeTruthy(); // numéros du serveur
   });
 });
