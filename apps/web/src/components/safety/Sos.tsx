@@ -1,5 +1,6 @@
 'use client';
 
+import { Phone } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/controls';
 import { Banner, Body, Card, H1, H2, Screen } from '@/components/ui/kit';
@@ -42,7 +43,7 @@ export function Sos({ tripId }: { tripId?: string }) {
         const url = telUrl(n.number);
         return url ? (
           <a key={n.number} href={url} className="ui-button ui-button--danger">
-            📞 {n.label} : {n.number}
+            <Phone size={18} strokeWidth={1.75} aria-hidden="true" /> {n.label} : {n.number}
           </a>
         ) : null;
       })}

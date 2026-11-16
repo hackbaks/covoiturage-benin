@@ -33,7 +33,8 @@ describe('Navigation de l’espace connecté', () => {
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toMatch(/aria-current="page"[^>]*>.*?Réservations/s);
     expect(html).toContain('aria-label="Navigation principale"');
-    expect(html.match(/aria-hidden="true"/g)).toHaveLength(4);
+    expect(html.match(/<svg[^>]*aria-hidden="true"/g)).toHaveLength(4); // une icône Lucide par onglet
+    expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u); // aucun emoji
   });
 });
 

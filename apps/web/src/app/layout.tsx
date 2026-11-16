@@ -9,11 +9,11 @@ import { colors } from '@covoiturage/design-system/tokens';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 
 export const metadata: Metadata = {
-  title: { default: 'Covoiturage Bénin : partagez le trajet que vous faites déjà', template: '%s · Covoiturage Bénin' },
+  title: { default: 'TOUDZ : covoiturage au Bénin, partagez le trajet que vous faites déjà', template: '%s · TOUDZ' },
   description: 'Partage de trajets entre particuliers au Bénin. Pilote entre Porto-Novo et Cotonou : conducteurs et véhicules vérifiés, prix fixé par le conducteur, paiement par Mobile Money.',
-  applicationName: 'Covoiturage Bénin',
+  applicationName: 'TOUDZ',
   icons: { icon: [{ url: '/icons/icon.svg', type: 'image/svg+xml' }, { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }], apple: '/icons/apple-touch-icon.png' },
-  appleWebApp: { capable: true, title: 'Covoiturage', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'TOUDZ', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {

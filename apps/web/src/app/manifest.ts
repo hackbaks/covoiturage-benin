@@ -9,7 +9,7 @@ import { SITE_NAME } from '@/lib/site';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: SITE_NAME,
-    short_name: 'Covoiturage',
+    short_name: 'TOUDZ',
     description: 'Partage de trajets entre particuliers au Bénin : trouvez un trajet ou publiez le vôtre.',
     lang: 'fr',
     dir: 'ltr',

@@ -23,7 +23,7 @@
 }
 .app-nav__link:hover { color: var(--color-text); }
 .app-nav__link[aria-current='page'] { color: var(--color-accent); }
-.app-nav__icon { font-size: 1.25rem; line-height: 1; }
+.app-nav__icon { display: inline-flex; line-height: 1; }
 
 @media (min-width: 64rem) {
   .app-shell { display: grid; grid-template-columns: 16rem 1fr; grid-template-rows: auto 1fr; }
@@ -38,5 +38,7 @@
 
 /* Connexion : colonne centrée, sans navigation */
 .login-shell { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; background: var(--color-bg); padding: var(--space-8) var(--page-gutter); }
-.login-shell__brand { margin: 0 0 var(--space-8); font-family: var(--font-family-heading); font-weight: 700; font-size: var(--text-h6); }
+.login-shell__brand { margin: 0 0 var(--space-8); text-align: center; }
+.login-shell__name { margin: 0; font-family: var(--font-family-heading); font-weight: 800; font-size: var(--text-h3); letter-spacing: -0.02em; color: var(--color-accent); }
+.login-shell__tag { margin: var(--space-1) 0 0; color: var(--color-text-muted); font-size: var(--text-body-sm); }
 .login-shell__main { width: 100%; max-width: 28rem; }

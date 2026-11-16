@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Car, House, Ticket, UserRound, type LucideIcon } from 'lucide-react';
 import { activeTab, APP_TABS } from '@/lib/app-nav';
 
-/** Mêmes glyphes que les onglets de l'application mobile. */
-const glyphs: Record<string, string> = { '/app': '🏠', '/app/reservations': '🎫', '/app/conduire': '🚗', '/app/profil': '👤' };
+/** Icônes Lucide des onglets (traits fins, comme dans l'application mobile). */
+const icons: Record<string, LucideIcon> = { '/app': House, '/app/reservations': Ticket, '/app/conduire': Car, '/app/profil': UserRound };
 
 /** Navigation de l'espace connecté : barre d'onglets en bas sur téléphone, barre latérale sur grand écran. */
 export function AppNav() {
@@ -15,11 +16,12 @@ export function AppNav() {
       <ul className="app-nav__list">
         {APP_TABS.map((tab) => {
           const active = current?.href === tab.href;
+          const Icon = icons[tab.href];
           return (
             <li key={tab.href}>
               <Link href={tab.href} className="app-nav__link" aria-current={active ? 'page' : undefined}>
                 <span className="app-nav__icon" aria-hidden="true">
-                  {glyphs[tab.href]}
+                  <Icon size={22} strokeWidth={active ? 2.25 : 1.75} />
                 </span>
                 <span>{tab.label}</span>
               </Link>
