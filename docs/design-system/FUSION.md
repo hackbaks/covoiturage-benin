@@ -1,3 +1,5 @@
+> **Mise à jour :** la charte visuelle en vigueur est la **charte TOUDZ** (`CHARTE_TOUDZ.md`) : blanc et bleu `#1646C4`, Inter, icônes Lucide, angles 10/12/16 px. Les valeurs Flexoki / carrées / Geist / JetBrains Mono décrites plus bas sont l'état antérieur (voir `packages/design-system/src/legacy.ts`).
+
 # Fusion des trois design systems
 
 Le dossier [`design/`](../../design) contient trois spécifications. Elles ont été fusionnées en **un seul design system**, [`packages/design-system`](../../packages/design-system), dont la référence visuelle est **Omarchy en mode clair**.

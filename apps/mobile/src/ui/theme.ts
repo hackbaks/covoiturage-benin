@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { controlSize, fontFamiliesLoaded, lightTheme, radius as radiusTokens, spacing } from '../design/tokens.generated';
 
 /**
- * Thème de l'application : design system unique de Covoiturage Bénin (mode clair, référence Omarchy / Flexoki Light).
+ * Thème de l'application : design system unique de TOUDZ (mode clair, charte blanc et bleu #1646C4, Inter).
  * Les valeurs sont générées depuis packages/design-system (voir src/design/tokens.generated.ts) : ne jamais recopier une
  * couleur ici. Un seul thème ; les clés historiques (bg, surface, text, muted, border, primary, onPrimary, danger, warn,
  * good, focus) sont conservées pour tous les écrans.
@@ -13,15 +13,15 @@ export const useTheme = (): Theme => lightTheme;
 
 export const space = { xs: spacing[1], sm: spacing[2], md: spacing[3], lg: spacing[4], xl: spacing[6], xxl: spacing[8] } as const;
 
-/** Rayon des contrôles (boutons, champs). La référence est carrée : les cartes n'ont pas de rayon. */
+/** Rayon des contrôles (boutons, champs : 10 dp) et des cartes (12 dp), charte TOUDZ. */
 export const radius = radiusTokens.control;
-export const cardRadius = radiusTokens.none;
+export const cardRadius = radiusTokens.card;
 /** Zone tactile minimale recommandée (48 dp) : l'application est utilisée en marchant, souvent d'une main. */
 export const MIN_TOUCH = controlSize.nativeTapTarget;
 
 // ---------------------------------------------------------------------------------------------- polices
 
-/** Passe à vrai quand expo-font a chargé Geist et JetBrains Mono ; avant (ou en cas d'échec), repli sur la police système. */
+/** Passe à vrai quand expo-font a chargé Inter ; avant (ou en cas d'échec), repli sur la police système. */
 let customFontsLoaded = false;
 const listeners = new Set<() => void>();
 export function setCustomFontsLoaded(loaded: boolean): void {

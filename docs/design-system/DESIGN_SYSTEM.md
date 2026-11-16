@@ -1,3 +1,5 @@
+> **Mise à jour :** la charte visuelle en vigueur est la **charte TOUDZ** (`CHARTE_TOUDZ.md`) : blanc et bleu `#1646C4`, Inter, icônes Lucide, angles 10/12/16 px. Les valeurs Flexoki / carrées / Geist / JetBrains Mono décrites plus bas sont l'état antérieur (voir `packages/design-system/src/legacy.ts`).
+
 # Design system — Covoiturage Bénin
 
 **Version 1.0 · Plateformes : site web, application mobile Android/iOS, back-office · Référence : Omarchy, mode clair (Flexoki Light)**

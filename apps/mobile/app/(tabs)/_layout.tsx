@@ -1,12 +1,13 @@
 import { Tabs } from 'expo-router';
+import { Car, House, Ticket, UserRound, type LucideIcon } from 'lucide-react-native';
 import { ColorValue } from 'react-native';
 import { useFontSet, useTheme } from '../../src/ui/theme';
 import { TabBarButton } from '../../src/ui/TabBarButton';
-import { Text } from '../../src/ui/Text';
 
-const icon = (glyph: string) =>
-  function TabIcon({ color }: { color: ColorValue }) {
-    return <Text style={{ color, fontSize: 20 }} importantForAccessibility="no">{glyph}</Text>;
+/** Icônes Lucide des onglets (traits fins), masquées aux lecteurs d'écran : l'étiquette de l'onglet suffit. */
+const icon = (Icon: LucideIcon) =>
+  function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
+    return <Icon size={22} color={color as string} strokeWidth={focused ? 2.25 : 1.75} importantForAccessibility="no" />;
   };
 
 export default function TabsLayout() {
@@ -26,10 +27,10 @@ export default function TabsLayout() {
         headerShadowVisible: false,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Accueil', tabBarIcon: icon('🏠') }} />
-      <Tabs.Screen name="bookings" options={{ title: 'Réservations', tabBarIcon: icon('🎫') }} />
-      <Tabs.Screen name="drive" options={{ title: 'Conduire', tabBarIcon: icon('🚗') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profil', tabBarIcon: icon('👤') }} />
+      <Tabs.Screen name="index" options={{ title: 'Accueil', tabBarIcon: icon(House) }} />
+      <Tabs.Screen name="bookings" options={{ title: 'Réservations', tabBarIcon: icon(Ticket) }} />
+      <Tabs.Screen name="drive" options={{ title: 'Conduire', tabBarIcon: icon(Car) }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profil', tabBarIcon: icon(UserRound) }} />
     </Tabs>
   );
 }

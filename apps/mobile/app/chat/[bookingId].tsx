@@ -66,7 +66,7 @@ export default function Chat() {
             contentContainerStyle={{ padding: 16, gap: 8 }}
             onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
             ListHeaderComponent={<Body small muted>Les échanges restent dans l’application : les numéros de téléphone écrits sont masqués.{chat.live ? '' : ' (mise à jour automatique)'}</Body>}
-            ListEmptyComponent={<Body muted>Aucun message. Dis bonjour 👋</Body>}
+            ListEmptyComponent={<Body muted>Aucun message. Dis bonjour</Body>}
             renderItem={({ item }) => {
               const mine = item.senderId === me;
               return (

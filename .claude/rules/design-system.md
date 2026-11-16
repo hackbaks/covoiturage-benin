@@ -1,5 +1,5 @@
 ---
-description: Règles du design system unique (Omarchy, mode clair) pour le back-office, le mobile et le package
+description: Règles du design system unique (charte TOUDZ : blanc et bleu, Inter, Lucide) pour le back-office, le mobile et le package
 paths:
   - "apps/admin/src/**"
   - "apps/mobile/app/**"
@@ -9,7 +9,7 @@ paths:
 
 # Design system — règles
 
-Source unique : `packages/design-system`. Référence : Omarchy, mode clair (Flexoki Light). Spécification : `docs/design-system/DESIGN_SYSTEM.md`.
+Source unique : `packages/design-system`. Charte : TOUDZ (blanc, bleu `#1646C4`, Inter, icônes Lucide, angles 10/12/16 px) — `docs/design-system/CHARTE_TOUDZ.md`. Spécification historique : `docs/design-system/DESIGN_SYSTEM.md`.
 
 ## À faire
 
@@ -21,8 +21,8 @@ Source unique : `packages/design-system`. Référence : Omarchy, mode clair (Fle
 
 ## À ne pas faire
 
-- Écrire une couleur hexadécimale, `rgb()`, un nom de police (Inter, Roboto, Arial…) ou un rayon supérieur à 8 px dans `apps/*`.
-- Réintroduire un thème sombre, un vert d'action, des dégradés, des effets verre ou flou, des ombres sur toutes les cartes.
+- Écrire une couleur hexadécimale, `rgb()`, un nom de police (Inter, Roboto, Arial…), un emoji comme icône (utiliser Lucide) ou un rayon supérieur à 16 px dans `apps/*`.
+- Réintroduire un thème sombre, un vert d'action, des dégradés, des effets verre ou flou, des ombres sur toutes les cartes. Utiliser `--radius-card` / `cardRadius` pour les cartes, `--radius-control` pour boutons et champs.
 - Supprimer ou renommer un token : le déprécier dans `packages/design-system/src/legacy.ts`.
 - Modifier `apps/mobile/src/design/tokens.generated.ts` à la main (fichier généré par `sync:mobile`).
 - Ajouter une dépendance d'animation ou de composants sans besoin démontré.
