@@ -6,7 +6,7 @@ import '@covoiturage/design-system/theme.css';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Back-office · Covoiturage Bénin', template: '%s · Back-office Covoiturage' },
+  title: { default: 'Console · TOUDZ', template: '%s · Console TOUDZ' },
   robots: { index: false, follow: false },
 };
 

@@ -14,7 +14,7 @@ export default async function LoginPage() {
 
   return (
     <main className="login">
-      <h1>Back-office Covoiturage Bénin</h1>
+      <h1>Console TOUDZ</h1>
       <p className="muted">Accès réservé à l’équipe d’administration.</p>
       <Flash />
       <section className="card">

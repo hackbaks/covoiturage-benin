@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { NavIcon } from '@/components/NavIcon';
 import { Flash } from '@/components/Flash';
 import { SubmitButton } from '@/components/SubmitButton';
 import { api } from '@/lib/api';
@@ -43,11 +44,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="shell">
       <a className="skip-link" href="#contenu">Aller au contenu</a>
       <aside className="sidebar">
-        <div className="brand">Covoiturage Bénin</div>
+        <div className="brand">TOUDZ <span className="brand__sub">Console</span></div>
         <nav className="nav" aria-label="Menu principal">
           {navFor(admin.role).map((item) => (
             <Link key={item.href} href={item.href} prefetch={false} aria-current={item.href === current?.href ? 'page' : undefined}>
-              {item.label}
+              <NavIcon href={item.href} />
+              <span>{item.label}</span>
             </Link>
           ))}
         </nav>
