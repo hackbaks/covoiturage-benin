@@ -54,6 +54,7 @@ describe('theme.css reste cohérent avec tokens.ts', () => {
     expect(get('--radius-sm')).toBe(`${radius.sm}px`);
     expect(get('--radius-control')).toBe(`${radius.control}px`);
     expect(get('--radius-md')).toBe(`${radius.md}px`);
+    expect(get('--radius-card')).toBe(`${radius.card}px`);
     expect(get('--radius-lg')).toBe(`${radius.lg}px`);
     expect(get('--tap-target-min')).toBe(`${controlSize.minTapTarget}px`);
     expect(get('--tap-target-native')).toBe(`${controlSize.nativeTapTarget}px`);
@@ -69,8 +70,8 @@ describe('theme.css reste cohérent avec tokens.ts', () => {
     expect(get('--text-h3')).toBe(rem(typography.size.h3));
     expect(get('--text-h2')).toBe(rem(typography.size.h2));
     expect(get('--line-height-body')).toBe(String(typography.lineHeight.body));
-    expect(get('--font-family-heading')).toContain('Geist');
-    expect(get('--font-family-body')).toContain('JetBrains Mono');
+    expect(get('--font-family-heading')).toContain('Inter');
+    expect(get('--font-family-body')).toContain('Inter');
   });
 
   it('mouvement', () => {

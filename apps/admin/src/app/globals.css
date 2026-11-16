@@ -17,7 +17,7 @@
   --warn: var(--color-warning-text);
   --ok: var(--color-success-text);
   --focus: var(--color-focus-ring);
-  --radius: var(--radius-none);
+  --radius: var(--radius-control);
 }
 
 html { color-scheme: light; }
@@ -48,9 +48,9 @@ h2 { font-size: var(--text-h6); margin: 0 0 var(--space-3); }
 }
 
 /* Composants : surfaces carrées délimitées par une bordure fine, sans ombre */
-.card { background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius-none); padding: var(--space-4) var(--space-5); margin-bottom: var(--space-4); }
+.card { background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius-card); padding: var(--space-4) var(--space-5); margin-bottom: var(--space-4); }
 .grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: var(--space-4); }
-.stat { background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius-none); padding: var(--space-4) var(--space-5); }
+.stat { background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius-card); padding: var(--space-4) var(--space-5); }
 .stat .value { font-family: var(--font-family-heading); font-size: var(--text-numeric-xl); font-weight: 600; line-height: 1.1; }
 .stat a { text-decoration: none; color: inherit; display: block; }
 .stat.alert { border-color: var(--danger); border-width: var(--border-width-strong); }
@@ -65,10 +65,10 @@ th { font-size: var(--text-caption); text-transform: uppercase; letter-spacing: 
 .badge.warn { background: var(--color-warning-bg); color: var(--color-warning-text); }
 .badge.bad { background: var(--color-danger-bg); color: var(--color-danger-text); }
 .badge.neutral { background: var(--color-neutral-bg); color: var(--color-neutral-text); }
-.flash { padding: var(--space-3) var(--space-4); border-radius: var(--radius-none); margin-bottom: var(--space-4); border: var(--border-width) solid; }
+.flash { padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); margin-bottom: var(--space-4); border: var(--border-width) solid; }
 .flash.ok { color: var(--color-success-text); background: var(--color-success-bg); }
 .flash.err { color: var(--color-danger-text); background: var(--color-danger-bg); }
-.banner { padding: var(--space-3) var(--space-4); border-radius: var(--radius-none); margin-bottom: var(--space-4); border: var(--border-width-strong) solid var(--danger); color: var(--color-danger-text); font-weight: 600; background: var(--color-danger-bg); }
+.banner { padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); margin-bottom: var(--space-4); border: var(--border-width-strong) solid var(--danger); color: var(--color-danger-text); font-weight: 600; background: var(--color-danger-bg); }
 .stack { display: flex; flex-direction: column; gap: var(--space-3); }
 .row { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-end; }
 label { display: flex; flex-direction: column; gap: var(--space-1); font-weight: 500; font-size: var(--text-label); }
@@ -107,7 +107,7 @@ textarea { min-height: 5rem; }
 .tabs a[aria-current='page'] { border-bottom-color: var(--primary); color: var(--primary); font-weight: 600; }
 
 /* Modale de confirmation : aucune animation de révélation */
-dialog.modal { border: var(--border-width-strong) solid var(--color-border-strong); border-radius: var(--radius-none); padding: var(--space-5); background: var(--color-surface-raised); color: var(--text); max-width: 32rem; width: calc(100% - var(--space-8)); }
+dialog.modal { border: var(--border-width-strong) solid var(--color-border-strong); border-radius: var(--radius-card); padding: var(--space-5); background: var(--color-surface-raised); color: var(--text); max-width: 32rem; width: calc(100% - var(--space-8)); }
 dialog.modal::backdrop { background: var(--color-overlay); }
 .field-error { color: var(--danger); font-weight: 600; margin: 0; }
 .notice { padding: var(--space-3) var(--space-4); border: var(--border-width) solid var(--color-warning-text); background: var(--color-warning-bg); color: var(--color-warning-text); margin: 0; }

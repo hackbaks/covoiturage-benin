@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-// Design system unique : polices auto-hébergées (Geist pour les titres, JetBrains Mono pour le corps), variables, puis habillage du back-office.
-import '@fontsource-variable/geist';
-import '@fontsource-variable/jetbrains-mono';
+// Design system unique : polices auto-hébergées (Inter), variables, puis habillage du back-office.
+import '@fontsource-variable/inter';
 import '@covoiturage/design-system/theme.css';
 import './globals.css';
 

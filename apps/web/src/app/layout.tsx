@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 // Design system unique : polices auto-hébergées (Geist pour les titres, JetBrains Mono pour le corps), variables, révélation au défilement.
-import '@fontsource-variable/geist';
-import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/inter';
 import '@covoiturage/design-system/theme.css';
 import '@covoiturage/design-system/web/reveal.css';
 import './globals.css';
