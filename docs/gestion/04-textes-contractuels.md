@@ -8,13 +8,15 @@
 
 **1. Objet.** `[Nom de la société]` (« nous ») édite l'application et le site `[nom]` (« la Plateforme »), qui permet à des particuliers de **se mettre en relation pour partager un trajet que le conducteur effectue déjà pour son propre compte**. Nous ne sommes pas transporteur, nous ne fournissons aucun service de transport et nous ne sommes pas partie au contrat de partage conclu entre conducteur et passager.
 
-**2. Compte.** Réservé aux personnes majeures. Connexion par numéro de téléphone et code reçu par SMS. Vous êtes responsable de l'usage de votre numéro et de vos appareils. Un seul compte par personne.
+**2. Compte.** Réservé aux personnes majeures (l'utilisateur déclare avoir 18 ans ou plus à l'inscription, dans la case d'acceptation). Connexion par numéro de téléphone et code reçu par SMS. Vous êtes responsable de l'usage de votre numéro et de vos appareils. Un seul compte par personne.
 
 **3. Conducteurs.** Le conducteur déclare : détenir un permis valide, que le véhicule est en règle (carte grise, contrôle, **assurance couvrant le transport de passagers à titre non professionnel `[à confirmer avec l'assureur]`**), et que **chaque trajet publié était prévu indépendamment de la réservation**. Il fournit les justificatifs demandés et nous informe de tout changement. Nous pouvons refuser, suspendre ou retirer un conducteur, notamment si un document expire.
 
 **4. Participation aux frais.** La participation demandée au passager **ne peut excéder le montant maximal affiché par la Plateforme `[plafond fixé après avis juridique]`** et ne doit pas procurer de bénéfice au conducteur. Pendant la phase pilote, le règlement se fait `[hors application, directement entre les personnes]`. Nous ne garantissons aucun montant.
 
 **5. Réservation et annulation.** Le passager demande une place ; le conducteur l'accepte ou la refuse dans le délai affiché. Chacun peut annuler ; les annulations répétées ou tardives sont enregistrées et influencent l'indicateur de fiabilité. `[Règles de remboursement si paiement intégré.]`
+
+**5 bis. Remboursements.** Le montant à payer, commission comprise, est affiché avant chaque paiement. Le passager est remboursé intégralement si le conducteur refuse ou n'accepte pas la demande à temps, si le conducteur annule, ou si le trajet n'a pas lieu. Si le passager annule une réservation déjà acceptée, une retenue peut s'appliquer selon le délai restant avant le départ ; le montant remboursé et la retenue sont indiqués avant la confirmation. Le remboursement est fait sur le moyen de paiement utilisé `[délai à confirmer avec le prestataire]`. `[Barème exact et traitement des litiges à valider par l'avocat.]` (Règles reflétant le comportement actuel du code : refus, expiration, annulation par le conducteur, trajet non démarré = remboursement intégral ; annulation par le passager après acceptation = barème réglable.)
 
 **6. Comportements interdits.** Utiliser la Plateforme comme un service de taxi ou de transport à titre professionnel ; publier de faux trajets ; harceler, discriminer ou menacer ; transporter des marchandises avec des passagers ; partager de fausses informations ou de faux documents ; contourner les limites techniques. Nous surveillons les volumes et comportements inhabituels et pouvons demander des justificatifs, suspendre ou clore un compte, après examen par une personne.
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { CookieBanner } from './CookieBanner';
 import { Footer } from './Footer';
 import { Header } from './Header';
 
@@ -12,6 +13,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
       <Header />
       <main id="contenu">{children}</main>
       <Footer />
+      <CookieBanner />
     </>
   );
 }

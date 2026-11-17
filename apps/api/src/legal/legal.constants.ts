@@ -5,9 +5,9 @@ import { LegalDocument } from '@prisma/client';
  * à faire à chaque modification du texte (et après validation par l'avocat, voir docs/gestion).
  */
 export const LEGAL_VERSIONS: Record<LegalDocument, string> = {
-  TERMS: '1.0-projet',
-  PRIVACY: '1.0-projet',
-  DRIVER_CHARTER: '1.0-projet',
+  TERMS: '1.1-projet',
+  PRIVACY: '1.1-projet',
+  DRIVER_CHARTER: '1.1-projet',
 };
 
 /** Textes nécessaires pour utiliser le service (passager ou conducteur). */
@@ -36,6 +36,7 @@ export const LEGAL_TEXTS: Record<LegalDocument, LegalText> = {
       "Conducteurs : le conducteur déclare détenir un permis valide, que son véhicule est en règle (carte grise, contrôle, assurance couvrant le transport de passagers à titre non professionnel [à confirmer]) et que chaque trajet publié était prévu indépendamment de la réservation. Nous pouvons refuser, suspendre ou retirer un conducteur, notamment si un document expire.",
       "Participation aux frais : la participation demandée au passager ne peut excéder le montant maximal affiché par la plateforme et ne doit pas procurer de bénéfice au conducteur. Pendant la phase pilote, le règlement se fait directement entre les personnes. Nous ne garantissons aucun montant.",
       "Réservation et annulation : le passager demande une place ; le conducteur l'accepte ou la refuse dans le délai affiché. Chacun peut annuler ; les annulations répétées ou tardives sont enregistrées et influencent l'indicateur de fiabilité.",
+      "Remboursements : le montant à payer, commission comprise, est affiché avant chaque paiement. Vous êtes remboursé intégralement si le conducteur refuse ou n'accepte pas votre demande à temps, si le conducteur annule, ou si le trajet n'a pas lieu. Si vous annulez vous-même une réservation déjà acceptée, une retenue peut s'appliquer selon le délai restant avant le départ : le montant remboursé et la retenue éventuelle vous sont indiqués avant que vous confirmiez l'annulation. Le remboursement est fait sur le moyen de paiement utilisé [délai à confirmer avec le prestataire de paiement]. [Barème exact et traitement des litiges à valider par l'avocat.]",
       "Comportements interdits : utiliser la plateforme comme un service de taxi ou de transport professionnel ; publier de faux trajets ; harceler, discriminer ou menacer ; transporter des marchandises avec des passagers ; fournir de faux documents ; contourner les limites techniques. Nous surveillons les volumes inhabituels et pouvons demander des justificatifs, suspendre ou clore un compte, après examen par une personne.",
       "Sécurité : un bouton d'urgence et un partage de trajet avec un proche sont disponibles. Ils ne remplacent pas les services de secours : en cas de danger, appelez vous-même les numéros d'urgence. Nous ne pouvons pas intervenir sur place.",
       "Responsabilité : [clause de limitation de responsabilité à rédiger par l'avocat : la plateforme est un intermédiaire technique ; le conducteur répond de la conduite et du véhicule ; les exclusions ne s'appliquent pas là où la loi les interdit].",

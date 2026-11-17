@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { LEGAL_NAV } from '@/lib/site';
-import { LEGAL_STATUS, type LegalText } from '@/data/legal';
+import { LEGAL_STATUS } from '@/data/legal';
 import { Notice } from '@/components/layout';
 
 /** W08 : gabarit de lecture (Geist 17/28, 720 px), sommaire collant à gauche, version et bandeau « Version provisoire ». Aucun Reveal. */
-export function LegalPage({ text }: { text: LegalText }) {
+export function LegalPage({ text }: { text: { title: string; version: string; paragraphs: readonly string[] } }) {
   const isBullet = (p: string) => p.startsWith('- ');
   return (
     <div className="container container--editorial" style={{ paddingBlock: 'var(--space-12)' }}>

@@ -21,4 +21,6 @@ export const LEGAL_NAV: readonly NavItem[] = [
   { href: '/conditions', label: "Conditions d'utilisation" },
   { href: '/confidentialite', label: 'Confidentialité' },
   { href: '/charte', label: 'Charte du conducteur' },
+  { href: '/mentions-legales', label: 'Mentions légales' },
+  { href: '/cookies', label: 'Politique de cookies' },
 ];

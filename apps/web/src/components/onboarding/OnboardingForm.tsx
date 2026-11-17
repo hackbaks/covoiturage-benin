@@ -57,7 +57,7 @@ export function OnboardingForm() {
           <ButtonLink href="/app/legal/PRIVACY" title="Lire la politique de confidentialité" variant="secondary" />
         </Row>
         <CheckRow checked={consent} onChange={setConsent}>
-          J’ai lu et j’accepte les conditions d’utilisation et la politique de confidentialité. Je peux supprimer mon compte à tout moment.
+          J’ai 18 ans ou plus. J’ai lu et j’accepte les conditions d’utilisation et la politique de confidentialité. Je peux supprimer mon compte à tout moment.
         </CheckRow>
 
         {error ? <Banner>{error}</Banner> : null}
