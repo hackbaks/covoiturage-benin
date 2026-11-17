@@ -157,7 +157,7 @@
 @media (prefers-reduced-motion: reduce) { .ui-skeleton__line, .ui-skeleton__block { animation: none; } }
 
 /* Bouton rond à icône (cloche des notifications) avec pastille du nombre de non lues */
-.ui-iconbutton { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--tap-target-native); height: var(--tap-target-native); border-radius: var(--radius-pill); border: var(--border-width) solid var(--color-border); background: var(--color-surface); color: var(--color-text); }
+.ui-iconbutton { position: relative; flex: none; margin-inline-start: auto; display: inline-flex; align-items: center; justify-content: center; width: var(--tap-target-native); height: var(--tap-target-native); border-radius: var(--radius-pill); border: var(--border-width) solid var(--color-border); background: var(--color-surface); color: var(--color-text); }
 .ui-iconbutton:hover { background: var(--color-bg-subtle); }
 .ui-iconbutton__badge { position: absolute; top: -2px; inset-inline-end: -2px; min-width: 1.25rem; height: 1.25rem; padding-inline: 0.3rem; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-size: 0.6875rem; font-weight: 700; line-height: 1; }
 
