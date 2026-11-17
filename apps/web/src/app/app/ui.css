@@ -155,3 +155,17 @@
 .ui-skeleton__block { height: 8rem; border-radius: var(--radius-card); }
 @keyframes ui-pulse { 50% { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .ui-skeleton__line, .ui-skeleton__block { animation: none; } }
+
+/* Bouton rond à icône (cloche des notifications) avec pastille du nombre de non lues */
+.ui-iconbutton { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--tap-target-native); height: var(--tap-target-native); border-radius: var(--radius-pill); border: var(--border-width) solid var(--color-border); background: var(--color-surface); color: var(--color-text); }
+.ui-iconbutton:hover { background: var(--color-bg-subtle); }
+.ui-iconbutton__badge { position: absolute; top: -2px; inset-inline-end: -2px; min-width: 1.25rem; height: 1.25rem; padding-inline: 0.3rem; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-size: 0.6875rem; font-weight: 700; line-height: 1; }
+
+/* Liste de navigation : rangées séparées par un filet, dans un cadre arrondi */
+.ui-menu { list-style: none; margin: 0; padding: 0; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); overflow: hidden; }
+.ui-menu > li + li { border-top: var(--border-width) solid var(--color-border); }
+.ui-menu__item { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap-target-native); padding: var(--space-2) var(--space-4); color: var(--color-text); text-decoration: none; font-weight: 500; }
+.ui-menu__item:hover, .ui-menu__item:active { background: var(--color-bg-subtle); }
+.ui-menu__icon { flex: none; color: var(--color-accent); }
+.ui-menu__label { flex: 1; min-width: 0; }
+.ui-menu__chevron { flex: none; color: var(--color-text-muted); }

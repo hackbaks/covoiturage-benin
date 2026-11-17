@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Confirm } from '@/components/ui/Confirm';
-import { Button, ButtonLink } from '@/components/ui/controls';
+import { Ban, Bell, FileText, Flag, LifeBuoy, LogOut, ReceiptText, ScrollText, ShieldCheck, Star, Trash2, UserPen } from 'lucide-react';
+import { Button, ButtonLink, MenuItem, MenuList } from '@/components/ui/controls';
 import { Badge, Banner, Body, Card, H1, H2, Loading, Row, Screen } from '@/components/ui/kit';
 import { deleteAccount, getReputation } from '@/lib/endpoints';
 import { errorMessage } from '@/lib/errors';
@@ -69,20 +70,25 @@ export function ProfileView() {
         <ButtonLink href="/app/identite" title={identity === 'VERIFIED' ? 'Voir ma vérification' : 'Vérifier mon identité'} variant="secondary" />
       </Card>
 
-      {user ? <ButtonLink href={`/app/evaluations/${user.id}`} title="Mes évaluations" variant="secondary" /> : null}
-      <ButtonLink href="/app/notifications" title="Notifications" variant="secondary" />
-      <ButtonLink href="/app/transactions" title="Transactions" variant="secondary" />
-      <ButtonLink href="/app/incidents" title="Mes signalements" variant="secondary" />
-      <ButtonLink href="/app/profil/modifier" title="Modifier mon profil" variant="secondary" />
-      <ButtonLink href="/app/bloques" title="Personnes bloquées" variant="secondary" />
-      <ButtonLink href="/app/legal/TERMS" title="Conditions d’utilisation" variant="secondary" />
-      <ButtonLink href="/app/legal/PRIVACY" title="Politique de confidentialité" variant="secondary" />
-      <ButtonLink href="/app/legal/DRIVER_CHARTER" title="Charte du conducteur" variant="secondary" />
+      <MenuList label="Mon compte">
+        {user ? <MenuItem href={`/app/evaluations/${user.id}`} title="Mes évaluations" icon={Star} /> : null}
+        <MenuItem href="/app/notifications" title="Notifications" icon={Bell} />
+        <MenuItem href="/app/transactions" title="Transactions" icon={ReceiptText} />
+        <MenuItem href="/app/incidents" title="Mes signalements" icon={Flag} />
+        <MenuItem href="/app/profil/modifier" title="Modifier mon profil" icon={UserPen} />
+        <MenuItem href="/app/bloques" title="Personnes bloquées" icon={Ban} />
+      </MenuList>
 
-      <ButtonLink href="/app/urgence" title="🆘 Urgence" variant="danger" />
+      <MenuList label="Informations légales">
+        <MenuItem href="/app/legal/TERMS" title="Conditions d’utilisation" icon={FileText} />
+        <MenuItem href="/app/legal/PRIVACY" title="Politique de confidentialité" icon={ShieldCheck} />
+        <MenuItem href="/app/legal/DRIVER_CHARTER" title="Charte du conducteur" icon={ScrollText} />
+      </MenuList>
+
+      <ButtonLink href="/app/urgence" title="Urgence" variant="danger" icon={LifeBuoy} />
       {error ? <Banner>{error}</Banner> : null}
-      <Button title="Se déconnecter" variant="secondary" onClick={() => void logout()} />
-      <Button title="Supprimer mon compte" variant="danger" onClick={() => setConfirming(true)} />
+      <Button title="Se déconnecter" variant="secondary" icon={LogOut} onClick={() => void logout()} />
+      <Button title="Supprimer mon compte" variant="danger" icon={Trash2} onClick={() => setConfirming(true)} />
 
       <Confirm open={confirming} title="Supprimer mon compte ?" confirmLabel="Supprimer définitivement" danger busy={busy} onConfirm={() => void remove()} onCancel={() => setConfirming(false)}>
         Tes données personnelles et tes documents sont effacés définitivement. Tu dois d’abord annuler tes trajets et réservations à venir.

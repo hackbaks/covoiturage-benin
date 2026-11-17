@@ -1,5 +1,6 @@
 'use client';
 
+import { LifeBuoy } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, ButtonLink, Chips } from '@/components/ui/controls';
@@ -137,7 +138,7 @@ export function BookingDetail({ id }: { id: string }) {
               {b.status === 'ACCEPTED' && ['SCHEDULED', 'IN_PROGRESS'].includes(b.trip.status) ? (
                 <>
                   <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share(b.tripId)} />
-                  <ButtonLink href={`/app/urgence?tripId=${b.tripId}`} title="🆘 Urgence" variant="danger" />
+                  <ButtonLink href={`/app/urgence?tripId=${b.tripId}`} title="Urgence" variant="danger" icon={LifeBuoy} />
                 </>
               ) : null}
 

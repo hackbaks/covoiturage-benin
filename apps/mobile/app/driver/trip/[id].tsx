@@ -1,3 +1,4 @@
+import { LifeBuoy } from 'lucide-react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, Share, View } from 'react-native';
@@ -105,7 +106,7 @@ export default function DriverTrip() {
               <>
                 <Button title="Terminer le trajet" onPress={() => confirm('Terminer le trajet ?', 'Les passagers pourront t’évaluer.', () => completeTrip(id))} />
                 <Button title="Partager mon trajet avec un proche" variant="secondary" onPress={share} />
-                <Button title="🆘 Urgence" variant="danger" onPress={() => router.push({ pathname: '/sos', params: { tripId: id } })} />
+                <Button title="Urgence" variant="danger" icon={LifeBuoy} onPress={() => router.push({ pathname: '/sos', params: { tripId: id } })} />
               </>
             )}
           </>

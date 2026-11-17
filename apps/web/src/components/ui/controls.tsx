@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import type { LucideIcon } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'quiet' | 'danger';
@@ -9,27 +11,51 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'chi
   title: string;
   variant?: ButtonVariant;
   loading?: boolean;
+  icon?: LucideIcon;
 }
 
 /**
  * Contrat du design system : primaire (accent), secondaire (fond atténué), contour, discret, danger.
  * Désactivé : couleur ET contraste distincts (jamais seulement une baisse d'opacité) ; le chargement garde l'aspect et la largeur.
  */
-export function Button({ title, variant = 'primary', loading, disabled, type = 'button', ...rest }: ButtonProps) {
+export function Button({ title, variant = 'primary', loading, disabled, type = 'button', icon: Icon, ...rest }: ButtonProps) {
   return (
     <button {...rest} type={type} disabled={disabled || loading} aria-busy={loading || undefined} className={`ui-button ui-button--${variant}`}>
-      {loading ? <span className="ui-spinner" aria-hidden="true" /> : title}
+      {loading ? <span className="ui-spinner" aria-hidden="true" /> : Icon ? <Icon size={18} strokeWidth={1.75} aria-hidden="true" /> : null}
+      {loading ? null : title}
       {loading ? <span className="ui-sr">{title}</span> : null}
     </button>
   );
 }
 
 /** Lien présenté comme un bouton (navigation). */
-export function ButtonLink({ href, title, variant = 'primary' }: { href: string; title: string; variant?: ButtonVariant }) {
+export function ButtonLink({ href, title, variant = 'primary', icon: Icon }: { href: string; title: string; variant?: ButtonVariant; icon?: LucideIcon }) {
   return (
     <Link href={href} className={`ui-button ui-button--${variant}`}>
+      {Icon ? <Icon size={18} strokeWidth={1.75} aria-hidden="true" /> : null}
       {title}
     </Link>
+  );
+}
+
+/** Liste de navigation (profil, réglages) : une rangée par destination, icône Lucide, libellé, chevron. */
+export function MenuList({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <ul className="ui-menu" aria-label={label}>
+      {children}
+    </ul>
+  );
+}
+
+export function MenuItem({ href, title, icon: Icon }: { href: string; title: string; icon: LucideIcon }) {
+  return (
+    <li>
+      <Link href={href} className="ui-menu__item">
+        <Icon size={20} strokeWidth={1.75} aria-hidden="true" className="ui-menu__icon" />
+        <span className="ui-menu__label">{title}</span>
+        <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" className="ui-menu__chevron" />
+      </Link>
+    </li>
   );
 }
 
