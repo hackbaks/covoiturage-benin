@@ -18,7 +18,7 @@ export default function BecomeDriverPage() {
       <PageHero
         eyebrow="Conducteurs"
         title="Devenir conducteur"
-        lead="Vous faites déjà la route ? Publiez vos trajets, fixez votre prix et rencontrez des passagers vérifiés."
+        lead="Vous faites déjà la route ? Publiez vos trajets, fixez votre prix et rencontrez des passagers."
       />
 
       <Section titleId="conditions" tone="subtle" width="editorial">

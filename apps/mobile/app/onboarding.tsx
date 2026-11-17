@@ -51,7 +51,7 @@ export default function Onboarding() {
         <Button title="Lire la politique de confidentialité" variant="secondary" onPress={() => router.push('/legal/PRIVACY')} />
       </Row>
       <CheckRow checked={consent} onChange={setConsent} label="J’accepte les conditions d’utilisation et la politique de confidentialité">
-        J’ai lu et j’accepte les conditions d’utilisation et la politique de confidentialité. Je peux supprimer mon compte à tout moment.
+        J’ai 18 ans ou plus. J’ai lu et j’accepte les conditions d’utilisation et la politique de confidentialité. Je peux supprimer mon compte à tout moment.
       </CheckRow>
 
       {error && <Banner>{error}</Banner>}

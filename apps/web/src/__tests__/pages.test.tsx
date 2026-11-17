@@ -96,7 +96,7 @@ describe('pages du site public', () => {
     for (const build of [TermsPage, PrivacyPage, CharterPage]) {
       const html = render(build());
       expect(html).toContain('Version provisoire');
-      expect(html).toContain('1.0-projet');
+      expect(html).toContain('1.1-projet');
     }
     expect(Object.keys(LEGAL_TEXTS)).toHaveLength(3);
   });

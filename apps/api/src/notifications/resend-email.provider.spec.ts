@@ -1,4 +1,4 @@
-import { RESEND_URL, ResendEmailProvider } from './resend-email.provider';
+import { EMAIL_FOOTER, RESEND_URL, ResendEmailProvider } from './resend-email.provider';
 
 const ok = () => Promise.resolve({ ok: true, status: 200, json: async () => ({ id: 'e1' }) });
 
@@ -14,7 +14,7 @@ describe('ResendEmailProvider', () => {
     expect(init.headers.Authorization).toBe('Bearer re_cle');
     expect(init.headers['User-Agent']).toBeTruthy(); // exigé par Resend (403 sinon)
     expect(init.headers['Idempotency-Key']).toBeUndefined();
-    expect(JSON.parse(init.body)).toEqual({ from: 'Covoiturage <no-reply@covoiturage.bj>', to: ['awa@exemple.bj'], subject: 'Réservation acceptée', text: 'Koffi a accepté.' });
+    expect(JSON.parse(init.body)).toEqual({ from: 'Covoiturage <no-reply@covoiturage.bj>', to: ['awa@exemple.bj'], subject: 'Réservation acceptée', text: `Koffi a accepté.${EMAIL_FOOTER}` });
   });
 
   it('transmet la clé d’idempotence pour qu’un réessai ne duplique pas l’e-mail', async () => {

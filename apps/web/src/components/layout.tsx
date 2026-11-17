@@ -47,10 +47,10 @@ export function PageHero({ title, lead, eyebrow, children }: PageHeroProps) {
 /** Bandeau d'information ou d'avertissement : un libellé, jamais la couleur seule. */
 export function Notice({ label, tone = 'info', children }: { label: string; tone?: 'info' | 'warning'; children: ReactNode }) {
   return (
-    <aside className={`notice notice--${tone}`}>
+    <div className={`notice notice--${tone}`} role="note">
       <p className="notice__label">{label}</p>
       <div>{children}</div>
-    </aside>
+    </div>
   );
 }
 

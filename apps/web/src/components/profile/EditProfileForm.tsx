@@ -40,6 +40,7 @@ function Form({ user }: { user: Me }) {
   return (
     <form onSubmit={save} noValidate>
       <Screen>
+        <h1 className="sr-only">Modifier mon profil</h1>
         <TextField label="Prénom" value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={60} autoComplete="given-name" />
         <TextField label="Nom" value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={60} autoComplete="family-name" />
         <TextField label="Quartier" value={district} onChange={(e) => setDistrict(e.target.value)} maxLength={80} hint="Approximatif : n’indique pas ton adresse exacte." />

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ManageCookiesButton } from './CookieBanner';
 import { LEGAL_NAV, MAIN_NAV, SITE_NAME } from '@/lib/site';
 
 /** Pied de page sombre (surface-inverse) : liens légaux, contact, mention « Version pilote ». */
@@ -31,6 +32,9 @@ export function Footer() {
                 <Link href={item.href}>{item.label}</Link>
               </li>
             ))}
+            <li>
+              <ManageCookiesButton />
+            </li>
           </ul>
           <p className="small">Textes en version provisoire, en attente de validation par un avocat.</p>
         </nav>
