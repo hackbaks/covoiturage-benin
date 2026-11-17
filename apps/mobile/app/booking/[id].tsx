@@ -1,3 +1,4 @@
+import { LifeBuoy } from 'lucide-react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -115,7 +116,7 @@ export default function BookingDetail() {
               {b.status === 'ACCEPTED' && ['SCHEDULED', 'IN_PROGRESS'].includes(b.trip.status) && (
                 <>
                   <Button title="Partager mon trajet avec un proche" variant="secondary" onPress={() => void share(b.tripId)} />
-                  <Button title="🆘 Urgence" variant="danger" onPress={() => router.push({ pathname: '/sos', params: { tripId: b.tripId } })} />
+                  <Button title="Urgence" variant="danger" icon={LifeBuoy} onPress={() => router.push({ pathname: '/sos', params: { tripId: b.tripId } })} />
                 </>
               )}
 

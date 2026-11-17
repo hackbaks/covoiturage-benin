@@ -88,8 +88,10 @@ describe('Accueil', () => {
   it('compte les notifications non lues et non archivées', () => {
     const n = (over: Partial<AppNotification>): AppNotification => ({ id: 'x', type: 'T', title: 't', body: '', payload: {}, readAt: null, archivedAt: null, createdAt: '2030-01-01T00:00:00Z', ...over });
     const html = render(me, { notifications: [n({ id: '1' }), n({ id: '2' }), n({ id: '3', readAt: 'x' }), n({ id: '4', archivedAt: 'x' })] });
-    expect(html).toContain('Notifications (2)');
     expect(html).toContain('Notifications, 2 non lues');
-    expect(render(me)).toContain('>Notifications<');
+    expect(html).toContain('ui-iconbutton__badge');
+    const none = render(me);
+    expect(none).toContain('aria-label="Notifications"');
+    expect(none).not.toContain('ui-iconbutton__badge');
   });
 });

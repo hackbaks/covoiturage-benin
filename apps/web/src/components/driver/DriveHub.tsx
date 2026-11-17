@@ -3,7 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Button, ButtonLink } from '@/components/ui/controls';
+import { Car, CirclePlus, Route, Wallet } from 'lucide-react';
+import { Button, ButtonLink, MenuItem, MenuList } from '@/components/ui/controls';
 import { Confirm } from '@/components/ui/Confirm';
 import { QueryView } from '@/components/ui/QueryView';
 import { Badge, Banner, Body, Card, Empty, H1, H2, Row, Screen } from '@/components/ui/kit';
@@ -63,10 +64,12 @@ export function DriveHub() {
                 </Link>
               </Card>
 
-              {d.eligibility.eligible ? <ButtonLink href="/app/conduire/trajets/nouveau" title="Proposer un trajet" /> : <Button title="Proposer un trajet" disabled />}
-              <ButtonLink href="/app/conduire/trajets" title="Mes trajets et revenus" variant="secondary" />
-              <ButtonLink href="/app/conduire/vehicules" title="Mes véhicules" variant="secondary" />
-              <ButtonLink href="/app/reversements" title="Mes reversements" variant="secondary" />
+              {d.eligibility.eligible ? <ButtonLink href="/app/conduire/trajets/nouveau" title="Proposer un trajet" icon={CirclePlus} /> : <Button title="Proposer un trajet" icon={CirclePlus} disabled />}
+              <MenuList label="Espace conducteur">
+                <MenuItem href="/app/conduire/trajets" title="Mes trajets et revenus" icon={Route} />
+                <MenuItem href="/app/conduire/vehicules" title="Mes véhicules" icon={Car} />
+                <MenuItem href="/app/reversements" title="Mes reversements" icon={Wallet} />
+              </MenuList>
               {!d.eligibility.eligible ? <Body small muted>La publication est disponible dès que ton dossier est vérifié et complet.</Body> : null}
               {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
 

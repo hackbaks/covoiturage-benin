@@ -1,5 +1,6 @@
 'use client';
 
+import { LifeBuoy } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTripTracking } from '@/components/driver/useTripTracking';
@@ -137,7 +138,7 @@ export function DriverTripDetail({ id }: { id: string }) {
               <>
                 <Button title="Terminer le trajet" onClick={() => ask('Terminer le trajet ?', 'Les passagers pourront t’évaluer.', () => completeTrip(id))} />
                 <Button title="Partager mon trajet avec un proche" variant="secondary" onClick={() => void share()} />
-                <ButtonLink href={`/app/urgence?tripId=${id}`} title="🆘 Urgence" variant="danger" />
+                <ButtonLink href={`/app/urgence?tripId=${id}`} title="Urgence" variant="danger" icon={LifeBuoy} />
               </>
             ) : null}
 

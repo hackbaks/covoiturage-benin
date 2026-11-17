@@ -8,7 +8,8 @@ import { BOOKING_LABELS, bookingTone, displayName } from '../../src/lib/format';
 import { nextPaymentDue } from '../../src/lib/bookings';
 import { formatCountdown } from '../../src/lib/countdown';
 import { DemoBanner } from '../../src/ui/extras';
-import { Badge, Body, Button, Card, H1, H2, Row, Screen } from '../../src/ui/kit';
+import { Bell, CirclePlus, Search } from 'lucide-react-native';
+import { Badge, Body, Button, Card, H1, H2, IconButton, Row, Screen } from '../../src/ui/kit';
 import { useCountdown } from '../../src/ui/useCountdown';
 
 export default function Home() {
@@ -34,12 +35,12 @@ export default function Home() {
       <DemoBanner />
       <Row wrap>
         <View style={{ flex: 1 }}><H1>Bonjour {displayName(user, '')}</H1></View>
-        <Button title={unread > 0 ? `Notifications (${unread})` : 'Notifications'} variant="outline" accessibilityLabel={unread > 0 ? `Notifications, ${unread} non lue${unread > 1 ? 's' : ''}` : 'Notifications'} onPress={() => router.push('/notifications')} />
+        <IconButton icon={Bell} badge={unread} label={unread > 0 ? `Notifications, ${unread} non lue${unread > 1 ? 's' : ''}` : 'Notifications'} onPress={() => router.push('/notifications')} />
       </Row>
       <Body muted>Tu vas quelque part ? Ne fais pas forcément le trajet seul.</Body>
 
-      <Button title="Je cherche une place" onPress={() => router.push('/search')} />
-      <Button title="J’ai une place" variant="secondary" onPress={() => router.push(isDriver ? '/driver/trip-new' : '/driver/apply')} />
+      <Button title="Je cherche une place" icon={Search} onPress={() => router.push('/search')} />
+      <Button title="J’ai une place" variant="secondary" icon={CirclePlus} onPress={() => router.push(isDriver ? '/driver/trip-new' : '/driver/apply')} />
 
       {due && dueMs !== null && dueMs > 0 && (
         <Card onPress={() => router.push({ pathname: '/payment/[bookingId]', params: { bookingId: due.id } })} accessibilityLabel="Payer ma réservation">

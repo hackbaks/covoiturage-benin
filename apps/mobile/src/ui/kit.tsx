@@ -1,3 +1,4 @@
+import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { ReactNode, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -57,8 +58,10 @@ export function Button({
   loading,
   disabled,
   accessibilityLabel,
+  icon: Icon,
 }: {
   title: string;
+  icon?: LucideIcon;
   onPress: () => void;
   variant?: ButtonVariant;
   loading?: boolean;
@@ -90,7 +93,56 @@ export function Button({
         { backgroundColor: disabledLook?.bg ?? (pressed ? look.pressed : look.bg), borderColor: disabledLook?.border ?? look.border },
       ]}
     >
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontSize: 16, fontWeight: '700' }}>{title}</Text>}
+      {loading ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
+          {Icon ? <Icon size={18} color={fg} strokeWidth={1.75} importantForAccessibility="no" /> : null}
+          <Text style={{ color: fg, fontSize: 16, fontWeight: '700' }}>{title}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/** Bouton rond à icône (ex. cloche des notifications) avec pastille de nombre ; l'étiquette d'accessibilité porte le sens. */
+export function IconButton({ icon: Icon, label, badge, onPress }: { icon: LucideIcon; label: string; badge?: number; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({ width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.border, backgroundColor: pressed ? t.bgSubtle : t.surface })}
+    >
+      <Icon size={22} color={t.text} strokeWidth={1.75} importantForAccessibility="no" />
+      {badge ? (
+        <View importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: t.primary }}>
+          <Text style={{ color: t.onPrimary, fontSize: 11, fontWeight: '700' }}>{badge > 9 ? '9+' : badge}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** Liste de navigation (profil, réglages) : cadre arrondi, une rangée par destination (icône, libellé, chevron). */
+export function MenuList({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return <View style={{ borderWidth: 1, borderColor: t.border, borderRadius: cardRadius, backgroundColor: t.surface, overflow: 'hidden' }}>{children}</View>;
+}
+
+export function MenuItem({ icon: Icon, title, onPress, last }: { icon: LucideIcon; title: string; onPress: () => void; last?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={({ pressed }) => ({ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, backgroundColor: pressed ? t.bgSubtle : t.surface, borderBottomWidth: last ? 0 : 1, borderBottomColor: t.border })}
+    >
+      <Icon size={20} color={t.primary} strokeWidth={1.75} importantForAccessibility="no" />
+      <Text style={{ flex: 1, color: t.text, fontSize: 16, fontWeight: '500' }}>{title}</Text>
+      <ChevronRight size={18} color={t.muted} strokeWidth={1.75} importantForAccessibility="no" />
     </Pressable>
   );
 }

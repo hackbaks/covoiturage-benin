@@ -6,7 +6,8 @@ import { useAuth } from '../../src/auth/store';
 import { displayName, formatRating } from '../../src/lib/format';
 import { IDENTITY_LABELS, identityTone } from '../../src/lib/labels';
 import { formatPhone } from '../../src/lib/phone';
-import { Badge, Body, Button, Card, H1, H2, Row, Screen } from '../../src/ui/kit';
+import { Ban, Bell, FileText, Flag, LifeBuoy, LogOut, ReceiptText, ScrollText, ShieldCheck, Star, Trash2, UserPen } from 'lucide-react-native';
+import { Badge, Body, Button, Card, H1, H2, MenuItem, MenuList, Row, Screen } from '../../src/ui/kit';
 
 export default function Profile() {
   const { user, signOut } = useAuth();
@@ -49,18 +50,22 @@ export default function Profile() {
         </Row>
         <Button title={user?.identityVerified ? 'Voir ma vérification' : 'Vérifier mon identité'} variant="secondary" onPress={() => router.push('/identity')} />
       </Card>
-      <Button title="Mes évaluations" variant="secondary" onPress={() => user && router.push({ pathname: '/ratings/[userId]', params: { userId: user.id } })} />
-      <Button title="Notifications" variant="secondary" onPress={() => router.push('/notifications')} />
-      <Button title="Transactions" variant="secondary" onPress={() => router.push('/transactions')} />
-      <Button title="Mes signalements" variant="secondary" onPress={() => router.push('/incident')} />
-      <Button title="Modifier mon profil" variant="secondary" onPress={() => router.push('/edit-profile')} />
-      <Button title="Personnes bloquées" variant="secondary" onPress={() => router.push('/blocked')} />
-      <Button title="Conditions d’utilisation" variant="secondary" onPress={() => router.push('/legal/TERMS')} />
-      <Button title="Politique de confidentialité" variant="secondary" onPress={() => router.push('/legal/PRIVACY')} />
-      <Button title="Charte du conducteur" variant="secondary" onPress={() => router.push('/legal/DRIVER_CHARTER')} />
-      <Button title="🆘 Urgence" variant="danger" onPress={() => router.push('/sos')} />
-      <Button title="Se déconnecter" variant="secondary" onPress={() => void signOut()} />
-      <Button title="Supprimer mon compte" variant="danger" onPress={confirmDelete} />
+      <MenuList>
+        <MenuItem icon={Star} title="Mes évaluations" onPress={() => user && router.push({ pathname: '/ratings/[userId]', params: { userId: user.id } })} />
+        <MenuItem icon={Bell} title="Notifications" onPress={() => router.push('/notifications')} />
+        <MenuItem icon={ReceiptText} title="Transactions" onPress={() => router.push('/transactions')} />
+        <MenuItem icon={Flag} title="Mes signalements" onPress={() => router.push('/incident')} />
+        <MenuItem icon={UserPen} title="Modifier mon profil" onPress={() => router.push('/edit-profile')} />
+        <MenuItem icon={Ban} title="Personnes bloquées" last onPress={() => router.push('/blocked')} />
+      </MenuList>
+      <MenuList>
+        <MenuItem icon={FileText} title="Conditions d’utilisation" onPress={() => router.push('/legal/TERMS')} />
+        <MenuItem icon={ShieldCheck} title="Politique de confidentialité" onPress={() => router.push('/legal/PRIVACY')} />
+        <MenuItem icon={ScrollText} title="Charte du conducteur" last onPress={() => router.push('/legal/DRIVER_CHARTER')} />
+      </MenuList>
+      <Button title="Urgence" variant="danger" icon={LifeBuoy} onPress={() => router.push('/sos')} />
+      <Button title="Se déconnecter" variant="secondary" icon={LogOut} onPress={() => void signOut()} />
+      <Button title="Supprimer mon compte" variant="danger" icon={Trash2} onPress={confirmDelete} />
     </Screen>
   );
 }
