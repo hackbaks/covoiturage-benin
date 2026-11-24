@@ -11,6 +11,8 @@ export interface RelayInput {
   path: string;
   search: string;
   headers: { contentType: string | null; origin: string | null; host: string | null; idempotencyKey: string | null; accept: string | null };
+  /** Adresse IP du visiteur (déjà validée), transmise à l'API pour que ses limites de débit s'appliquent à ce visiteur et non au serveur du site. */
+  clientIp?: string | null;
   body: ArrayBuffer | null;
   cookies: { access?: string; refresh?: string };
 }
@@ -28,11 +30,11 @@ type Fetch = typeof fetch;
 
 export const isAllowedPath = (p: string) => p.length > 0 && !p.includes('..') && !p.includes('//') && !BLOCKED.test(p);
 
-async function refresh(refreshToken: string, doFetch: Fetch): Promise<{ tokens?: TokenPair; rejected: boolean }> {
+async function refresh(refreshToken: string, doFetch: Fetch, clientIp?: string | null): Promise<{ tokens?: TokenPair; rejected: boolean }> {
   try {
     const r = await doFetch(`${API_URL}/auth/refresh`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(clientIp ? { 'X-Forwarded-For': clientIp } : {}) },
       body: JSON.stringify({ refreshToken }),
       signal: AbortSignal.timeout(8000),
     });
@@ -64,7 +66,7 @@ export async function relay(input: RelayInput, doFetch: Fetch = fetch): Promise<
 
   const renew = async (): Promise<boolean | 'rejected'> => {
     if (!refreshToken) return 'rejected';
-    const r = await refresh(refreshToken, doFetch);
+    const r = await refresh(refreshToken, doFetch, input.clientIp);
     if (!r.tokens) return r.rejected ? 'rejected' : false;
     renewed = r.tokens;
     access = r.tokens.accessToken;
@@ -83,6 +85,7 @@ export async function relay(input: RelayInput, doFetch: Fetch = fetch): Promise<
     if (input.headers.contentType) headers['Content-Type'] = input.headers.contentType;
     if (input.headers.idempotencyKey) headers['Idempotency-Key'] = input.headers.idempotencyKey;
     if (input.headers.accept) headers.Accept = input.headers.accept;
+    if (input.clientIp) headers['X-Forwarded-For'] = input.clientIp;
     return doFetch(`${API_URL}/${input.path}${input.search}`, {
       method: input.method,
       headers,

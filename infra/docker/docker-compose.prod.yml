@@ -72,6 +72,10 @@ services:
     environment:
       NODE_ENV: production
       API_URL: http://api:3000/api/v1
+      # Un seul proxy de confiance (Caddy) devant le site : l'IP du visiteur est transmise à l'API pour ses limites de débit.
+      TRUSTED_PROXY_HOPS: "1"
+      # Origine du stockage de fichiers (S3) : autorisée par la CSP pour l'envoi direct des pièces et l'affichage des photos.
+      STORAGE_ORIGIN: ${S3_ENDPOINT:-}
     depends_on:
       api: { condition: service_healthy }
     logging: *logging

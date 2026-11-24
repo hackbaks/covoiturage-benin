@@ -23,6 +23,9 @@ export const viewport: Viewport = {
   themeColor: colors.accent,
 };
 
+// Le jeton (nonce) de la CSP change à chaque requête : toutes les pages sont donc rendues à la demande, jamais préfabriquées.
+export const dynamic = 'force-dynamic';
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr">

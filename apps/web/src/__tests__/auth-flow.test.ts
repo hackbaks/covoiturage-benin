@@ -58,4 +58,11 @@ describe('Déconnexion', () => {
   it('ne lève pas d’erreur si l’API est injoignable', async () => {
     await expect(revokeSession('R1', vi.fn().mockRejectedValue(new Error('x')))).resolves.toBeUndefined();
   });
+
+  it('transmet l’adresse IP du visiteur à l’API pour l’envoi et la vérification du code', async () => {
+    const f = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true, accessToken: 'a.b.c', refreshToken: 'r.s' }), { status: 201 }));
+    await requestCode({ phone: '97 00 00 00', ...ok, clientIp: '41.138.0.7' }, f);
+    await verifyCode({ phone: '97 00 00 00', code: '123456', ...ok, clientIp: '41.138.0.7' }, f);
+    for (const call of f.mock.calls) expect((call[1] as RequestInit).headers).toMatchObject({ 'X-Forwarded-For': '41.138.0.7' });
+  });
 });

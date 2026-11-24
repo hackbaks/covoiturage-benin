@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { clientIp } from '@/lib/client-ip';
 import { cookieNames, relay } from '@/lib/relay';
 import { cookieOptions } from '@/lib/session';
 
@@ -20,6 +21,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
       idempotencyKey: req.headers.get('idempotency-key'),
       accept: req.headers.get('accept'),
     },
+    clientIp: clientIp(req.headers),
     body: hasBody ? await req.arrayBuffer() : null,
     cookies: { access: req.cookies.get(cookieNames.access)?.value, refresh: req.cookies.get(cookieNames.refresh)?.value },
   });
