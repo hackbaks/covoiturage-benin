@@ -44,6 +44,24 @@ describe('validateEnv', () => {
     expect(() => validateEnv(prod)).not.toThrow();
   });
 
+  it('SMS_PROVIDER=twilio : exige SID, jeton et exactement un expéditeur, et valide le format des identifiants', () => {
+    const sid = 'AC' + 'a'.repeat(32);
+    const ok = { ...base, SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: 't'.repeat(32), TWILIO_FROM: '+15005550006' };
+    expect(() => validateEnv(ok)).not.toThrow();
+    expect(() => validateEnv({ ...ok, TWILIO_FROM: undefined, TWILIO_MESSAGING_SERVICE_SID: 'MG' + 'b'.repeat(32) })).not.toThrow();
+    expect(() => validateEnv({ ...base, SMS_PROVIDER: 'twilio' })).toThrow('TWILIO_ACCOUNT_SID');
+    expect(() => validateEnv({ ...ok, TWILIO_AUTH_TOKEN: undefined })).toThrow('TWILIO_ACCOUNT_SID');
+    expect(() => validateEnv({ ...ok, TWILIO_FROM: undefined })).toThrow('exactement un expéditeur');
+    expect(() => validateEnv({ ...ok, TWILIO_MESSAGING_SERVICE_SID: 'MG' + 'b'.repeat(32) })).toThrow('exactement un expéditeur');
+    expect(() => validateEnv({ ...ok, TWILIO_ACCOUNT_SID: 'XX123' })).toThrow('AC');
+  });
+
+  it('twilio est accepté en production sans SMS_API_URL', () => {
+    const sid = 'AC' + 'a'.repeat(32);
+    const prod = { ...base, NODE_ENV: 'production', SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: 't'.repeat(32), TWILIO_FROM: 'Covoiturage', PUSH_PROVIDER: 'expo', S3_ACCESS_KEY: 'k', S3_SECRET_KEY: 's', MAPS_PROVIDER: 'google', GOOGLE_MAPS_API_KEY: 'g', PAYMENT_PROVIDER: 'mtn', LEGAL_TEXTS_VALIDATED: 'true' };
+    expect(() => validateEnv(prod)).not.toThrow();
+  });
+
   it('refuse un point d’accès SMS en clair (http) en production', () => {
     const prod = { ...base, NODE_ENV: 'production', SMS_PROVIDER: 'http', SMS_API_URL: 'http://sms.test/send', SMS_API_KEY: 'k', PUSH_PROVIDER: 'expo', S3_ACCESS_KEY: 'k', S3_SECRET_KEY: 's', MAPS_PROVIDER: 'google', GOOGLE_MAPS_API_KEY: 'g', PAYMENT_PROVIDER: 'mtn', LEGAL_TEXTS_VALIDATED: 'true' };
     expect(() => validateEnv(prod)).toThrow('https://');

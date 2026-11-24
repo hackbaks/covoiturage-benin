@@ -8,7 +8,7 @@ Principe du devis : **tous les comptes sont ouverts au nom de la société**, ja
 | Hébergeur (VPS, Europe ou Afrique) | Serveur unique du compose de production | — | Sauvegardes chiffrées hors site ; vérifier la localisation des données (doc 3) |
 | Registraire de domaine | `API_DOMAIN`, `ADMIN_DOMAIN` | — | Verrouillage du domaine, double authentification |
 | Stockage objet compatible S3 | Documents des conducteurs | `S3_*` | Bucket privé, chiffrement, versionnage, accès restreint |
-| Agrégateur SMS | Codes de connexion | `SMS_PROVIDER=http`, `SMS_API_URL`, `SMS_API_KEY`, `SMS_SENDER` | Voir les critères ci-dessous ; l'adaptateur `http-sms.provider.ts` suppose un envoi JSON `{to, from, text}` avec jeton Bearer |
+| SMS (Twilio, ou agrégateur local) | Codes de connexion | `SMS_PROVIDER=twilio` (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID` ou `TWILIO_FROM`) ou `SMS_PROVIDER=http`, `SMS_API_URL`, `SMS_API_KEY`, `SMS_SENDER` | Voir les critères ci-dessous ; l'adaptateur `http-sms.provider.ts` suppose un envoi JSON `{to, from, text}` avec jeton Bearer |
 | Google Maps Platform | Adresses, itinéraires | `MAPS_PROVIDER=google`, `GOOGLE_MAPS_API_KEY` | Restreindre la clé au serveur ; quotas et budgets avec alertes |
 | Expo (EAS) | Builds mobiles, notifications | `PUSH_PROVIDER=expo`, `EXPO_ACCESS_TOKEN` | Compte d'organisation |
 | Google Play Console / Apple Developer | Publication | — | Au nom de la société (numéro D-U-N-S pour Apple selon les cas **[À VÉRIFIER]**) |
@@ -39,3 +39,6 @@ Compréhension du produit 15 % · mobile 15 % · backend 15 % · UX/UI 10 % · s
 
 ## Calendrier d'ouverture des comptes (délais indicatifs)
 Création de société → banque → domaine et hébergeur → agrégateur SMS (essai) → cartographie et stockage → stores (les revues des stores peuvent prendre plusieurs jours à semaines). Prévoir ces délais dans le chemin critique.
+
+## Note : Twilio (SMS)
+Le connecteur Twilio est écrit et testé avec des réponses simulées ; **il n'a jamais envoyé un vrai SMS**. Points à faire valider avant le lancement : (1) la couverture du Bénin (+229) et les prix chez Twilio ; (2) l'expéditeur utilisable au Bénin (identifiant alphanumérique enregistré, ou numéro) ; (3) l'essai de délivrabilité vers MTN et Moov (critère 30 % de la grille ci-dessus) ; (4) le **transfert de données hors du Bénin** (Twilio est un prestataire étranger : le numéro de téléphone et le texte du SMS lui sont transmis), à déclarer ou faire autoriser auprès de l'APDP et à citer dans la politique de confidentialité ; (5) le contrat et le traitement des données de Twilio. Les SMS contenant un code de connexion ne sont jamais écrits dans nos journaux.
