@@ -3,7 +3,7 @@
  * Agent d'intégration continue auto-hébergé : remplace GitHub Actions (aucun service externe, aucune facturation, aucune dépendance npm).
  *
  *   node infra/ci/agent.mjs run    [--ref REF] [--repo CHEMIN_OU_URL] [--only a,b] [--skip a,b] [--deploy]
- *   node infra/ci/agent.mjs watch  [--branches main] [--interval 60] [--repo CHEMIN_OU_URL] [--deploy]
+ *   node infra/ci/agent.mjs watch  [--branches main] [--interval 60] [--repo CHEMIN_OU_URL] [--only a,b] [--skip a,b] [--deploy]
  *   node infra/ci/agent.mjs serve  [--port 9100] [--host 127.0.0.1] [--branches main] [--repo CHEMIN_OU_URL] [--deploy]
  *   node infra/ci/agent.mjs status
  *   node infra/ci/agent.mjs stages
@@ -328,7 +328,7 @@ async function watch(opts) {
   const branches = csv(opts.branches ?? 'main');
   const interval = Number(opts.interval ?? 60) * 1000;
   const seen = {};
-  const queue = new Queue(({ branch, sha }) => runPipeline({ repo, ref: sha, branch, deploy: !!opts.deploy }));
+  const queue = new Queue(({ branch, sha }) => runPipeline({ repo, ref: sha, branch, only: csv(opts.only), skip: csv(opts.skip), deploy: !!opts.deploy }));
   log(`surveillance de ${repo} (branches : ${branches.join(', ')}, toutes les ${interval / 1000} s)`);
   for (;;) {
     try {
@@ -351,12 +351,12 @@ async function serve(opts) {
   const branches = csv(opts.branches ?? 'main');
   const secret = process.env.CI_WEBHOOK_SECRET;
   if (!secret || secret.length < 16) throw new Error('CI_WEBHOOK_SECRET (16 caractères minimum) est obligatoire pour recevoir des évènements');
-  const queue = new Queue(({ branch, sha }) => runPipeline({ repo, ref: sha, branch, deploy: !!opts.deploy }));
+  const queue = new Queue(({ branch, sha }) => runPipeline({ repo, ref: sha, branch, only: csv(opts.only), skip: csv(opts.skip), deploy: !!opts.deploy }));
   const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     if (req.method === 'GET' && url.pathname === '/') { res.setHeader('content-type', 'text/html; charset=utf-8'); return res.end(statusPage()); }
     if (req.method === 'GET' && url.pathname === '/status.json') { res.setHeader('content-type', 'application/json'); return res.end(existsSync(join(HOME, 'state.json')) ? readFileSync(join(HOME, 'state.json')) : '{}'); }
-    const badge = /^\/badge\/([\w.-]+)\.svg$/.exec(url.pathname);
+    const badge = /^\/badge\/([\w./-]+)\.svg$/.exec(url.pathname);
     if (req.method === 'GET' && badge) {
       const st = existsSync(join(HOME, 'state.json')) ? JSON.parse(readFileSync(join(HOME, 'state.json'), 'utf8'))[badge[1]] : undefined;
       res.setHeader('content-type', 'image/svg+xml'); res.setHeader('cache-control', 'no-cache');
