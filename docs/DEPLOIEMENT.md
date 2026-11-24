@@ -2,7 +2,7 @@
 
 ## Architecture cible (serveur unique)
 Caddy (HTTPS automatique) → API NestJS + back-office Next.js + site public / application web installable (PWA) ; PostgreSQL/PostGIS et Redis en réseau interne.
-Fichier : `infra/docker/docker-compose.prod.yml`. Les images sont publiées sur GHCR par le workflow « Publication » (étiquette `vX.Y.Z`).
+Fichier : `infra/docker/docker-compose.prod.yml`. Les images peuvent être construites sur le serveur (`deploy.sh --build`, recommandé : ni registre ni GitHub) ou publiées sur GHCR par le workflow « Publication » (lancement manuel) (étiquette `vX.Y.Z`).
 
 ## État de préparation (à lire en premier)
 | Cas | Possible aujourd'hui ? |

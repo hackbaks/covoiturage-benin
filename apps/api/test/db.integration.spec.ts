@@ -249,6 +249,23 @@ run('Base de données (PostGIS)', () => {
     expect(off.cancelledOccurrences).toBe(count);
   });
 
+  it('trajets récurrents : un véhicule désactivé ne peut ni créer une règle ni en générer de nouvelles occurrences', async () => {
+    const input = { originLabel: 'Cotonou', destinationLabel: 'Porto-Novo', origin: COTONOU, destination: PORTO_NOVO, weekdays: [1, 2, 3, 4, 5, 6, 7], departureTime: '07:30', seats: 2, vehicleId, preexistingDeclared: true };
+    const rule = await recurring.create(driverId, input);
+    await prisma.vehicle.update({ where: { id: vehicleId }, data: { active: false } });
+    try {
+      await expect(recurring.create(driverId, input)).rejects.toThrow();
+      // Les occurrences futures déjà créées ne bougent pas, mais plus aucune nouvelle n'est générée.
+      await prisma.trip.deleteMany({ where: { recurringId: rule.id, bookings: { none: {} } } });
+      expect(await recurring.generateForRule(rule.id)).toBe(0);
+      expect(await prisma.trip.count({ where: { recurringId: rule.id } })).toBe(0);
+    } finally {
+      await prisma.vehicle.update({ where: { id: vehicleId }, data: { active: true } });
+    }
+    expect((await recurring.generateForRule(rule.id))).toBeGreaterThanOrEqual(6);
+    await recurring.deactivate(driverId, rule.id);
+  });
+
   it('limite le nombre de publications sur 24 h (anti-détournement)', async () => {
     await settings.set('limits.tripsPer24h', 1);
     await expect(trips.create(driverId, tripInput({ departureAt: new Date(Date.now() + 50 * 3_600_000) }))).rejects.toBeInstanceOf(

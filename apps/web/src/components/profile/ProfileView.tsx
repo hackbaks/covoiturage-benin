@@ -4,10 +4,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Confirm } from '@/components/ui/Confirm';
-import { Ban, Bell, FileText, Flag, LifeBuoy, LogOut, ReceiptText, ScrollText, ShieldCheck, Star, Trash2, UserPen } from 'lucide-react';
+import { Ban, Bell, Download, FileText, Flag, LifeBuoy, LogOut, ReceiptText, ScrollText, ShieldCheck, Star, Trash2, UserPen } from 'lucide-react';
 import { Button, ButtonLink, MenuItem, MenuList } from '@/components/ui/controls';
 import { Badge, Banner, Body, Card, H1, H2, Loading, Row, Screen } from '@/components/ui/kit';
-import { deleteAccount, getReputation } from '@/lib/endpoints';
+import { downloadJson } from '@/lib/download';
+import { deleteAccount, exportMyData, getReputation } from '@/lib/endpoints';
 import { errorMessage } from '@/lib/errors';
 import { displayName, formatRating } from '@/lib/format';
 import { IDENTITY_LABELS, identityTone } from '@/lib/labels';
@@ -27,6 +28,19 @@ export function ProfileView() {
   const [error, setError] = useState<string | null>(null);
 
   const logout = () => signOut(qc, (path) => router.replace(path));
+
+  const [exporting, setExporting] = useState(false);
+  async function exportData() {
+    setExporting(true);
+    setError(null);
+    try {
+      downloadJson('mes-donnees.json', await exportMyData());
+    } catch (e) {
+      setError(`Export impossible. ${errorMessage(e)}`);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function remove() {
     setBusy(true);
@@ -87,6 +101,7 @@ export function ProfileView() {
 
       <ButtonLink href="/app/urgence" title="Urgence" variant="danger" icon={LifeBuoy} />
       {error ? <Banner>{error}</Banner> : null}
+      <Button title="Télécharger mes données" variant="secondary" icon={Download} loading={exporting} onClick={() => void exportData()} />
       <Button title="Se déconnecter" variant="secondary" icon={LogOut} onClick={() => void logout()} />
       <Button title="Supprimer mon compte" variant="danger" icon={Trash2} onClick={() => setConfirming(true)} />
 

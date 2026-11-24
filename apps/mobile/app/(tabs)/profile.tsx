@@ -1,17 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
-import { apiErrorMessage, deleteAccount, getReputation } from '../../src/api';
+import { Alert, Share } from 'react-native';
+import { apiErrorMessage, deleteAccount, exportMyData, getReputation } from '../../src/api';
 import { useAuth } from '../../src/auth/store';
 import { displayName, formatRating } from '../../src/lib/format';
 import { IDENTITY_LABELS, identityTone } from '../../src/lib/labels';
 import { formatPhone } from '../../src/lib/phone';
-import { Ban, Bell, FileText, Flag, LifeBuoy, LogOut, ReceiptText, ScrollText, ShieldCheck, Star, Trash2, UserPen } from 'lucide-react-native';
+import { Ban, Bell, Download, FileText, Flag, LifeBuoy, LogOut, ReceiptText, ScrollText, ShieldCheck, Star, Trash2, UserPen } from 'lucide-react-native';
 import { Badge, Body, Button, Card, H1, H2, MenuItem, MenuList, Row, Screen } from '../../src/ui/kit';
 
 export default function Profile() {
   const { user, signOut } = useAuth();
   const rep = useQuery({ queryKey: ['reputation', user?.id], queryFn: () => getReputation(user!.id), enabled: !!user });
+
+  /** Droit d'accès : le JSON est proposé au partage du système (enregistrer, envoyer par e-mail…). */
+  function exportData() {
+    exportMyData().then(
+      (d) => Share.share({ title: 'mes-donnees.json', message: JSON.stringify(d, null, 2) }),
+      (e) => Alert.alert('Export impossible', apiErrorMessage(e)),
+    );
+  }
 
   function confirmDelete() {
     Alert.alert(
@@ -64,6 +72,7 @@ export default function Profile() {
         <MenuItem icon={ScrollText} title="Charte du conducteur" last onPress={() => router.push('/legal/DRIVER_CHARTER')} />
       </MenuList>
       <Button title="Urgence" variant="danger" icon={LifeBuoy} onPress={() => router.push('/sos')} />
+      <Button title="Télécharger mes données" variant="secondary" icon={Download} onPress={exportData} />
       <Button title="Se déconnecter" variant="secondary" icon={LogOut} onPress={() => void signOut()} />
       <Button title="Supprimer mon compte" variant="danger" icon={Trash2} onPress={confirmDelete} />
     </Screen>

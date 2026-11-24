@@ -3,10 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import { Env } from '../config/env';
 import { HttpSmsProvider } from './http-sms.provider';
 import { ConsoleSmsProvider, SmsProvider } from './sms.provider';
+import { TwilioInboundController } from './twilio-inbound.controller';
 import { TwilioSmsProvider } from './twilio-sms.provider';
 
 @Global()
 @Module({
+  controllers: [TwilioInboundController],
   providers: [
     {
       provide: SmsProvider,

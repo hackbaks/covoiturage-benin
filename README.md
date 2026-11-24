@@ -33,7 +33,7 @@ apps/admin    Next.js (back-office)
 apps/mobile   React Native (Expo)
 apps/web      Next.js : site public et application web installable (PWA, routes /app)
 packages/     types partagés, spec OpenAPI
-infra/        Docker, CI, scripts
+infra/        Docker, scripts d'exploitation, agent d'intégration continue auto-hébergé (infra/ci)
 docs/
 ```
 

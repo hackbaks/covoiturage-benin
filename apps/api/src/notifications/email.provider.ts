@@ -4,10 +4,15 @@ import { Logger } from '@nestjs/common';
  * Contrat d'envoi d'e-mail. Classe abstraite : sert de jeton d'injection.
  * AUCUN prestataire réel n'est branché (voir docs/NOTIFICATIONS.md) : l'implémentation fournie journalise seulement.
  */
+/** `unsubscribeFooter: false` pour un message interne (ex. formulaire de contact) : la mention de désinscription n'y a pas de sens. */
+export interface EmailOptions {
+  unsubscribeFooter?: boolean;
+}
+
 export abstract class EmailProvider {
   abstract readonly name: string;
   /** `idempotencyKey` : un même envoi répété (réessai) ne doit produire qu'un seul e-mail chez le prestataire. */
-  abstract send(to: string, subject: string, text: string, idempotencyKey?: string): Promise<void>;
+  abstract send(to: string, subject: string, text: string, idempotencyKey?: string, options?: EmailOptions): Promise<void>;
 }
 
 /** Masque l'adresse pour les journaux : « ab***@domaine.bj ». */

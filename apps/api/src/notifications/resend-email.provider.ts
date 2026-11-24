@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { EmailProvider, maskEmail } from './email.provider';
+import { EmailOptions, EmailProvider, maskEmail } from './email.provider';
 
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
@@ -33,7 +33,7 @@ export class ResendEmailProvider extends EmailProvider {
     super();
   }
 
-  async send(to: string, subject: string, text: string, idempotencyKey?: string): Promise<void> {
+  async send(to: string, subject: string, text: string, idempotencyKey?: string, options?: EmailOptions): Promise<void> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
@@ -46,7 +46,7 @@ export class ResendEmailProvider extends EmailProvider {
           // Valide : 1 à 256 caractères. Au-delà, on n'envoie pas d'en-tête plutôt que de faire refuser l'e-mail.
           ...(idempotencyKey && idempotencyKey.length <= 256 ? { 'Idempotency-Key': idempotencyKey } : {}),
         },
-        body: JSON.stringify({ from: this.from, to: [to], subject, text: `${text}${EMAIL_FOOTER}` }),
+        body: JSON.stringify({ from: this.from, to: [to], subject, text: options?.unsubscribeFooter === false ? text : `${text}${EMAIL_FOOTER}` }),
         signal: controller.signal,
       });
       if (!res.ok) throw new Error(`Resend a refusé l'envoi (HTTP ${res.status})`);
