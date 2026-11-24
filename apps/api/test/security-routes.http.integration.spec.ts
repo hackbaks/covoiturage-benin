@@ -21,6 +21,7 @@ const PUBLIC = new Set([
   'GET /api/v1/health/live',
   'GET /api/v1/health/ready',
   'POST /api/v1/payments/webhooks/fedapay',
+  'POST /api/v1/sms/twilio/inbound', // signature Twilio exigée (401 sinon)
   // Informations publiques par nature (barèmes, textes légaux) et lien de partage de trajet protégé par un jeton secret.
   'GET /api/v1/commissions/config',
   'GET /api/v1/cancellation-policy',

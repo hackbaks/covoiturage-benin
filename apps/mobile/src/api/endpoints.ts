@@ -27,6 +27,8 @@ export const getLegalTexts = () => data<LegalText[]>(h().get('/legal'));
 export const acceptLegal = (document: LegalDocument, version: string) => data<LegalStatus>(h().post('/me/legal/accept', { document, version }));
 export const registerDeviceToken = (token: string, platform: 'android' | 'ios') => h().post('/me/device-tokens', { token, platform });
 export const deleteAccount = () => h().delete('/me');
+/** Droit d'accès : toutes les données de la personne (JSON), limité à 3 exports par heure. */
+export const exportMyData = () => data<Record<string, unknown>>(h().get('/me/export'));
 export const photoUploadUrl = (contentType: 'image/jpeg' | 'image/png') => data<PresignedUpload>(h().post('/me/photo/upload-url', { contentType }));
 export const setPhoto = (storageKey: string) => data<Me>(h().put('/me/photo', { storageKey }));
 export const getReputation = (userId: string) => data<Reputation>(h().get(`/users/${userId}/reputation`));

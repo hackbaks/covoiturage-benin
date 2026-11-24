@@ -61,6 +61,8 @@ services:
       NODE_ENV: production
       API_URL: http://api:3000/api/v1
       TRUSTED_PROXY_HOPS: "1"
+      # Même valeur que l'API : retire les mentions « version provisoire » du site une fois les textes validés par un avocat.
+      LEGAL_TEXTS_VALIDATED: ${LEGAL_TEXTS_VALIDATED:-false}
     depends_on:
       api: { condition: service_healthy }
     logging: *logging

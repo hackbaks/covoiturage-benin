@@ -24,6 +24,8 @@ export const recordConsent = () => post<{ consentAt: string }>('/me/consent');
 export const getLegalTexts = () => get<LegalText[]>('/legal');
 export const acceptLegal = (document: LegalDocument, version: string) => post<LegalStatus>('/me/legal/accept', { document, version });
 export const deleteAccount = () => del('/me');
+/** Droit d'accès : toutes les données de la personne (JSON), limité à 3 exports par heure. */
+export const exportMyData = () => get<Record<string, unknown>>('/me/export');
 export const photoUploadUrl = (contentType: 'image/jpeg' | 'image/png') => post<PresignedUpload>('/me/photo/upload-url', { contentType });
 export const setPhoto = (storageKey: string) => put<Me>('/me/photo', { storageKey });
 export const getReputation = (userId: string) => get<Reputation>(`/users/${userId}/reputation`);

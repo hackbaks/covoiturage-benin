@@ -1,8 +1,8 @@
 name: CI
+# L'intégration continue principale est l'agent auto-hébergé (infra/ci/agent.mjs, voir infra/ci/README.md) : il ne dépend d'aucun
+# abonnement. Ce workflow est conservé en lancement MANUEL seulement (onglet Actions > Run workflow), pour qui voudrait réutiliser GitHub Actions.
 on:
-  pull_request:
-  push:
-    branches: [main, develop]
+  workflow_dispatch:
 
 # Moindre privilège : le jeton du workflow ne peut que lire le dépôt (aucun job de CI n'écrit).
 permissions:

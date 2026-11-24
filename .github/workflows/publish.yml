@@ -1,8 +1,7 @@
 name: Publication
 # Construit et publie les images conteneur sur GHCR à chaque étiquette de version (v1.2.3) ou manuellement.
+# Remplacé par l'agent auto-hébergé : `infra/scripts/deploy.sh --build` construit les images sur le serveur sans registre. Lancement manuel conservé.
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:

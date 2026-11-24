@@ -12,7 +12,11 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "infra:up": "docker compose -f infra/docker/docker-compose.yml up -d",
-    "infra:down": "docker compose -f infra/docker/docker-compose.yml down"
+    "infra:down": "docker compose -f infra/docker/docker-compose.yml down",
+    "ci": "node infra/ci/agent.mjs run",
+    "ci:watch": "node infra/ci/agent.mjs watch --deploy",
+    "ci:test": "node --test infra/ci/agent.test.mjs scripts/launch-check.test.mjs",
+    "launch:check": "node scripts/launch-check.mjs"
   },
   "devDependencies": {
     "turbo": "2",

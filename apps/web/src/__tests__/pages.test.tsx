@@ -94,7 +94,7 @@ describe('pages du site public', () => {
 
   it('les trois textes légaux portent le bandeau « Version provisoire » et leur version', async () => {
     for (const build of [TermsPage, PrivacyPage, CharterPage]) {
-      const html = render(build());
+      const html = render(await build());
       expect(html).toContain('Version provisoire');
       expect(html).toContain('1.1-projet');
     }

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { AlertingExceptionFilter, errorAlertsFactory } from './common/error-alerts';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
@@ -67,6 +68,10 @@ import { ReplacementModule } from './replacement/replacement.module';
     ReplacementModule,
   ],
   controllers: [HealthController],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    errorAlertsFactory,
+    { provide: APP_FILTER, useClass: AlertingExceptionFilter },
+  ],
 })
 export class AppModule {}
