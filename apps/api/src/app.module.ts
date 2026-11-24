@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ContactModule } from './contact/contact.module';
 import { AlertingExceptionFilter, errorAlertsFactory } from './common/error-alerts';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -44,6 +45,7 @@ import { ReplacementModule } from './replacement/replacement.module';
     PrismaModule,
     ScheduleModule.forRoot(),
     SmsModule,
+    ContactModule,
     StorageModule,
     AuthModule,
     UsersModule,

@@ -158,6 +158,14 @@ function ensureMirror(repo) {
   return mirror;
 }
 
+/** Branche courante d'un dépôt local (`HEAD` détaché ou dépôt distant : `null`). */
+export function currentBranch(repo) {
+  if (!existsSync(repo)) return null;
+  const r = sh('git', ['-C', repo, 'rev-parse', '--abbrev-ref', 'HEAD']);
+  const b = r.status === 0 ? r.stdout.trim() : '';
+  return b && b !== 'HEAD' ? b : null;
+}
+
 function resolveRef(mirror, ref) {
   const r = sh('git', ['-C', mirror, 'rev-parse', '--verify', `${ref}^{commit}`]);
   if (r.status !== 0) throw new Error(`référence introuvable : ${ref}`);
@@ -387,7 +395,7 @@ async function main() {
   switch (command) {
     case 'run': {
       const ref = opts.ref ?? 'HEAD';
-      const res = await runPipeline({ repo, ref, branch: branchFromRef(ref) ?? (ref === 'HEAD' ? null : ref), only: csv(opts.only), skip: csv(opts.skip), deploy: !!opts.deploy });
+      const res = await runPipeline({ repo, ref, branch: branchFromRef(ref) ?? (ref === 'HEAD' ? currentBranch(repo) : /^[0-9a-f]{7,40}$/.test(ref) ? null : ref), only: csv(opts.only), skip: csv(opts.skip), deploy: !!opts.deploy });
       process.exit(res.ok ? 0 : 1);
       break;
     }

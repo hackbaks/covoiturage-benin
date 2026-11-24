@@ -82,6 +82,14 @@ Décision : le front-end passe par une application web installable (PWA), sans E
 - Pièces et photos : envoi direct vers le stockage, qui exige une règle CORS (voir `docs/DEPLOIEMENT.md`) ; sans elle le fichier arrive mais le navigateur signale un échec.
 - Export CSV : téléchargé par le navigateur (le mobile le partage).
 
+### 2.7 Finalisation du code (charte TOUDZ, conformité, sécurité, exploitation)
+- **Charte TOUDZ** appliquée au design system, à la PWA, à la console et au mobile (blanc et bleu `#1646C4`, Inter, icônes Lucide, angles 10/12 px) ; `docs/design-system/CHARTE_TOUDZ.md`.
+- **Conformité** : bandeau de cookies accepter/refuser, politique de cookies, mentions légales (squelette), clause de remboursement, déclaration de majorité, désinscription e-mail, **export des données personnelles** (`GET /me/export`, PWA et mobile), suppression du compte, purge de conservation. Textes **provisoires** : voir `docs/A_COMPLETER.md`.
+- **Textes légaux à source unique** : `apps/api/src/legal/legal.constants.ts` alimente l'application, le mobile **et** les pages du site ; un texte contenant un `[ … ]` ne se présente jamais comme validé.
+- **Sécurité (OWASP Top 10)** : audit et corrections, test d'accès de toutes les routes, CSP à jeton, IP du visiteur transmise à l'API, dépendances corrigées (`docs/SECURITE.md`). **Alertes d'erreurs 5xx** vers un webhook, sans donnée personnelle.
+- **SMS** : connecteur **Twilio** (envoi) et réception signée des SMS entrants (STOP / START).
+- **Intégration continue auto-hébergée** `infra/ci/agent.mjs` (remplace GitHub Actions, bloqué par la facturation) : toutes les vérifications, rapports HTML, déploiement automatique optionnel avec retour arrière (`infra/ci/README.md`). `node scripts/launch-check.mjs` liste ce qui reste à fournir avant le lancement.
+
 ### 2.4 Base de données
 
 Migrations `0001` à `0012` appliquées :
@@ -105,8 +113,9 @@ Migrations `0001` à `0012` appliquées :
 | Back-office et site public | Rendu contrôlé en HTML statique ; aucune capture ni contrôle visuel dans un navigateur ; les modales et aperçus interactifs du back-office ne sont pas exercés |
 | Parcours de paiement | Seul le fournisseur simulé a tourné (un numéro finissant par `0000` échoue). Aucun opérateur réel |
 | Images Docker et déploiement | Jamais construits ni lancés en entier |
-| Notifications push, SMS, e-mail | Fournisseurs simulés ou journalisés (aucun prestataire e-mail branché) |
-| Cartes | Pas de carte intégrée dans l'application ; Google Maps non branché |
+| Notifications push, SMS, e-mail | Connecteurs Twilio, Resend et Expo **écrits et testés avec des réponses simulées, jamais essayés avec un vrai compte** |
+| Cartes | Pas de carte intégrée dans l'application ; Google Maps jamais essayé avec une vraie clé |
+| Agent d'intégration continue | Exécuté ici avec une base locale ; jamais sur un vrai serveur ni avec Docker (images non construites) |
 
 ---
 
@@ -114,7 +123,7 @@ Migrations `0001` à `0012` appliquées :
 
 ### 4.1 Bloquants avant tout pilote
 
-1. **Connecteur Mobile Money réel** (Orange Money, MTN MoMo, Moov Money) : contrats, clés, rapprochement de statut (un paiement interrompu passe en échec après 10 minutes sans interroger l'opérateur ; avec un vrai fournisseur il faut interroger le statut sinon un client débité peut rester sans réservation). Voir `docs/PAIEMENTS.md`.
+1. **Essai réel du connecteur de paiement FedaPay** (clés de test, puis réelles) ; autres opérateurs : (Orange Money, MTN MoMo, Moov Money) : contrats, clés, rapprochement de statut (un paiement interrompu passe en échec après 10 minutes sans interroger l'opérateur ; avec un vrai fournisseur il faut interroger le statut sinon un client débité peut rester sans réservation). Voir `docs/PAIEMENTS.md`.
 2. **Revue de sécurité dédiée** du code de paiement, d'identité, de véhicules et d'incidents (non faite). À confier à un relecteur indépendant.
 3. **Refonte du cadre juridique et financier** pour le modèle « prix libre + commission + paiement dans l'application » (voir § 5).
 4. **Essai sur appareil** de l'application mobile et de la PWA (Android Chrome, Safari iOS) et recette des parcours critiques (réserver et payer, annuler, remplacement, urgence), puis passage de la PWA contre la vraie API.
@@ -129,9 +138,9 @@ Migrations `0001` à `0012` appliquées :
 - Compatibilité détaillée sur mobile : visible seulement si le trajet a été trouvé via la recherche.
 - Carte intégrée et recherche par carte (mobile, site, admin).
 - PWA : notifications push du navigateur (Web Push), messages en temps réel, suivi de position en arrière-plan et règle CORS du stockage à appliquer ; texte « participation aux frais » du README et des pages publiques à aligner sur le modèle actuel.
-- Formulaire de contact du site public : affiché mais envoi désactivé (aucun endpoint).
-- Site public : recherche et détail sur données de démonstration, car la recherche de l'API exige une connexion ; textes légaux copiés de l'API (à relier à l'API).
-- Trajets récurrents : ne vérifient pas encore que le véhicule est actif.
+- ~~Formulaire de contact du site public~~ : **fait** (`POST /contact`, e-mail à `CONTACT_EMAIL`, limite 5 par heure, champ anti-robot). Nécessite `EMAIL_PROVIDER=resend`.
+- Site public : recherche et détail sur données de démonstration, car la recherche de l'API exige une connexion ; textes légaux désormais **lus depuis l'API** (source unique), avec copie locale de secours.
+- ~~Trajets récurrents~~ : **fait**, le véhicule doit être actif (et vérifié si le réglage l'exige), à la création et à chaque génération.
 - Paiement en litige : jamais remboursé ni transféré automatiquement par le remplacement (attend l'arbitrage de l'incident).
 
 ### 4.3 Back-office

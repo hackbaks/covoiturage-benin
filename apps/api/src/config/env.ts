@@ -35,6 +35,8 @@ const schema = z.object({
   SMS_SENDER: z.string().max(11).default('Covoiturage'),
   /** Alertes d'erreurs 5xx : adresse d'un webhook (Slack, Discord, Mattermost…). Vide = désactivé. https obligatoire. */
   ALERT_WEBHOOK_URL: z.string().url().startsWith('https://', 'ALERT_WEBHOOK_URL doit commencer par https://').optional().or(z.literal('').transform(() => undefined)),
+  /** Boîte de l'exploitant qui reçoit les messages du formulaire de contact du site. Vide = formulaire indisponible (503). */
+  CONTACT_EMAIL: z.string().email().optional().or(z.literal('').transform(() => undefined)),
   MAPS_PROVIDER: z.enum(['stub', 'google']).default('stub'),
   PUSH_PROVIDER: z.enum(['console', 'fcm', 'expo']).default('console'),
   /** Jeton d'accès Expo (sécurité renforcée des notifications), facultatif. */

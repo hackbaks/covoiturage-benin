@@ -1,3 +1,4 @@
+import { vehicleUsabilityIssue } from '../drivers/eligibility';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
@@ -31,6 +32,8 @@ export class RecurringTripsService {
     const vehicle = driver.vehicles.find((v) => v.id === dto.vehicleId);
     if (!vehicle) throw new NotFoundException('Véhicule introuvable');
     if (dto.seats > vehicle.seats) throw new BadRequestException(`Ce véhicule offre ${vehicle.seats} place(s) passager`);
+    // Comme pour un trajet unique : seul un véhicule actif (et vérifié si le réglage l'exige) peut servir une règle récurrente.
+    await this.trips.assertVehicleActive(dto.vehicleId);
 
     const route = await this.maps.route(dto.origin, dto.destination);
     const fareSettings = await this.settings.fare();
@@ -85,6 +88,12 @@ export class RecurringTripsService {
   async generateForRule(ruleId: string, now = new Date()): Promise<number> {
     const rule = await this.prisma.recurringTrip.findUnique({ where: { id: ruleId } });
     if (!rule || !rule.active) return 0;
+    // Véhicule désactivé ou non vérifié depuis la création de la règle : aucune nouvelle occurrence (les existantes ne sont pas touchées).
+    const vehicle = await this.prisma.vehicle.findUnique({ where: { id: rule.vehicleId }, select: { active: true, verification: true } });
+    if (!vehicle || vehicleUsabilityIssue(vehicle, await this.settings.vehiclesRequireVerified())) {
+      this.logger.warn(`Règle ${ruleId} : véhicule inutilisable, aucune occurrence créée`);
+      return 0;
+    }
     let created = 0;
     for (const at of occurrencesBetween(rule, now, HORIZON_DAYS)) {
       created += await this.prisma.$executeRaw(Prisma.sql`

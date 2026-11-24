@@ -40,7 +40,7 @@ const EXAMPLE = /exemple|example|change.?me|xxx/i;
 
 /** Variables à fournir d'après les fournisseurs choisis dans le fichier d'environnement. */
 export function missingEnv(env) {
-  const need = ['API_DOMAIN', 'ADMIN_DOMAIN', 'WEB_DOMAIN', 'POSTGRES_PASSWORD', 'PUBLIC_BASE_URL', 'CORS_ORIGINS', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY', 'S3_SECRET_KEY', 'GOOGLE_MAPS_API_KEY'];
+  const need = ['API_DOMAIN', 'ADMIN_DOMAIN', 'WEB_DOMAIN', 'POSTGRES_PASSWORD', 'PUBLIC_BASE_URL', 'CORS_ORIGINS', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY', 'S3_SECRET_KEY', 'GOOGLE_MAPS_API_KEY', 'CONTACT_EMAIL'];
   const sms = env.SMS_PROVIDER ?? 'console';
   if (sms === 'twilio') need.push('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN');
   else if (sms === 'http') need.push('SMS_API_URL', 'SMS_API_KEY');
