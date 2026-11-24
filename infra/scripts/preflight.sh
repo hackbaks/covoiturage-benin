@@ -20,7 +20,7 @@ printf 'Contrôle de %s\n' "$ENV_FILE"
 
 # --- Valeurs obligatoires -------------------------------------------------------------------------------------------------------
 for k in REGISTRY TAG API_DOMAIN ADMIN_DOMAIN WEB_DOMAIN POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB PUBLIC_BASE_URL CORS_ORIGINS \
-  JWT_ACCESS_SECRET JWT_REFRESH_SECRET SMS_API_URL SMS_API_KEY GOOGLE_MAPS_API_KEY S3_BUCKET S3_ACCESS_KEY S3_SECRET_KEY; do need "$k"; done
+  JWT_ACCESS_SECRET JWT_REFRESH_SECRET GOOGLE_MAPS_API_KEY S3_BUCKET S3_ACCESS_KEY S3_SECRET_KEY; do need "$k"; done
 
 # --- Exemples laissés tels quels ------------------------------------------------------------------------------------------------
 for k in API_DOMAIN ADMIN_DOMAIN WEB_DOMAIN PUBLIC_BASE_URL CORS_ORIGINS; do
@@ -50,8 +50,21 @@ case "$p" in *[@:/?#\ ]*) err "POSTGRES_PASSWORD contient un caractère (@ : / ?
 for k in S3_ACCESS_KEY S3_SECRET_KEY; do [ "$(v "$k")" != minioadmin ] || err "$k vaut « minioadmin » : valeur de développement interdite en production"; done
 
 # --- Fournisseurs ---------------------------------------------------------------------------------------------------------------
-[ "$(v SMS_PROVIDER)" = http ] || err "SMS_PROVIDER doit valoir « http » (« console » est interdit en production)"
-case "$(v SMS_API_URL)" in https://* | '') ;; *) err "SMS_API_URL doit commencer par https:// (le jeton et les codes y transitent)" ;; esac
+case "$(v SMS_PROVIDER)" in
+http)
+  need SMS_API_URL
+  need SMS_API_KEY
+  case "$(v SMS_API_URL)" in https://* | '') ;; *) err "SMS_API_URL doit commencer par https:// (le jeton et les codes y transitent)" ;; esac
+  ;;
+twilio)
+  need TWILIO_ACCOUNT_SID
+  need TWILIO_AUTH_TOKEN
+  case "$(v TWILIO_ACCOUNT_SID)" in AC* | '') ;; *) err "TWILIO_ACCOUNT_SID doit commencer par AC" ;; esac
+  if [ -n "$(v TWILIO_MESSAGING_SERVICE_SID)" ] && [ -n "$(v TWILIO_FROM)" ]; then err "Twilio : renseigner TWILIO_MESSAGING_SERVICE_SID OU TWILIO_FROM, pas les deux"; fi
+  if [ -z "$(v TWILIO_MESSAGING_SERVICE_SID)" ] && [ -z "$(v TWILIO_FROM)" ]; then err "Twilio : renseigner TWILIO_MESSAGING_SERVICE_SID ou TWILIO_FROM (expéditeur)"; fi
+  ;;
+*) err "SMS_PROVIDER doit valoir « twilio » ou « http » (« console » est interdit en production)" ;;
+esac
 [ "$(v MAPS_PROVIDER)" = google ] || err "MAPS_PROVIDER doit valoir « google » (« stub » est interdit en production)"
 case "$(v PUSH_PROVIDER)" in fcm | expo) ;; *) err "PUSH_PROVIDER doit valoir « expo » ou « fcm » (« console » est interdit en production)" ;; esac
 [ "$(v PUSH_PROVIDER)" != fcm ] || need FCM_SERVICE_ACCOUNT_JSON

@@ -86,14 +86,14 @@ L'application affiche les conditions d'utilisation, la politique de confidential
 Builds Android/iOS via EAS (`eas build`), `EXPO_PUBLIC_API_URL` pointant vers l'API publique. Identifiants de publication (Google Play, Apple) à créer par l'organisation.
 
 ## Prérequis à valider avant le lancement
-- **Fournisseur SMS** : `SMS_PROVIDER=http` envoie `{to, from, text}` en JSON avec un jeton Bearer. Adapter `apps/api/src/sms/http-sms.provider.ts` au contrat de l'agrégateur retenu.
+- **Fournisseur SMS** : `SMS_PROVIDER=twilio` (recommandé) envoie par l'API Programmable Messaging de Twilio : `TWILIO_ACCOUNT_SID` (AC…), `TWILIO_AUTH_TOKEN` et **un seul** expéditeur, `TWILIO_MESSAGING_SERVICE_SID` (MG…) ou `TWILIO_FROM` (numéro, ou identifiant alphanumérique de 11 caractères au plus). Vérifier chez Twilio, pour le Bénin (+229), les pays d'envoi autorisés, la disponibilité d'un identifiant alphanumérique (souvent à faire enregistrer) et la délivrabilité vers MTN et Moov avant tout lancement : **jamais essayé avec un vrai compte**. `SMS_PROVIDER=http` reste disponible pour un agrégateur local (JSON `{to, from, text}`, jeton Bearer ; adapter `apps/api/src/sms/http-sms.provider.ts` à son contrat).
 - Numéros d'urgence, barème de participation et seuils anti-abus (voir README) : valeurs de départ à faire valider.
 - Les images Docker et le compose de production **n'ont pas été exécutés** dans l'environnement de développement (aucun démon Docker disponible) : premier essai à faire en préproduction. Les scripts, eux, sont testés avec un faux Docker (`bash infra/scripts/test/run.sh`).
 
 ## Préproduction : liste de contrôle
 Environnement identique à la production, avec des données fictives, avant toute ouverture publique.
 
-**Secrets à fournir** (voir `infra/docker/prod.env.example`) : `POSTGRES_PASSWORD`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (32 caractères minimum, distincts), `SMS_API_URL` / `SMS_API_KEY`, `GOOGLE_MAPS_API_KEY`, `S3_ACCESS_KEY` / `S3_SECRET_KEY` (autres que `minioadmin`), `EXPO_ACCESS_TOKEN` (facultatif).
+**Secrets à fournir** (voir `infra/docker/prod.env.example`) : `POSTGRES_PASSWORD`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (32 caractères minimum, distincts), `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` (ou `SMS_API_URL` / `SMS_API_KEY` avec `SMS_PROVIDER=http`), `GOOGLE_MAPS_API_KEY`, `S3_ACCESS_KEY` / `S3_SECRET_KEY` (autres que `minioadmin`), `EXPO_ACCESS_TOKEN` (facultatif).
 
 **Parcours à dérouler et cocher**
 1. `./infra/scripts/deploy.sh --build` : tous les services « healthy » et `smoke.sh` vert (`/api/v1/health/ready` en 200).

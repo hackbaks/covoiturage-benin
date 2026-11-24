@@ -23,7 +23,12 @@ const schema = z.object({
   ADMIN_SESSION_MAX_HOURS: z.coerce.number().min(1).max(72).default(12),
   /** Adresse publique de l'API (liens de partage de trajet). */
   PUBLIC_BASE_URL: z.string().url().default('http://localhost:3000'),
-  SMS_PROVIDER: z.enum(['console', 'http']).default('console'),
+  SMS_PROVIDER: z.enum(['console', 'http', 'twilio']).default('console'),
+  /** Twilio (SMS_PROVIDER=twilio) : SID du compte (AC…), jeton d'authentification, et un expéditeur : service de messagerie (MG…) OU numéro / identifiant alphanumérique. */
+  TWILIO_ACCOUNT_SID: z.string().regex(/^AC[0-9a-fA-F]{32}$/, 'doit commencer par AC suivi de 32 caractères hexadécimaux').optional(),
+  TWILIO_AUTH_TOKEN: z.string().min(16).optional(),
+  TWILIO_MESSAGING_SERVICE_SID: z.string().regex(/^MG[0-9a-fA-F]{32}$/, 'doit commencer par MG suivi de 32 caractères hexadécimaux').optional(),
+  TWILIO_FROM: z.string().min(1).max(16).optional(),
   /** Agrégateur SMS (SMS_PROVIDER=http) : URL d'envoi, jeton et nom d'expéditeur. */
   SMS_API_URL: z.string().url().optional(),
   SMS_API_KEY: z.string().optional(),
@@ -65,6 +70,12 @@ const schema = z.object({
 }).refine((e) => e.SMS_PROVIDER !== 'http' || (!!e.SMS_API_URL && !!e.SMS_API_KEY), {
   path: ['SMS_API_URL'],
   message: 'SMS_API_URL et SMS_API_KEY sont requis avec SMS_PROVIDER=http',
+}).refine((e) => e.SMS_PROVIDER !== 'twilio' || (!!e.TWILIO_ACCOUNT_SID && !!e.TWILIO_AUTH_TOKEN), {
+  path: ['TWILIO_ACCOUNT_SID'],
+  message: 'TWILIO_ACCOUNT_SID et TWILIO_AUTH_TOKEN sont requis avec SMS_PROVIDER=twilio',
+}).refine((e) => e.SMS_PROVIDER !== 'twilio' || !!e.TWILIO_MESSAGING_SERVICE_SID !== !!e.TWILIO_FROM, {
+  path: ['TWILIO_FROM'],
+  message: 'Avec SMS_PROVIDER=twilio, renseigner exactement un expéditeur : TWILIO_MESSAGING_SERVICE_SID ou TWILIO_FROM',
 }).refine((e) => !(e.NODE_ENV === 'production' && e.SMS_PROVIDER === 'http' && !e.SMS_API_URL?.startsWith('https://')), {
   path: ['SMS_API_URL'],
   message: 'SMS_API_URL doit utiliser https:// en production (le jeton et les codes y transitent)',
