@@ -53,6 +53,8 @@ Les scripts ci-dessous ont été **testés sans Docker** (faux `docker`, faux se
 - Le suivi d'erreurs (Sentry ou équivalent) **n'est pas intégré** : à brancher une fois l'outil choisi.
 
 ## Envoi des pièces depuis la PWA (CORS du stockage)
+
+La politique de sécurité des contenus (CSP) du site n'autorise le navigateur à parler qu'à lui-même et au stockage : l'origine du stockage vient de `S3_ENDPOINT` (transmise au conteneur `web` sous le nom `STORAGE_ORIGIN`). **`S3_ENDPOINT` doit donc être l'adresse publique du stockage, celle des adresses signées**, sinon l'envoi des pièces et l'affichage des photos sont bloqués par le navigateur.
 Les pièces (identité, permis, photos de véhicule) partent **directement du navigateur vers le stockage S3** avec une autorisation signée par l'API : elles ne passent ni par le relais ni par l'API. Le navigateur n'accepte cet envoi que si le bucket l'autorise explicitement (règle CORS). Sans elle, le navigateur considère chaque envoi comme échoué (il refuse de lire la réponse du stockage) et l'écran affiche « L'envoi du fichier a échoué », alors que l'API répond normalement ; le fichier, lui, atteint tout de même le bucket et y reste orphelin (sans conséquence, mais inutile : à purger si la règle a manqué longtemps).
 
 À appliquer sur le bucket `S3_BUCKET` (exemple S3 / compatible ; remplacer l'origine par `https://<WEB_DOMAIN>`) :

@@ -4,6 +4,10 @@ on:
   push:
     branches: [main, develop]
 
+# Moindre privilège : le jeton du workflow ne peut que lire le dépôt (aucun job de CI n'écrit).
+permissions:
+  contents: read
+
 # Une poussée plus récente annule l'exécution précédente de la même branche (les minutes d'Actions sont comptées).
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

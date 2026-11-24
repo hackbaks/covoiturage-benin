@@ -115,3 +115,14 @@ describe('Relais : API injoignable ou trop lente en plein appel', () => {
     expect(out.tokens?.accessToken).toBe('a.b.A2');
   });
 });
+
+describe('Relais : adresse IP du visiteur transmise à l’API (limites de débit par visiteur, OWASP A07)', () => {
+  it('ajoute X-Forwarded-For à l’appel et au rafraîchissement, jamais une valeur absente', async () => {
+    const f = vi.fn().mockResolvedValueOnce(json(401, {})).mockResolvedValueOnce(json(200, { accessToken: 'a.b.A2', refreshToken: 'R2' })).mockResolvedValueOnce(json(200, {}));
+    await relay(base({ clientIp: '41.138.0.7' }), f);
+    for (const call of f.mock.calls) expect((call[1] as RequestInit).headers).toMatchObject({ 'X-Forwarded-For': '41.138.0.7' });
+    const g = vi.fn().mockResolvedValueOnce(json(200, {}));
+    await relay(base(), g);
+    expect((g.mock.calls[0][1] as RequestInit).headers).not.toHaveProperty('X-Forwarded-For');
+  });
+});
