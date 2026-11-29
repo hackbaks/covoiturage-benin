@@ -1,7 +1,8 @@
 /** Identité de marque : nom, mention et signature de l'application (carte de marque fournie par le porteur du projet). */
-export const SITE_NAME = 'TOUDZ';
+export const SITE_NAME = 'YENAWA';
 export const SITE_DESCRIPTOR = 'Covoiturage';
-export const SITE_SLOGAN = 'Everything. Connected.';
+export const SITE_SLOGAN = 'Connexion & Émotion.';
+export const SITE_TAGLINE = 'Une plateforme. Des possibilités infinies.';
 export const DOWNLOAD_HREF = '/telecharger';
 
 export interface NavItem {

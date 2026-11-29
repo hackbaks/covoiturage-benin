@@ -1,15 +1,15 @@
-# Service systemd de l'agent d'intégration continue (à copier dans /etc/systemd/system/toudz-ci.service).
-#   sudo systemctl daemon-reload && sudo systemctl enable --now toudz-ci
+# Service systemd de l'agent d'intégration continue (à copier dans /etc/systemd/system/yenawa-ci.service).
+#   sudo systemctl daemon-reload && sudo systemctl enable --now yenawa-ci
 # Adapter : User, WorkingDirectory (copie du dépôt dédiée à l'agent), CI_REPO (adresse du dépôt), fichier d'environnement.
 [Unit]
-Description=Agent d'intégration continue TOUDZ
+Description=Agent d'intégration continue YENAWA
 After=network-online.target docker.service
 Wants=network-online.target
 
 [Service]
 User=deploy
-WorkingDirectory=/opt/toudz-ci
-EnvironmentFile=/etc/toudz-ci.env
+WorkingDirectory=/opt/yenawa-ci
+EnvironmentFile=/etc/yenawa-ci.env
 # Mode sondage : aucune adresse entrante à ouvrir. Remplacer « watch --interval 60 » par « serve --port 9100 » pour recevoir des webhooks.
 ExecStart=/usr/bin/node infra/ci/agent.mjs watch --branches main --interval 60 --deploy
 Restart=always

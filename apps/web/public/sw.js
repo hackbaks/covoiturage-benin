@@ -1,5 +1,5 @@
 /*
- * Service worker de la PWA TOUDZ.
+ * Service worker de la PWA YENAWA.
  * Règles :
  *  - la page « hors ligne » et les icônes sont mises en cache à l'installation ;
  *  - fichiers statiques de Next (/_next/static, noms à empreinte) et icônes : cache d'abord ;

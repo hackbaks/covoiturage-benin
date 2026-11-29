@@ -1,4 +1,4 @@
-> **Mise à jour :** la charte visuelle en vigueur est la **charte TOUDZ** (`CHARTE_TOUDZ.md`) : blanc et bleu `#1646C4`, Inter, icônes Lucide, angles 10/12/16 px. Les valeurs Flexoki / carrées / Geist / JetBrains Mono décrites plus bas sont l'état antérieur (voir `packages/design-system/src/legacy.ts`).
+> **Mise à jour :** la charte visuelle en vigueur est la **charte YENAWA** (`CHARTE_YENAWA.md`) : blanc et bleu `#1647C0`, Inter, icônes Lucide, angles 10/12/16 px. Les valeurs Flexoki / carrées / Geist / JetBrains Mono décrites plus bas sont l'état antérieur (voir `packages/design-system/src/legacy.ts`).
 
 # Design system — Covoiturage Bénin
 

@@ -38,4 +38,4 @@ cp infra/docker/prod.env.example infra/docker/prod.env   # puis le remplir (sect
 Détail et dépannage : `docs/DEPLOIEMENT.md`. Pour les mises à jour automatiques à chaque nouvelle version de `main`, installez l'agent : `infra/ci/README.md`.
 
 ## 4. Hors du code (à lancer en parallèle, ils sont les plus longs)
-Société et formalités auprès de l'APDP · relecture des textes par un avocat · assurance des passagers (réponse écrite des assureurs avant ouverture) · disponibilité de la marque TOUDZ (OAPI) · taux de commission et plafond de participation aux frais · essais réels avec FedaPay, Twilio (envoi vers +229, MTN et Moov) et Resend · publication sur les stores (comptes Apple et Google) · test d'intrusion par un tiers.
+Société et formalités auprès de l'APDP · relecture des textes par un avocat · assurance des passagers (réponse écrite des assureurs avant ouverture) · disponibilité de la marque YENAWA (OAPI) · taux de commission et plafond de participation aux frais · essais réels avec FedaPay, Twilio (envoi vers +229, MTN et Moov) et Resend · publication sur les stores (comptes Apple et Google) · test d'intrusion par un tiers.

@@ -50,6 +50,7 @@
 .login-shell { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; background: var(--color-bg); padding: var(--space-8) var(--page-gutter); }
 .login-shell__brand { margin: 0 0 var(--space-8); text-align: center; }
 .login-shell__name { margin: 0; font-family: var(--font-family-heading); font-weight: 800; font-size: var(--text-h3); letter-spacing: -0.02em; color: var(--color-accent); }
+.login-shell__slogan { margin: var(--space-1) 0 0; font-family: var(--font-family-heading); font-weight: 600; font-size: var(--text-body); color: var(--color-text); }
 .login-shell__tag { margin: var(--space-1) 0 0; color: var(--color-text-muted); font-size: var(--text-body-sm); }
 .login-shell__main { width: 100%; max-width: 28rem; }
 

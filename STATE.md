@@ -82,8 +82,8 @@ Décision : le front-end passe par une application web installable (PWA), sans E
 - Pièces et photos : envoi direct vers le stockage, qui exige une règle CORS (voir `docs/DEPLOIEMENT.md`) ; sans elle le fichier arrive mais le navigateur signale un échec.
 - Export CSV : téléchargé par le navigateur (le mobile le partage).
 
-### 2.7 Finalisation du code (charte TOUDZ, conformité, sécurité, exploitation)
-- **Charte TOUDZ** appliquée au design system, à la PWA, à la console et au mobile (blanc et bleu `#1646C4`, Inter, icônes Lucide, angles 10/12 px) ; `docs/design-system/CHARTE_TOUDZ.md`.
+### 2.7 Finalisation du code (charte YENAWA, conformité, sécurité, exploitation)
+- **Charte YENAWA** appliquée au design system, à la PWA, à la console et au mobile (blanc et bleu `#1647C0`, Inter, icônes Lucide, angles 10/12 px) ; `docs/design-system/CHARTE_YENAWA.md`.
 - **Conformité** : bandeau de cookies accepter/refuser, politique de cookies, mentions légales (squelette), clause de remboursement, déclaration de majorité, désinscription e-mail, **export des données personnelles** (`GET /me/export`, PWA et mobile), suppression du compte, purge de conservation. Textes **provisoires** : voir `docs/A_COMPLETER.md`.
 - **Textes légaux à source unique** : `apps/api/src/legal/legal.constants.ts` alimente l'application, le mobile **et** les pages du site ; un texte contenant un `[ … ]` ne se présente jamais comme validé.
 - **Sécurité (OWASP Top 10)** : audit et corrections, test d'accès de toutes les routes, CSP à jeton, IP du visiteur transmise à l'API, dépendances corrigées (`docs/SECURITE.md`). **Alertes d'erreurs 5xx** vers un webhook, sans donnée personnelle.

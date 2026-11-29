@@ -22,13 +22,13 @@
   --color-border: #e3e8ef;
   --color-border-strong: #b8c2d1;
   --color-border-control: #7a8aa0;
-  --color-accent: #1646c4;
+  --color-accent: #1647c0;
   --color-accent-hover: #113a9f;
   --color-accent-pressed: #0d2e80;
   --color-accent-soft: #eaf0ff;
   --color-on-accent: #ffffff;
   --color-accent-warm: #b45309;
-  --color-focus-ring: #1646c4;
+  --color-focus-ring: #1647c0;
   --color-overlay: rgb(11 27 51 / 42%);
   --color-success-text: #137a3a;
   --color-success-bg: #e6f6ec;
@@ -36,7 +36,7 @@
   --color-warning-bg: #fff4db;
   --color-danger-text: #b42318;
   --color-danger-bg: #feecea;
-  --color-info-text: #1646c4;
+  --color-info-text: #1647c0;
   --color-info-bg: #eaf0ff;
   --color-neutral-text: #33445c;
   --color-neutral-bg: #eef1f6;

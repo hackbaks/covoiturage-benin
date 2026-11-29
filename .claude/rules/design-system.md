@@ -1,5 +1,5 @@
 ---
-description: Règles du design system unique (charte TOUDZ : blanc et bleu, Inter, Lucide) pour le back-office, le mobile et le package
+description: Règles du design system unique (charte YENAWA : blanc et bleu, Inter, Lucide) pour le back-office, le mobile et le package
 paths:
   - "apps/admin/src/**"
   - "apps/mobile/app/**"
@@ -9,7 +9,7 @@ paths:
 
 # Design system — règles
 
-Source unique : `packages/design-system`. Charte : TOUDZ (blanc, bleu `#1646C4`, Inter, icônes Lucide, angles 10/12/16 px) — `docs/design-system/CHARTE_TOUDZ.md`. Spécification historique : `docs/design-system/DESIGN_SYSTEM.md`.
+Source unique : `packages/design-system`. Charte : YENAWA (blanc, bleu `#1647C0`, Inter, icônes Lucide, angles 10/12/16 px) — `docs/design-system/CHARTE_YENAWA.md`. Spécification historique : `docs/design-system/DESIGN_SYSTEM.md`.
 
 ## À faire
 

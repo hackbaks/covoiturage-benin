@@ -7,7 +7,7 @@ export const RESEND_URL = 'https://api.resend.com/emails';
 const TIMEOUT_MS = 10_000;
 
 /** Mention de désinscription ajoutée à chaque e-mail : l'e-mail est facultatif et se coupe depuis l'application. */
-export const EMAIL_FOOTER = "\n\n--\nVous recevez cet e-mail parce que vous l'avez activé. Pour ne plus en recevoir : application TOUDZ, Profil > Notifications > Préférences > E-mail.";
+export const EMAIL_FOOTER = "\n\n--\nVous recevez cet e-mail parce que vous l'avez activé. Pour ne plus en recevoir : application YENAWA, Profil > Notifications > Préférences > E-mail.";
 
 /**
  * Envoi d'e-mails par Resend (https://resend.com). Un échec lève une erreur : le centre de notifications réessaie la

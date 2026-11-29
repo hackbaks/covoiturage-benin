@@ -14,9 +14,9 @@ describe('contraste WCAG AA', () => {
     }
   });
 
-  it('valeurs annoncées par la charte TOUDZ', () => {
+  it('valeurs annoncées par la charte YENAWA', () => {
     expect(ratio(colors.text, colors.bg)).toBeCloseTo(17.23, 1);
-    expect(ratio(colors.accent, colors.bg)).toBeCloseTo(7.76, 1);
+    expect(ratio(colors.accent, colors.bg)).toBeCloseTo(7.79, 1);
   });
 
   it('accent, liens et boutons primaires', () => {

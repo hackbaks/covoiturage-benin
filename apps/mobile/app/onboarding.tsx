@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { acceptLegal, apiErrorMessage, getLegalTexts, getMe, httpStatus, updateMe } from '../src/api';
 import { useAuth } from '../src/auth/store';
+import { BrandHeader } from '../src/ui/BrandHeader';
 import { CheckRow } from '../src/ui/CheckRow';
 import { Banner, Body, Button, H1, Row, Screen, TextField } from '../src/ui/kit';
 
@@ -40,6 +41,7 @@ export default function Onboarding() {
 
   return (
     <Screen>
+      <BrandHeader />
       <H1>Fais connaissance</H1>
       <Body muted>Les autres membres verront ton prénom, jamais ton numéro de téléphone.</Body>
       <TextField label="Prénom" value={firstName} onChangeText={setFirstName} autoComplete="given-name" textContentType="givenName" maxLength={60} />

@@ -44,7 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="shell">
       <a className="skip-link" href="#contenu">Aller au contenu</a>
       <aside className="sidebar">
-        <div className="brand">TOUDZ <span className="brand__sub">Console</span></div>
+        <div className="brand">YENAWA <span className="brand__sub">Console</span></div>
         <nav className="nav" aria-label="Menu principal">
           {navFor(admin.role).map((item) => (
             <Link key={item.href} href={item.href} prefetch={false} aria-current={item.href === current?.href ? 'page' : undefined}>

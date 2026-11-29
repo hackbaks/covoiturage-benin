@@ -1,5 +1,5 @@
 /*
- * Back-office : habillage du design system unique (packages/design-system, charte TOUDZ : blanc, bleu #1646C4, Inter, angles 10/12 px).
+ * Back-office : habillage du design system unique (packages/design-system, charte YENAWA : blanc, bleu #1647C0, Inter, angles 10/12 px).
  * Les valeurs viennent de theme.css (importé dans layout.tsx). Les noms de variables historiques de l'interface
  * (--bg, --surface, --primary…) sont conservés comme alias pour ne casser aucune page.
  * Densité : le back-office utilise 15 px de corps (la spécification autorise plus de densité pour les tableaux et filtres).
@@ -96,6 +96,10 @@ textarea { min-height: 5rem; }
 .pager { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
 .empty { padding: var(--space-8); text-align: center; color: var(--muted); }
 .login { max-width: 420px; margin: 12vh auto; padding: 0 var(--space-4); }
+.login__brand { margin-bottom: var(--space-4); }
+.login__name { margin: 0; font-family: var(--font-family-heading); font-weight: 800; font-size: var(--text-h2); letter-spacing: -0.02em; color: var(--color-accent); }
+.login__console { font-weight: 500; font-size: var(--text-h6); letter-spacing: 0; color: var(--color-text-muted); }
+.login__slogan { margin: var(--space-1) 0 0; font-weight: 600; }
 
 /* Lien d'évitement : visible uniquement au focus clavier */
 .skip-link { position: absolute; left: -9999px; top: 0; background: var(--primary); color: var(--primary-text); padding: var(--space-2) var(--space-4); z-index: var(--z-toast); border-radius: var(--radius-control); }
