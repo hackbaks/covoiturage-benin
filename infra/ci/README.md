@@ -42,7 +42,7 @@ node infra/ci/agent.mjs watch --branches main,develop --interval 60 --deploy
 ```bash
 CI_WEBHOOK_SECRET=... node infra/ci/agent.mjs serve --port 9100 --branches main --deploy
 ```
-**Comme service** : `infra/ci/toudz-ci.service` (systemd) et `infra/ci/toudz-ci.env.example`.
+**Comme service** : `infra/ci/yenawa-ci.service` (systemd) et `infra/ci/yenawa-ci.env.example`.
 
 Les exécutions sont mises en file une par une (jamais deux en même temps) ; un nouveau commit d'une branche remplace celui qui attendait.
 

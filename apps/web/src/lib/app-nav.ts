@@ -99,7 +99,7 @@ const PARENTS: ReadonlyArray<readonly [RegExp, string]> = [
 
 export function screenTitle(pathname: string): string {
   const p = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  return TITLES.find(([re]) => re.test(p))?.[1] ?? activeTab(p)?.label ?? 'TOUDZ';
+  return TITLES.find(([re]) => re.test(p))?.[1] ?? activeTab(p)?.label ?? 'YENAWA';
 }
 
 export function parentOf(pathname: string): string {

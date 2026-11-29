@@ -9,9 +9,9 @@ const input = { name: 'Awa\r\nBcc: pirate@x.test', contact: 'awa@exemple.bj', to
 describe('ContactService', () => {
   it('envoie à la boîte de l’exploitant, sans mention de désinscription, et sans saut de ligne dans l’objet', async () => {
     const send = jest.fn().mockResolvedValue(undefined);
-    await new ContactService({ send } as never, config('contact@toudz.bj')).send(input);
+    await new ContactService({ send } as never, config('contact@yenawa.bj')).send(input);
     const [to, subject, text, , opts] = send.mock.calls[0];
-    expect(to).toBe('contact@toudz.bj');
+    expect(to).toBe('contact@yenawa.bj');
     expect(subject).toBe('[Contact Question] Awa Bcc: pirate@x.test');
     expect(subject).not.toMatch(/[\r\n]/);
     expect(text).toContain('Joindre : awa@exemple.bj');

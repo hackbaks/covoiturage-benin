@@ -185,11 +185,11 @@ describe('toute différence de valeur est déclarée', () => {
   });
 });
 
-describe('la charte TOUDZ l’emporte', () => {
+describe('la charte YENAWA l’emporte', () => {
   it('sur les valeurs divergentes', () => {
-    // Charte TOUDZ : fond blanc, bleu de marque #1646C4 relevé sur la carte de marque, angles de 10/12/16 px au plus.
+    // Charte YENAWA : fond blanc, bleu de marque #1647C0 relevé sur la carte de marque, angles de 10/12/16 px au plus.
     expect(colors.bg).toBe('#FFFFFF');
-    expect(colors.accent).toBe('#1646C4');
+    expect(colors.accent).toBe('#1647C0');
     expect(radius.lg).toBeLessThanOrEqual(16);
     expect(breakpoints.xxl).toBe(1440);
   });

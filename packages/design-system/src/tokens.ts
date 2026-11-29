@@ -1,7 +1,7 @@
 /**
- * Tokens du design system unique de TOUDZ (anciennement « Covoiturage Bénin »).
+ * Tokens du design system unique de YENAWA (anciennement « Covoiturage Bénin »).
  *
- * Direction visuelle « sobre et professionnelle » : fond blanc, bleu de marque #1646C4 pour l'action, vert pour une
+ * Direction visuelle « sobre et professionnelle » : fond blanc, bleu de marque #1647C0 pour l'action, vert pour une
  * validation réussie, rouge pour une erreur, ambre pour une attente ; police Inter ; icônes Lucide (traits fins) ;
  * angles légèrement arrondis (contrôles 10 px, cartes 12 px) ; aucune ombre par défaut.
  * Elle remplace la référence précédente (Omarchy / Flexoki Light, géométrie carrée, Geist + JetBrains Mono) : aucun token n'a
@@ -54,8 +54,8 @@ export const colors = {
   /** Bordure d'un contrôle de saisie : 3,52:1 sur blanc (WCAG 1.4.11 exige 3:1). */
   borderControl: '#7A8AA0',
 
-  /** Bleu de marque TOUDZ (relevé sur la carte de marque : #1646C4). 7,76:1 sur blanc. */
-  accent: '#1646C4',
+  /** Bleu de marque YENAWA (relevé sur la carte de marque : #1647C0). 7,79:1 sur blanc. */
+  accent: '#1647C0',
   accentHover: '#113A9F',
   accentPressed: '#0D2E80',
   accentSoft: '#EAF0FF',
@@ -63,14 +63,14 @@ export const colors = {
   /** Accent éditorial peu fréquent, jamais pour encoder un statut critique (5,02:1 sur blanc). */
   accentWarm: '#B45309',
 
-  focusRing: '#1646C4',
+  focusRing: '#1647C0',
   overlay: 'rgba(11, 27, 51, 0.42)',
 
   status: {
     success: { text: '#137A3A', bg: '#E6F6EC', source: '#16A34A' },
     warning: { text: '#8A5100', bg: '#FFF4DB', source: '#D97706' },
     danger: { text: '#B42318', bg: '#FEECEA', source: '#DC2626' },
-    info: { text: '#1646C4', bg: '#EAF0FF', source: '#1646C4' },
+    info: { text: '#1647C0', bg: '#EAF0FF', source: '#1647C0' },
     neutral: { text: '#33445C', bg: '#EEF1F6', source: '#8A97AB' },
   },
 } as const;

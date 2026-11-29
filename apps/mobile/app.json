@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "TOUDZ",
+    "name": "YENAWA",
     "slug": "covoiturage-benin",
     "scheme": "covoiturage",
     "version": "0.1.0",
@@ -23,7 +23,7 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#1646C4"
+        "backgroundColor": "#1647C0"
       }
     },
     "plugins": [
@@ -33,20 +33,20 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "TOUDZ utilise ta position pour te proposer des trajets proches, envoyer une alerte d'urgence et, pendant un trajet, la partager avec tes proches."
+          "locationWhenInUsePermission": "YENAWA utilise ta position pour te proposer des trajets proches, envoyer une alerte d'urgence et, pendant un trajet, la partager avec tes proches."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "TOUDZ accède à tes photos pour ajouter tes documents et ta photo de profil.",
-          "cameraPermission": "TOUDZ utilise l'appareil photo pour photographier tes documents."
+          "photosPermission": "YENAWA accède à tes photos pour ajouter tes documents et ta photo de profil.",
+          "cameraPermission": "YENAWA utilise l'appareil photo pour photographier tes documents."
         }
       ],
       [
         "expo-notifications",
         {
-          "color": "#1646C4"
+          "color": "#1647C0"
         }
       ]
     ],
@@ -57,7 +57,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1646C4"
+      "backgroundColor": "#1647C0"
     }
   }
 }

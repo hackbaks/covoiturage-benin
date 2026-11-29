@@ -35,13 +35,13 @@ export const colors = {
   "border": "#E3E8EF",
   "borderStrong": "#B8C2D1",
   "borderControl": "#7A8AA0",
-  "accent": "#1646C4",
+  "accent": "#1647C0",
   "accentHover": "#113A9F",
   "accentPressed": "#0D2E80",
   "accentSoft": "#EAF0FF",
   "onAccent": "#FFFFFF",
   "accentWarm": "#B45309",
-  "focusRing": "#1646C4",
+  "focusRing": "#1647C0",
   "overlay": "rgba(11, 27, 51, 0.42)",
   "status": {
     "success": {
@@ -60,9 +60,9 @@ export const colors = {
       "source": "#DC2626"
     },
     "info": {
-      "text": "#1646C4",
+      "text": "#1647C0",
       "bg": "#EAF0FF",
-      "source": "#1646C4"
+      "source": "#1647C0"
     },
     "neutral": {
       "text": "#33445C",
@@ -240,9 +240,9 @@ export const mapPalette = {
   "labelStroke": "#F7F4EA",
   "boundary": "#E3E8EF",
   "poiLabel": "#6B6A63",
-  "route": "#1646C4",
+  "route": "#1647C0",
   "routeOutline": "#FFFFFF",
-  "origin": "#1646C4",
+  "origin": "#1647C0",
   "destination": "#0B1B33",
   "meetingPoint": "#B45309",
   "selectedHalo": "#EAF0FF"
@@ -384,12 +384,12 @@ export const lightTheme = {
   "text": "#0B1B33",
   "muted": "#5B6B82",
   "border": "#E3E8EF",
-  "primary": "#1646C4",
+  "primary": "#1647C0",
   "onPrimary": "#FFFFFF",
   "danger": "#B42318",
   "warn": "#8A5100",
   "good": "#137A3A",
-  "focus": "#1646C4",
+  "focus": "#1647C0",
   "bgSubtle": "#F5F7FA",
   "surfaceRaised": "#FFFFFF",
   "surfaceMuted": "#E9EEF5",
@@ -419,9 +419,9 @@ export const lightTheme = {
       "source": "#DC2626"
     },
     "info": {
-      "text": "#1646C4",
+      "text": "#1647C0",
       "bg": "#EAF0FF",
-      "source": "#1646C4"
+      "source": "#1647C0"
     },
     "neutral": {
       "text": "#33445C",

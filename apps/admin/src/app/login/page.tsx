@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { Flash } from '@/components/Flash';
 import { SubmitButton } from '@/components/SubmitButton';
+import { BRAND_NAME, BRAND_SLOGAN, BRAND_TAGLINE } from '@/lib/brand';
 import { LOGIN_PHONE_COOKIE } from '@/lib/session';
 import { changeNumber, requestCode, verifyCode } from './actions';
 
@@ -14,7 +15,13 @@ export default async function LoginPage() {
 
   return (
     <main className="login">
-      <h1>Console TOUDZ</h1>
+      <header className="login__brand">
+        <h1 className="login__name">
+          {BRAND_NAME} <span className="login__console">Console</span>
+        </h1>
+        <p className="login__slogan">{BRAND_SLOGAN}</p>
+        <p className="muted">{BRAND_TAGLINE}</p>
+      </header>
       <p className="muted">Accès réservé à l’équipe d’administration.</p>
       <Flash />
       <section className="card">

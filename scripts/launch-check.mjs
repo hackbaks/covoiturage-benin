@@ -84,7 +84,7 @@ function main() {
   for (const m of missing) say(`   - ${m.key} : ${m.why}`);
 
   say('\n3. À valider hors du code (voir docs/A_COMPLETER.md)');
-  for (const t of ['Société constituée, formalités auprès de l\'APDP', 'Textes juridiques relus par un avocat', 'Assurance des passagers (réponse écrite des assureurs)', 'Marque TOUDZ (disponibilité OAPI)', 'Essais réels : FedaPay, Twilio (+229, MTN/Moov), Resend, Google Maps']) say(`   - ${t}`);
+  for (const t of ['Société constituée, formalités auprès de l\'APDP', 'Textes juridiques relus par un avocat', 'Assurance des passagers (réponse écrite des assureurs)', 'Marque YENAWA (disponibilité OAPI)', 'Essais réels : FedaPay, Twilio (+229, MTN/Moov), Resend, Google Maps']) say(`   - ${t}`);
 
   say(`\n${outstanding === 0 ? 'Rien à compléter dans le code et la configuration.' : `${outstanding} point(s) à compléter avant le lancement.`}`);
   process.exit(strict && outstanding > 0 ? 1 : 0);

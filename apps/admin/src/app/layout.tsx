@@ -6,7 +6,7 @@ import '@covoiturage/design-system/theme.css';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Console · TOUDZ', template: '%s · Console TOUDZ' },
+  title: { default: 'Console · YENAWA', template: '%s · Console YENAWA' },
   robots: { index: false, follow: false },
 };
 

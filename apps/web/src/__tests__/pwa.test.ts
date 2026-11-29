@@ -13,7 +13,7 @@ describe('Manifeste PWA', () => {
   const m = manifest();
 
   it("est installable : nom, démarrage, affichage autonome", () => {
-    expect(m.name).toBe('TOUDZ');
+    expect(m.name).toBe('YENAWA');
     expect(m.display).toBe('standalone');
     expect(m.start_url).toBe('/app');
     expect(m.lang).toBe('fr');

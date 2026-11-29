@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { controlSize, fontFamiliesLoaded, lightTheme, radius as radiusTokens, spacing } from '../design/tokens.generated';
 
 /**
- * Thème de l'application : design system unique de TOUDZ (mode clair, charte blanc et bleu #1646C4, Inter).
+ * Thème de l'application : design system unique de YENAWA (mode clair, charte blanc et bleu #1647C0, Inter).
  * Les valeurs sont générées depuis packages/design-system (voir src/design/tokens.generated.ts) : ne jamais recopier une
  * couleur ici. Un seul thème ; les clés historiques (bg, surface, text, muted, border, primary, onPrimary, danger, warn,
  * good, focus) sont conservées pour tous les écrans.
@@ -13,7 +13,7 @@ export const useTheme = (): Theme => lightTheme;
 
 export const space = { xs: spacing[1], sm: spacing[2], md: spacing[3], lg: spacing[4], xl: spacing[6], xxl: spacing[8] } as const;
 
-/** Rayon des contrôles (boutons, champs : 10 dp) et des cartes (12 dp), charte TOUDZ. */
+/** Rayon des contrôles (boutons, champs : 10 dp) et des cartes (12 dp), charte YENAWA. */
 export const radius = radiusTokens.control;
 export const cardRadius = radiusTokens.card;
 /** Zone tactile minimale recommandée (48 dp) : l'application est utilisée en marchant, souvent d'une main. */

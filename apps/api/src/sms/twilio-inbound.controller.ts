@@ -33,13 +33,13 @@ export class TwilioInboundController {
 
     res.type('text/xml');
     const keyword = smsKeyword(params.Body);
-    if (keyword === 'help') return xml('TOUDZ : pour ne plus recevoir de SMS, répondez STOP. Pour les réactiver, répondez START.');
+    if (keyword === 'help') return xml('YENAWA : pour ne plus recevoir de SMS, répondez STOP. Pour les réactiver, répondez START.');
     if (keyword === null || !params.From) return xml('');
     const user = await this.prisma.user.findUnique({ where: { phone: params.From }, select: { id: true } });
     if (user) {
       const allowSms = keyword === 'start';
       await this.prisma.userPreference.upsert({ where: { userId: user.id }, create: { userId: user.id, allowSms }, update: { allowSms } });
     }
-    return xml(keyword === 'stop' ? 'Vous ne recevrez plus de SMS de TOUDZ. Répondez START pour les réactiver.' : 'Les SMS de TOUDZ sont réactivés.');
+    return xml(keyword === 'stop' ? 'Vous ne recevrez plus de SMS de YENAWA. Répondez START pour les réactiver.' : 'Les SMS de YENAWA sont réactivés.');
   }
 }

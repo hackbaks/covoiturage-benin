@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { requestOtp, apiErrorMessage } from '../../src/api';
 import { normalizePhone } from '../../src/lib/phone';
+import { BrandHeader } from '../../src/ui/BrandHeader';
 import { Banner, Body, Button, H1, Screen, TextField } from '../../src/ui/kit';
 
 export default function Login() {
@@ -29,6 +30,7 @@ export default function Login() {
 
   return (
     <Screen>
+      <BrandHeader />
       <H1>Tu vas quelque part ?</H1>
       <Body muted>Ne fais pas forcément le trajet seul. Partage ta route entre Porto-Novo, Cotonou et au-delà.</Body>
       <TextField

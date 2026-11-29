@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { BrandHeader } from '@/components/BrandHeader';
 import { Button, ButtonLink, TextField } from '@/components/ui/controls';
 import { CheckRow } from '@/components/ui/CheckRow';
 import { Banner, Body, H1, Row, Screen } from '@/components/ui/kit';
@@ -46,6 +47,7 @@ export function OnboardingForm() {
   return (
     <form onSubmit={save} noValidate>
       <Screen>
+        <BrandHeader />
         <H1>Fais connaissance</H1>
         <Body muted>Les autres membres verront ton prénom, jamais ton numéro de téléphone.</Body>
         <TextField label="Prénom" value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" maxLength={60} />

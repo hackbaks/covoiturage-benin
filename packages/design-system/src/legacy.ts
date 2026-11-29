@@ -132,7 +132,7 @@ export const legacy = { inter: legacyInter, flexoki: legacyFlexoki, canvas: lega
  */
 export const intentionalChanges: ReadonlyArray<readonly [LegacySystem, string, string, string]> = [
   // « Inter »
-  ['inter', 'colors.*', 'palette bleu-gris (fond #FAF9F6, accent #2B55D4)', 'palette TOUDZ (fond #FFFFFF, accent #1646C4)'],
+  ['inter', 'colors.*', 'palette bleu-gris (fond #FAF9F6, accent #2B55D4)', 'palette YENAWA (fond #FFFFFF, accent #1647C0)'],
   ['inter', 'fontFamily.*', 'Inter (interface), JetBrains Mono (données)', 'Inter (titres et corps), monospace système (codes)'],
   ['inter', 'lineHeight.tight', '1.08', String(typography.lineHeight.tight)],
   ['inter', 'lineHeight.heading', '1.16', String(typography.lineHeight.heading)],
@@ -145,17 +145,17 @@ export const intentionalChanges: ReadonlyArray<readonly [LegacySystem, string, s
   ['inter', 'motionReveal.threshold', '0.14', String(motion.viewport.amount)],
   ['inter', 'motionReveal.staggerStep', '72', String(motion.stagger)],
   ['inter', 'breakpoints.xxl', '1536', String(breakpoints.xxl)],
-  ['inter', 'mapPalette.*', 'carte bleu-gris', 'carte recolorée sur la palette TOUDZ'],
+  ['inter', 'mapPalette.*', 'carte bleu-gris', 'carte recolorée sur la palette YENAWA'],
   // « canvas »
-  ['canvas', 'colors.*', 'palette canvas (fond #F7F7F4, accent #244EDB)', 'palette TOUDZ (fond #FFFFFF, accent #1646C4)'],
+  ['canvas', 'colors.*', 'palette canvas (fond #F7F7F4, accent #244EDB)', 'palette YENAWA (fond #FFFFFF, accent #1647C0)'],
   ['canvas', 'radii.xs', '4', `${radius.sm}`],
   ['canvas', 'radii.sm', '8', `${radius.control}`],
   ['canvas', 'motion.revealDurationMs', '560', `${motion.duration.reveal}`],
   ['canvas', 'motion.staggerMs', '64', String(motion.stagger)],
   ['canvas', 'shadows.*', 'ombres teintées #171B22', 'ombres teintées sur le bleu nuit #0B1B33'],
-  // « Flexoki » (ancienne référence, remplacée par la charte TOUDZ : les noms de tokens sont conservés, seules les valeurs changent)
+  // « Flexoki » (ancienne référence, remplacée par la charte YENAWA : les noms de tokens sont conservés, seules les valeurs changent)
   ['flexoki', 'fontFamily.*', 'Geist (titres), JetBrains Mono (corps)', 'Inter (titres et corps), monospace système (codes)'],
-  ['flexoki', 'colors.*', 'palette Flexoki Light (fond #FFFCF0, encre #100F0F, accent #205EA6)', 'palette TOUDZ (fond #FFFFFF, texte #0B1B33, accent #1646C4)'],
+  ['flexoki', 'colors.*', 'palette Flexoki Light (fond #FFFCF0, encre #100F0F, accent #205EA6)', 'palette YENAWA (fond #FFFFFF, texte #0B1B33, accent #1647C0)'],
   ['flexoki', 'radius.sm', '2', `${radius.sm}`],
   ['flexoki', 'radius.control', '4', `${radius.control}`],
   ['flexoki', 'radius.md', '6', `${radius.md}`],
