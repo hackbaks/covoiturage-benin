@@ -1,0 +1,33 @@
+{
+  "name": "school-dance-show",
+  "preset": "sur-mesure (proche de nuit-neon)",
+  "colors": {
+    "bg-deep": "#0F0724",
+    "bg-mid": "#2B0F5E",
+    "bg-glow": "#7A2BD6",
+    "text": "#F6EEFF",
+    "accent-1": "#FFD23F",
+    "accent-2": "#FF5C9A",
+    "cta": "#FF5A1F",
+    "cta-shadow": "#C93F0C",
+    "cta-gloss": "#FFE9DD",
+    "on-cta": "#0F0724",
+    "ink-warm": "#0A0418"
+  },
+  "atmosphere": { "pattern": "rays", "origin": "50% 0%", "strength": 0.035 },
+  "fonts": {
+    "display": { "family": "Unbounded", "weight": 800, "stack": "'Unbounded', 'Rubik Mono One', Impact, sans-serif" },
+    "body": { "family": "Manrope", "weight": "400;700", "stack": "'Manrope', system-ui, sans-serif" }
+  },
+  "ornament": "stars",
+  "surfaces": { "radius": 28, "blur": 14, "fill": 0.08 },
+  "motion": {
+    "level": "expressive",
+    "title": "tumble",
+    "signature": "pinned-dancer + marquee + spotlight",
+    "vars": { "fx-dur": "0.95s", "fx-stagger": "32ms", "fx-ease": "cubic-bezier(.2,.9,.2,1.1)", "fx-blur": "4px" }
+  },
+  "hero-object": { "kind": "danseur-svg-procedural", "outline": true },
+  "cta": { "label": "Réserver ma place", "href": "#billetterie", "shape": "pill" },
+  "sections": ["hero", "marquee", "le-show", "pinned-dancer", "ecoles", "billetterie", "faq", "footer"]
+}

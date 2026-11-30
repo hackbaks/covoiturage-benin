@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School Dance Show</title>
+<meta name="description" content="School Dance Show : la scène où les écoles dansent. Maquette en motion design, contenu à compléter.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Manrope:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!--
+  CONTENU PROVISOIRE : tout texte souligné en pointillés (classe "ph") est un exemple à remplacer
+  par les vraies informations (dates, lieu, tarifs, écoles, contacts). Voir README.md.
+-->
+<div class="loader" aria-hidden="true">
+  <div class="bar"><i></i></div>
+  <div><div class="pct">0%</div><div class="lbl">School Dance Show · on s'échauffe</div></div>
+</div>
+<div class="frame l" aria-hidden="true"></div><div class="frame r" aria-hidden="true"></div>
+<div class="spot" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="logo glass" href="#top" aria-label="School Dance Show, retour en haut" style="border-radius:50%">
+    <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><defs><path id="c" d="M50,50 m-38,0 a38,38 0 1,1 76,0 a38,38 0 1,1 -76,0"/></defs>
+      <text font-family="Unbounded" font-weight="800" font-size="10.5" fill="#F6EEFF" letter-spacing="2"><textPath href="#c" textLength="232" lengthAdjust="spacing">SCHOOL DANCE SHOW •</textPath></text></svg>
+    <span class="core">SDS</span>
+  </a>
+  <nav class="menu" aria-label="Navigation">
+    <a class="pill glass" href="#le-show">Le show</a>
+    <a class="pill glass" href="#programme">Programme</a>
+    <a class="pill glass" href="#ecoles">Écoles</a>
+    <a class="pill glass keep" href="#faq">FAQ</a>
+  </nav>
+</header>
+
+<a class="btn-3d cta-float" href="#billetterie">Réserver ma place</a>
+
+<main id="top">
+<!-- HERO -->
+<section class="hero">
+  <div class="wrap grid">
+    <div>
+      <p class="eyebrow reveal">Le concours de danse des écoles</p>
+      <h1 class="title" data-split="words">School Dance <span class="accent">Show</span></h1>
+      <p class="lead reveal" style="--i:2">Une scène, des écoles, des équipes qui n'ont qu'une idée : faire bouger toute la salle.</p>
+      <div class="meta reveal" style="--i:3">
+        <span class="glass"><span class="ph" title="À remplacer par la vraie date">Date à annoncer</span></span>
+        <span class="glass"><span class="ph" title="À remplacer par le vrai lieu">Lieu à annoncer</span></span>
+        <span class="glass" id="countdown" data-date="" aria-live="off"></span>
+      </div>
+      <div class="actions reveal" style="--i:4">
+        <a class="btn-3d" href="#billetterie">Réserver ma place</a>
+        <a class="pill glass" href="#programme">Voir le programme ↓</a>
+      </div>
+      <div class="eq" aria-hidden="true"></div>
+    </div>
+    <div class="disc" aria-hidden="false">
+      <div class="rot" aria-hidden="true"></div>
+      <div class="dancer-hero" id="dancer-hero"></div>
+    </div>
+  </div>
+  <div class="scroll-hint" aria-hidden="true">scroll</div>
+</section>
+
+<!-- MARQUEE (signature) -->
+<div class="marquee" aria-hidden="true"><div class="track">
+  <span>Hip-hop</span><span>Afrobeat</span><span>Danses traditionnelles</span><span>Contemporain</span><span>Amapiano</span><span>Coupé-décalé</span>
+  <span>Hip-hop</span><span>Afrobeat</span><span>Danses traditionnelles</span><span>Contemporain</span><span>Amapiano</span><span>Coupé-décalé</span>
+</div></div>
+
+<!-- LE SHOW -->
+<section id="le-show">
+  <div class="wrap">
+    <p class="eyebrow reveal">Le concept</p>
+    <h2 class="title" data-orn data-split="words">Une scène pour toutes les écoles</h2>
+    <p class="reveal" style="max-width:60ch;--i:1"><span class="ph" title="Texte à remplacer par la présentation officielle">School Dance Show réunit des élèves de plusieurs établissements autour d'un seul objectif : montrer leur talent sur scène devant un vrai public. Chorégraphie, énergie, esprit d'équipe.</span></p>
+    <div class="cards stagger" style="margin-top:2.5rem">
+      <article class="card glass reveal" style="--i:0"><div class="num">01</div><h3>Des équipes</h3><p><span class="ph">Chaque école présente sa troupe et son univers.</span></p></article>
+      <article class="card glass reveal" style="--i:1"><div class="num">02</div><h3>Un jury</h3><p><span class="ph">Des regards de pros pour départager les prestations.</span></p></article>
+      <article class="card glass reveal" style="--i:2"><div class="num">03</div><h3>Un public</h3><p><span class="ph">Familles, amis, camarades : la salle fait le show.</span></p></article>
+      <article class="card glass reveal" style="--i:3"><div class="num">04</div><h3>Un trophée</h3><p><span class="ph">Une seule école repart couronnée.</span></p></article>
+    </div>
+  </div>
+</section>
+
+<div class="marquee alt" aria-hidden="true"><div class="track">
+  <span>Une scène</span><span>Des écoles</span><span>Un seul rythme</span><span>Une scène</span><span>Des écoles</span><span>Un seul rythme</span>
+  <span>Une scène</span><span>Des écoles</span><span>Un seul rythme</span><span>Une scène</span><span>Des écoles</span><span>Un seul rythme</span>
+</div></div>
+
+<!-- PROGRAMME : section épinglée, le danseur suit le scroll -->
+<section class="pin" id="programme" aria-labelledby="prog-t">
+  <div class="stick"><div class="wrap grid">
+    <div>
+      <p class="eyebrow">Le programme · fais défiler</p>
+      <h2 class="title" id="prog-t" data-orn data-split="words">Les 5 temps du show</h2>
+      <ol class="steps">
+        <li class="on"><b>Accueil</b><span class="ph">Ouverture des portes, ambiance DJ.</span></li>
+        <li><b>Ouverture</b><span class="ph">Le grand défilé des écoles.</span></li>
+        <li><b>Prestations</b><span class="ph">Chaque troupe passe sur scène.</span></li>
+        <li><b>Battle</b><span class="ph">Duels et freestyle, la salle choisit.</span></li>
+        <li><b>Finale</b><span class="ph">Annonce du classement et remise du trophée.</span></li>
+      </ol>
+      <div class="progress" aria-hidden="true"><i></i></div>
+    </div>
+    <div class="stage" aria-hidden="false"><div id="dancer-stage"></div><div class="floor"></div></div>
+  </div></div>
+</section>
+
+<!-- ÉCOLES -->
+<section id="ecoles">
+  <div class="wrap">
+    <p class="eyebrow reveal">Sur scène</p>
+    <h2 class="title" data-orn data-split="words">Les écoles en lice</h2>
+    <div class="cards stagger">
+      <article class="card glass reveal" style="--i:0"><div class="num">A</div><h3><span class="ph">École à annoncer</span></h3><p><span class="ph">Style, couleurs et chorégraphe de la troupe.</span></p></article>
+      <article class="card glass reveal" style="--i:1"><div class="num">B</div><h3><span class="ph">École à annoncer</span></h3><p><span class="ph">Style, couleurs et chorégraphe de la troupe.</span></p></article>
+      <article class="card glass reveal" style="--i:2"><div class="num">C</div><h3><span class="ph">École à annoncer</span></h3><p><span class="ph">Style, couleurs et chorégraphe de la troupe.</span></p></article>
+      <article class="card glass reveal" style="--i:3"><div class="num">D</div><h3><span class="ph">École à annoncer</span></h3><p><span class="ph">Style, couleurs et chorégraphe de la troupe.</span></p></article>
+    </div>
+  </div>
+</section>
+
+<!-- BILLETTERIE -->
+<section id="billetterie">
+  <div class="wrap">
+    <p class="eyebrow reveal">Billetterie</p>
+    <h2 class="title" data-orn data-split="words">Réserve ta place</h2>
+    <div class="tickets">
+      <article class="ticket glass reveal" style="--i:0"><header>Élève</header><div class="price"><span class="ph">— FCFA</span></div>
+        <ul><li><span class="ph">Entrée au show</span></li><li><span class="ph">Place en tribune</span></li></ul><a class="btn-3d" href="#billetterie" data-ticket="eleve">Réserver</a></article>
+      <article class="ticket b glass reveal" style="--i:1"><header>Public</header><div class="price"><span class="ph">— FCFA</span></div>
+        <ul><li><span class="ph">Entrée au show</span></li><li><span class="ph">Meilleure visibilité</span></li></ul><a class="btn-3d" href="#billetterie" data-ticket="public">Réserver</a></article>
+      <article class="ticket c glass reveal" style="--i:2"><header>VIP</header><div class="price"><span class="ph">— FCFA</span></div>
+        <ul><li><span class="ph">Places au premier rang</span></li><li><span class="ph">Accueil dédié</span></li></ul><a class="btn-3d" href="#billetterie" data-ticket="vip">Réserver</a></article>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq" class="faq">
+  <div class="wrap" style="max-width:820px">
+    <p class="eyebrow reveal">Questions</p>
+    <h2 class="title" data-orn data-split="words">On te répond</h2>
+    <details class="glass reveal"><summary>Où et quand a lieu le show ?</summary><p><span class="ph">Date et lieu à annoncer.</span></p></details>
+    <details class="glass reveal" style="--i:1"><summary>Comment acheter mon billet ?</summary><p><span class="ph">Réponse à compléter avec le mode de réservation officiel.</span></p></details>
+    <details class="glass reveal" style="--i:2"><summary>Mon école peut-elle participer ?</summary><p><span class="ph">Conditions d'inscription à compléter.</span></p></details>
+    <details class="glass reveal" style="--i:3"><summary>Peut-on filmer le spectacle ?</summary><p><span class="ph">Règlement à compléter.</span></p></details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="big">
+      <h2 class="title" data-split="words">Viens danser avec nous</h2>
+      <a class="btn-3d" href="#billetterie">Réserver ma place</a>
+      <div class="band" aria-label="Rappel"><span class="ph">Date à annoncer</span><span>School Dance Show</span><span class="ph">Lieu à annoncer</span></div>
+      <small>Suivez-nous : <span class="ph">Instagram @school__dance__show</span> · <span class="ph">Facebook School Dance SHOW</span></small>
+    </div>
+  </div>
+</footer>
+<script src="main.js"></script>
+</body>
+</html>
