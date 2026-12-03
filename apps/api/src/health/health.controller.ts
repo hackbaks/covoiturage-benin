@@ -1,11 +1,16 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiTags } from '@nestjs/swagger';
+import type { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 
 @ApiTags('health')
 @Controller('health')
 export class HealthController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
 
   /** Vivacité : le processus répond. Ne dépend de rien (un redémarrage ne réparerait pas une base absente). */
   @Get('live')
@@ -24,7 +29,8 @@ export class HealthController {
   @Get()
   async check() {
     const database = (await this.databaseUp()) ? 'up' : 'down';
-    return { status: database === 'up' ? 'ok' : 'degraded', database, time: new Date().toISOString() };
+    // `demo: true` seulement sur un serveur de démonstration : permet à l'application et aux scripts de le savoir sans rien deviner.
+    return { status: database === 'up' ? 'ok' : 'degraded', database, time: new Date().toISOString(), ...(this.config.get('DEMO_MODE', { infer: true }) ? { demo: true } : {}) };
   }
 
   private async databaseUp(): Promise<boolean> {

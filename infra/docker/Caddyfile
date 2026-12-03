@@ -29,3 +29,6 @@
 	encode gzip
 	reverse_proxy web:3002
 }
+
+# Sites supplémentaires : vide en production (caddy-extra.caddy) ; remplacé par caddy-demo.caddy sur le serveur de démonstration (docker-compose.demo.yml).
+import /etc/caddy/extra.caddy

@@ -20,6 +20,7 @@ services:
       WEB_DOMAIN: ${WEB_DOMAIN:?}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy-extra.caddy:/etc/caddy/extra.caddy:ro
       - caddy_data:/data
     depends_on:
       api: { condition: service_healthy }
@@ -58,11 +59,11 @@ services:
     image: ${REGISTRY:?}/covoiturage-admin:${TAG:-latest}
     restart: unless-stopped
     environment:
+      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_OTP_CODE: ${DEMO_OTP_CODE:-}
       NODE_ENV: production
       API_URL: http://api:3000/api/v1
       TRUSTED_PROXY_HOPS: "1"
-      # Même valeur que l'API : retire les mentions « version provisoire » du site une fois les textes validés par un avocat.
-      LEGAL_TEXTS_VALIDATED: ${LEGAL_TEXTS_VALIDATED:-false}
     depends_on:
       api: { condition: service_healthy }
     logging: *logging
@@ -74,8 +75,14 @@ services:
     environment:
       NODE_ENV: production
       API_URL: http://api:3000/api/v1
+      # Serveur de démonstration seulement : bandeau « démonstration » et rappel des comptes de test (voir docs/DEMO.md).
+      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_OTP_CODE: ${DEMO_OTP_CODE:-}
+      DEMO_OTP_PHONES: ${DEMO_OTP_PHONES:-}
       # Un seul proxy de confiance (Caddy) devant le site : l'IP du visiteur est transmise à l'API pour ses limites de débit.
       TRUSTED_PROXY_HOPS: "1"
+      # Même valeur que l'API : retire les mentions « version provisoire » du site une fois les textes validés par un avocat.
+      LEGAL_TEXTS_VALIDATED: ${LEGAL_TEXTS_VALIDATED:-false}
       # Origine du stockage de fichiers (S3) : autorisée par la CSP pour l'envoi direct des pièces et l'affichage des photos.
       STORAGE_ORIGIN: ${S3_ENDPOINT:-}
     depends_on:

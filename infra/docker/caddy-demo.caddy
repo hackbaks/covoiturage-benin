@@ -1,0 +1,6 @@
+# Stockage de fichiers du serveur de démonstration (MinIO), servi en HTTPS. Monté par docker-compose.demo.yml.
+# Caddy conserve l'en-tête Host d'origine : la signature des adresses signées reste valable.
+{$S3_DOMAIN} {
+	import securite
+	reverse_proxy minio:9000
+}

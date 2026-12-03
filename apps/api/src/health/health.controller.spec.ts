@@ -1,7 +1,7 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { HealthController } from './health.controller';
 
-const controller = (queryRaw: () => Promise<unknown>) => new HealthController({ $queryRaw: queryRaw } as never);
+const controller = (queryRaw: () => Promise<unknown>) => new HealthController({ $queryRaw: queryRaw } as never, { get: () => false } as never);
 
 describe('HealthController', () => {
   it('live répond sans toucher la base', () => {
@@ -19,5 +19,13 @@ describe('HealthController', () => {
   it('check reste en 200 avec le détail', async () => {
     const res = await controller(() => Promise.reject(new Error('down'))).check();
     expect(res).toMatchObject({ status: 'degraded', database: 'down' });
+  });
+});
+
+describe('HealthController en mode démonstration', () => {
+  it('annonce demo: true seulement quand DEMO_MODE est actif', async () => {
+    const on = new HealthController({ $queryRaw: async () => 1 } as never, { get: () => true } as never);
+    expect(await on.check()).toMatchObject({ status: 'ok', demo: true });
+    expect(await controller(async () => 1).check()).not.toHaveProperty('demo');
   });
 });
