@@ -166,6 +166,17 @@ export function currentBranch(repo) {
   return b && b !== 'HEAD' ? b : null;
 }
 
+/**
+ * Commit visé quand on demande `HEAD` : celui du DÉPÔT SOURCE (la branche en cours, ou la tête distante), jamais le HEAD du miroir interne,
+ * qui reste figé sur la branche qui était courante au premier clonage.
+ */
+export function sourceHead(repo) {
+  const r = existsSync(repo) ? sh('git', ['-C', repo, 'rev-parse', 'HEAD']) : sh('git', ['ls-remote', repo, 'HEAD']);
+  const sha = (r.stdout ?? '').trim().split(/\s+/)[0];
+  if (r.status !== 0 || !/^[0-9a-f]{40}$/.test(sha)) throw new Error(`HEAD introuvable dans ${repo}`);
+  return sha;
+}
+
 function resolveRef(mirror, ref) {
   const r = sh('git', ['-C', mirror, 'rev-parse', '--verify', `${ref}^{commit}`]);
   if (r.status !== 0) throw new Error(`référence introuvable : ${ref}`);
@@ -229,8 +240,10 @@ async function notify(text) {
 }
 
 export async function runPipeline({ repo, ref = 'HEAD', branch = null, only = [], skip = [], deploy = false }) {
+  // `HEAD` désigne la tête du dépôt source ; on la lit AVANT de mettre à jour le miroir.
+  const wanted = ref === 'HEAD' ? sourceHead(repo) : ref;
   const mirror = ensureMirror(repo);
-  const sha = resolveRef(mirror, ref);
+  const sha = resolveRef(mirror, wanted);
   const dir = checkout(mirror, sha);
   const reportDir = join(HOME, 'reports', sha);
   rmSync(reportDir, { recursive: true, force: true });

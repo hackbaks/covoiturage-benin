@@ -2,7 +2,11 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
-import { STAGES, branchFromRef, csv, parseArgs, parsePush, pickStages, renderBadge, renderHtml, renderMarkdown, summarize, verifyWebhook } from './agent.mjs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { STAGES, sourceHead, branchFromRef, csv, parseArgs, parsePush, pickStages, renderBadge, renderHtml, renderMarkdown, summarize, verifyWebhook } from './agent.mjs';
 
 const SHA = 'a'.repeat(40);
 
@@ -84,4 +88,21 @@ test('badge : trois états', () => {
   assert.match(renderBadge('CI', true), /réussie/);
   assert.match(renderBadge('CI', false), /échec/);
   assert.match(renderBadge('CI', null), /inconnu/);
+});
+
+test('sourceHead : le HEAD demandé est celui du dépôt source, y compris après un changement de branche', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ci-head-'));
+  const git = (...a) => spawnSync('git', ['-C', dir, '-c', 'user.email=a@b.c', '-c', 'user.name=t', ...a], { encoding: 'utf8' });
+  git('init', '-q', '-b', 'main');
+  writeFileSync(join(dir, 'a.txt'), '1');
+  git('add', '-A'); git('commit', '-qm', 'un');
+  const first = git('rev-parse', 'HEAD').stdout.trim();
+  assert.equal(sourceHead(dir), first);
+  git('checkout', '-q', '-b', 'autre');
+  writeFileSync(join(dir, 'a.txt'), '2');
+  git('commit', '-qam', 'deux');
+  const second = git('rev-parse', 'HEAD').stdout.trim();
+  assert.notEqual(second, first);
+  assert.equal(sourceHead(dir), second, 'après un changement de branche, HEAD suit la branche courante');
+  assert.throws(() => sourceHead(join(tmpdir(), 'ci-inexistant-xyz')), /introuvable/);
 });
