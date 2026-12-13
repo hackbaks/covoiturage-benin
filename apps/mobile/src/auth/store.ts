@@ -23,7 +23,7 @@ export function needsOnboarding(user: Me | null): boolean {
   return !!user && (!user.firstName || !user.consentAt || user.legal?.memberUpToDate === false);
 }
 
-export const useAuth = create<AuthState>((set, get) => ({
+export const useAuth = create<AuthState>((set) => ({
   status: 'loading',
   user: null,
   error: null,
