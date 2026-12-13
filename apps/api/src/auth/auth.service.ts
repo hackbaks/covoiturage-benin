@@ -26,6 +26,16 @@ export class AuthService {
     return createHmac('sha256', this.config.get('JWT_REFRESH_SECRET', { infer: true })).update(value).digest('hex');
   }
 
+  /** Code fixe de démonstration pour ce numéro, ou `undefined` (cas normal : code aléatoire envoyé par SMS). */
+  private demoCodeFor(phone: string): string | undefined {
+    if (!this.config.get('DEMO_MODE', { infer: true })) return undefined;
+    const code = this.config.get('DEMO_OTP_CODE', { infer: true });
+    if (!code) return undefined;
+    const phones = this.config.get('DEMO_OTP_PHONES', { infer: true }).split(',').map((p) => p.trim());
+    // « * » : tous les numéros (démonstration ouverte : chacun peut créer son compte de test et refaire le parcours d'inscription).
+    return phones.includes('*') || phones.includes(phone) ? code : undefined;
+  }
+
   async requestOtp(phone: string): Promise<{ sent: true }> {
     const maxPerHour = this.config.get('OTP_MAX_REQUESTS_PER_HOUR', { infer: true });
     const since = new Date(Date.now() - 60 * 60 * 1000);
@@ -34,12 +44,14 @@ export class AuthService {
       throw new HttpException('Trop de demandes. Réessayez plus tard.', HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    // Démonstration : les comptes listés dans DEMO_OTP_PHONES se connectent avec un code fixe, sans SMS (jamais hors DEMO_MODE, voir config/env.ts).
+    const demoCode = this.demoCodeFor(phone);
+    const code = demoCode ?? randomInt(0, 1_000_000).toString().padStart(6, '0');
     const ttl = this.config.get('OTP_TTL_SECONDS', { infer: true });
     await this.prisma.otpRequest.create({
       data: { phone, codeHash: this.hash(`${phone}:${code}`), expiresAt: new Date(Date.now() + ttl * 1000) },
     });
-    await this.sms.send(phone, `Votre code Covoiturage : ${code}. Valable ${Math.round(ttl / 60)} min.`);
+    if (!demoCode) await this.sms.send(phone, `Votre code YENAWA : ${code}. Valable ${Math.round(ttl / 60)} min.`);
     // Réponse identique que le numéro soit déjà inscrit ou non.
     return { sent: true };
   }

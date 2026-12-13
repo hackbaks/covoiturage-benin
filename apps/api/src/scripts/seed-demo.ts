@@ -26,7 +26,8 @@ export function tomorrowMorning(now = new Date()): Date {
 }
 
 async function main() {
-  if (process.env.NODE_ENV === 'production') throw new Error('seed:demo est interdit en production.');
+  const demoServer = process.env.DEMO_MODE === 'true' || process.env.DEMO_MODE === '1';
+  if (process.env.NODE_ENV === 'production' && !demoServer) throw new Error('seed:demo est interdit en production (autorisé seulement avec DEMO_MODE=true sur un serveur de démonstration).');
   process.env.JOBS_ENABLED = 'false';
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
   try {

@@ -18,17 +18,28 @@ is_true() { case "$(v "$1")" in true | 1) return 0 ;; *) return 1 ;; esac; }
 
 printf 'Contrôle de %s\n' "$ENV_FILE"
 
+# Serveur de démonstration (DEMO_MODE=true) : tout en sandbox ou simulé ; les règles « production » sur les fournisseurs sont assouplies,
+# mais l'argent réel reste interdit. Voir docs/DEMO.md.
+DEMO=0
+if is_true DEMO_MODE; then
+  DEMO=1
+  yellow "  ! SERVEUR DE DÉMONSTRATION : fournisseurs en sandbox ou simulés, comptes de test à code public. Jamais pour de vrais utilisateurs."
+  warnings=$((warnings + 1))
+fi
+
 # --- Valeurs obligatoires -------------------------------------------------------------------------------------------------------
 for k in REGISTRY TAG API_DOMAIN ADMIN_DOMAIN WEB_DOMAIN POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB PUBLIC_BASE_URL CORS_ORIGINS \
-  JWT_ACCESS_SECRET JWT_REFRESH_SECRET GOOGLE_MAPS_API_KEY S3_BUCKET S3_ACCESS_KEY S3_SECRET_KEY; do need "$k"; done
+  JWT_ACCESS_SECRET JWT_REFRESH_SECRET S3_BUCKET S3_ACCESS_KEY S3_SECRET_KEY; do need "$k"; done
+[ "$DEMO" = 1 ] || need GOOGLE_MAPS_API_KEY
+if [ "$DEMO" = 1 ]; then need S3_DOMAIN; need DEMO_OTP_CODE; fi
 
 # --- Exemples laissés tels quels ------------------------------------------------------------------------------------------------
-for k in API_DOMAIN ADMIN_DOMAIN WEB_DOMAIN PUBLIC_BASE_URL CORS_ORIGINS; do
+for k in API_DOMAIN ADMIN_DOMAIN WEB_DOMAIN S3_DOMAIN PUBLIC_BASE_URL CORS_ORIGINS; do
   case "$(v "$k")" in *exemple.bj*) err "$k contient encore l'exemple « exemple.bj » : mettre le vrai domaine" ;; esac
 done
 
 # --- Domaines -------------------------------------------------------------------------------------------------------------------
-for k in API_DOMAIN ADMIN_DOMAIN WEB_DOMAIN; do
+for k in API_DOMAIN ADMIN_DOMAIN WEB_DOMAIN S3_DOMAIN; do
   d="$(v "$k")"
   [ -z "$d" ] || printf '%s' "$d" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}$' || err "$k n'est pas un nom de domaine valide : « $d » (sans https://, sans chemin)"
 done
@@ -63,10 +74,18 @@ twilio)
   if [ -n "$(v TWILIO_MESSAGING_SERVICE_SID)" ] && [ -n "$(v TWILIO_FROM)" ]; then err "Twilio : renseigner TWILIO_MESSAGING_SERVICE_SID OU TWILIO_FROM, pas les deux"; fi
   if [ -z "$(v TWILIO_MESSAGING_SERVICE_SID)" ] && [ -z "$(v TWILIO_FROM)" ]; then err "Twilio : renseigner TWILIO_MESSAGING_SERVICE_SID ou TWILIO_FROM (expéditeur)"; fi
   ;;
-*) err "SMS_PROVIDER doit valoir « twilio » ou « http » (« console » est interdit en production)" ;;
+console) [ "$DEMO" = 1 ] || err "SMS_PROVIDER=console est interdit en production (seulement avec DEMO_MODE=true)" ;;
+*) err "SMS_PROVIDER doit valoir « twilio » ou « http » (« console » seulement en démonstration)" ;;
 esac
-[ "$(v MAPS_PROVIDER)" = google ] || err "MAPS_PROVIDER doit valoir « google » (« stub » est interdit en production)"
-case "$(v PUSH_PROVIDER)" in fcm | expo) ;; *) err "PUSH_PROVIDER doit valoir « expo » ou « fcm » (« console » est interdit en production)" ;; esac
+[ "$DEMO" = 1 ] && [ "$(v SMS_PROVIDER)" = twilio ] && warn "Twilio : utiliser les identifiants de TEST (aucun SMS envoyé) avec l'expéditeur +15005550006"
+if [ "$DEMO" = 1 ]; then
+  case "$(v MAPS_PROVIDER)" in stub | google) ;; *) err "MAPS_PROVIDER inconnu : « $(v MAPS_PROVIDER) » (stub ou google)" ;; esac
+  [ "$(v MAPS_PROVIDER)" != google ] || need GOOGLE_MAPS_API_KEY
+  case "$(v PUSH_PROVIDER)" in console | fcm | expo) ;; *) err "PUSH_PROVIDER inconnu : « $(v PUSH_PROVIDER) »" ;; esac
+else
+  [ "$(v MAPS_PROVIDER)" = google ] || err "MAPS_PROVIDER doit valoir « google » (« stub » est interdit en production)"
+  case "$(v PUSH_PROVIDER)" in fcm | expo) ;; *) err "PUSH_PROVIDER doit valoir « expo » ou « fcm » (« console » est interdit en production)" ;; esac
+fi
 [ "$(v PUSH_PROVIDER)" != fcm ] || need FCM_SERVICE_ACCOUNT_JSON
 
 # --- E-mail ---------------------------------------------------------------------------------------------------------------------
@@ -81,9 +100,9 @@ case "$(v PAYMENT_PROVIDER)" in
   fedapay)
     need FEDAPAY_SECRET_KEY; need FEDAPAY_WEBHOOK_SECRET
     case "$(v FEDAPAY_ENV)" in
-      live) ;;
+      live) [ "$DEMO" = 0 ] || err "FEDAPAY_ENV=live avec DEMO_MODE=true : interdit, un serveur de démonstration ne doit jamais manipuler de vrais paiements" ;;
       sandbox | '')
-        if is_true ALLOW_SIMULATED_PAYMENTS; then warn "FEDAPAY EN SANDBOX : aucun argent réel ne circule. Préproduction uniquement, ne pas ouvrir au public."
+        if is_true ALLOW_SIMULATED_PAYMENTS || [ "$DEMO" = 1 ]; then warn "FEDAPAY EN SANDBOX : aucun argent réel ne circule. Préproduction uniquement, ne pas ouvrir au public."
         else err "FEDAPAY_ENV est « sandbox » : interdit en production (préproduction : ALLOW_SIMULATED_PAYMENTS=true ; réel : FEDAPAY_ENV=live)"; fi ;;
       *) err "FEDAPAY_ENV inconnu : « $(v FEDAPAY_ENV) » (sandbox ou live)" ;;
     esac
@@ -91,7 +110,7 @@ case "$(v PAYMENT_PROVIDER)" in
     ;;
   mtn | moov | orange) err "PAYMENT_PROVIDER=$(v PAYMENT_PROVIDER) : ce connecteur n'existe pas, l'API refuse de démarrer (utiliser fedapay)" ;;
   stub | '')
-    if is_true ALLOW_SIMULATED_PAYMENTS; then
+    if is_true ALLOW_SIMULATED_PAYMENTS || [ "$DEMO" = 1 ]; then
       warn "PAIEMENTS SIMULÉS : aucun argent réel ne circule. Préproduction uniquement, ne pas ouvrir au public."
     else
       err "PAYMENT_PROVIDER est « stub » ou absent : interdit en production. Préproduction : ALLOW_SIMULATED_PAYMENTS=true ; production réelle : PAYMENT_PROVIDER=fedapay avec FEDAPAY_ENV=live"
@@ -102,9 +121,18 @@ esac
 
 # --- Textes juridiques ----------------------------------------------------------------------------------------------------------
 if is_true LEGAL_TEXTS_VALIDATED; then :
+elif [ "$DEMO" = 1 ]; then warn "Textes juridiques PROVISOIRES (démonstration) : le site l'affiche, c'est voulu"
 elif is_true ALLOW_DRAFT_LEGAL_TEXTS; then warn "Textes juridiques PROVISOIRES (ALLOW_DRAFT_LEGAL_TEXTS) : préproduction seulement, validation de l'avocat requise avant l'ouverture"
 else err "Textes juridiques non validés : LEGAL_TEXTS_VALIDATED=true après validation écrite de l'avocat, ou ALLOW_DRAFT_LEGAL_TEXTS=true en préproduction"; fi
 [ "$(v LEGAL_ENFORCEMENT)" != false ] || err "LEGAL_ENFORCEMENT=false est interdit en production"
+
+# --- Démonstration : cohérence ---------------------------------------------------------------------------------------------------
+if [ "$DEMO" = 1 ]; then
+  printf '%s' "$(v DEMO_OTP_CODE)" | grep -Eq '^[0-9]{6}$' || err "DEMO_OTP_CODE doit contenir exactement 6 chiffres"
+  [ "$(v S3_ENDPOINT)" = "https://$(v S3_DOMAIN)" ] || err "S3_ENDPOINT doit valoir https://$(v S3_DOMAIN) (adresse publique du stockage de démonstration : les adresses signées y sont construites)"
+else
+  [ -z "$(v DEMO_OTP_CODE)" ] || err "DEMO_OTP_CODE est défini sans DEMO_MODE=true : un code de connexion fixe en production serait une faille ; supprimer la ligne"
+fi
 
 # --- Rappels --------------------------------------------------------------------------------------------------------------------
 [ -n "$(v S3_ENDPOINT)" ] || warn "S3_ENDPOINT vide : le stockage S3 d'Amazon sera utilisé (vide est normal seulement pour AWS)"

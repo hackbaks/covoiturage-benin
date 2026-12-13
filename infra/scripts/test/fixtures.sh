@@ -31,3 +31,25 @@ S3_ACCESS_KEY=AKIAREELLE
 S3_SECRET_KEY=secretreel
 ENV
 }
+
+# Configuration d'un serveur de DÉMONSTRATION valide (DEMO_MODE=true, tout en sandbox ou simulé).
+demo_env() {
+  valid_env | sed -E \
+    -e '/^(PAYMENT_PROVIDER|FEDAPAY_ENV|FEDAPAY_SECRET_KEY|MAPS_PROVIDER|GOOGLE_MAPS_API_KEY|PUSH_PROVIDER|LEGAL_TEXTS_VALIDATED|S3_ENDPOINT|SMS_PROVIDER|SMS_API_URL|SMS_API_KEY)=/d'
+  cat <<'ENV'
+DEMO_MODE=true
+DEMO_OTP_CODE=123456
+S3_DOMAIN=fichiers.demo.covoiturage.bj
+S3_ENDPOINT=https://fichiers.demo.covoiturage.bj
+LEGAL_TEXTS_VALIDATED=false
+SMS_PROVIDER=twilio
+TWILIO_ACCOUNT_SID=ACaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+TWILIO_AUTH_TOKEN=jeton-de-test
+TWILIO_FROM=+15005550006
+PAYMENT_PROVIDER=fedapay
+FEDAPAY_ENV=sandbox
+FEDAPAY_SECRET_KEY=sk_sandbox_test
+MAPS_PROVIDER=stub
+PUSH_PROVIDER=console
+ENV
+}

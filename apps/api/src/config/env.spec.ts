@@ -44,6 +44,29 @@ describe('validateEnv', () => {
     expect(() => validateEnv(prod)).not.toThrow();
   });
 
+  describe('mode démonstration (DEMO_MODE)', () => {
+    const sid = 'AC' + 'a'.repeat(32);
+    // Tout en sandbox / simulé, en NODE_ENV=production : refusé sans DEMO_MODE, accepté avec.
+    const sandbox = { ...base, NODE_ENV: 'production', SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: 't'.repeat(32), TWILIO_FROM: '+15005550006', PUSH_PROVIDER: 'console', MAPS_PROVIDER: 'stub', PAYMENT_PROVIDER: 'fedapay', FEDAPAY_ENV: 'sandbox', FEDAPAY_SECRET_KEY: 'sk_sandbox_x', FEDAPAY_WEBHOOK_SECRET: 'wh_sandbox_x', S3_ACCESS_KEY: 'k', S3_SECRET_KEY: 's', LEGAL_TEXTS_VALIDATED: 'false' };
+    it('sans DEMO_MODE, une configuration toute en sandbox est refusée en production', () => {
+      expect(() => validateEnv(sandbox)).toThrow();
+    });
+    it('avec DEMO_MODE, elle est acceptée et les drapeaux de préproduction sont impliqués', () => {
+      const env = validateEnv({ ...sandbox, DEMO_MODE: 'true', DEMO_OTP_CODE: '123456' });
+      expect(env.DEMO_MODE).toBe(true);
+      expect(env.ALLOW_SIMULATED_PAYMENTS).toBe(true);
+      expect(env.ALLOW_DRAFT_LEGAL_TEXTS).toBe(true);
+      expect(env.LEGAL_ENFORCEMENT).toBe(true); // l'acceptation des conditions reste exigée : le parcours complet est testé
+    });
+    it('DEMO_MODE est refusé avec FedaPay « live » (argent réel)', () => {
+      expect(() => validateEnv({ ...sandbox, DEMO_MODE: 'true', FEDAPAY_ENV: 'live' })).toThrow('argent réel');
+    });
+    it('le code fixe exige DEMO_MODE et 6 chiffres', () => {
+      expect(() => validateEnv({ ...base, DEMO_OTP_CODE: '123456' })).toThrow('DEMO_MODE');
+      expect(() => validateEnv({ ...sandbox, DEMO_MODE: 'true', DEMO_OTP_CODE: '12ab' })).toThrow('6 chiffres');
+    });
+  });
+
   it('SMS_PROVIDER=twilio : exige SID, jeton et exactement un expéditeur, et valide le format des identifiants', () => {
     const sid = 'AC' + 'a'.repeat(32);
     const ok = { ...base, SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: 't'.repeat(32), TWILIO_FROM: '+15005550006' };

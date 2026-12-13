@@ -58,6 +58,16 @@ const schema = z.object({
   FEDAPAY_ENV: z.enum(['sandbox', 'live']).default('sandbox'),
   FEDAPAY_WEBHOOK_SECRET: z.string().optional(),
   /** Préproduction uniquement : autorise le fournisseur de paiement simulé en mode production (aucun argent réel ne circule). Ne jamais activer devant de vrais utilisateurs. */
+  /**
+   * Mode DÉMONSTRATION (serveur de démo, jamais la vraie production) : tout est en sandbox ou simulé. Il autorise, même avec NODE_ENV=production,
+   * les fournisseurs simulés (paiement, cartes, push, SMS console), FedaPay en sandbox, les textes juridiques provisoires, et un code de
+   * connexion fixe pour les comptes de démonstration. Refusé avec FedaPay « live » (argent réel). Les écrans affichent un bandeau « démonstration ».
+   */
+  DEMO_MODE: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).default(false),
+  /** Code de connexion fixe (6 chiffres) accepté pour les numéros de DEMO_OTP_PHONES, sans SMS. Exige DEMO_MODE. */
+  DEMO_OTP_CODE: z.string().regex(/^\d{6}$/, 'DEMO_OTP_CODE doit contenir exactement 6 chiffres').optional().or(z.literal('').transform(() => undefined)),
+  /** Numéros (E.164, séparés par des virgules) concernés par le code fixe, ou « * » pour tous. Par défaut : les trois comptes de seed:demo. */
+  DEMO_OTP_PHONES: z.string().default('+22901000001,+22901000002,+22901000003'),
   ALLOW_SIMULATED_PAYMENTS: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).default(false),
   /** Exige l'acceptation des conditions (et de la charte pour les conducteurs). Par défaut : actif en production seulement. */
   LEGAL_ENFORCEMENT: z.preprocess((v) => (v === undefined || v === '' ? undefined : v === true || v === 'true' || v === '1'), z.boolean().optional()),
@@ -86,7 +96,7 @@ const schema = z.object({
 }).refine((e) => e.PAYMENT_PROVIDER !== 'fedapay' || (!!e.FEDAPAY_SECRET_KEY && !!e.FEDAPAY_WEBHOOK_SECRET), {
   path: ['FEDAPAY_SECRET_KEY'],
   message: 'FEDAPAY_SECRET_KEY et FEDAPAY_WEBHOOK_SECRET sont requis avec PAYMENT_PROVIDER=fedapay',
-}).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'fedapay' && e.FEDAPAY_ENV === 'sandbox' && !e.ALLOW_SIMULATED_PAYMENTS), {
+}).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'fedapay' && e.FEDAPAY_ENV === 'sandbox' && !e.ALLOW_SIMULATED_PAYMENTS && !e.DEMO_MODE), {
   path: ['FEDAPAY_ENV'],
   message: 'FedaPay en mode sandbox (aucun argent réel) est interdit en production ; en préproduction seulement : ALLOW_SIMULATED_PAYMENTS=true',
 }).refine((e) => e.EMAIL_PROVIDER !== 'resend' || (!!e.RESEND_API_KEY && !!e.EMAIL_FROM), {
@@ -95,22 +105,28 @@ const schema = z.object({
 }).refine((e) => e.PUSH_PROVIDER !== 'fcm' || !!e.FCM_SERVICE_ACCOUNT_JSON, {
   path: ['FCM_SERVICE_ACCOUNT_JSON'],
   message: 'FCM_SERVICE_ACCOUNT_JSON est requis avec PUSH_PROVIDER=fcm',
-}).refine((e) => !(e.NODE_ENV === 'production' && e.PUSH_PROVIDER === 'console'), {
+}).refine((e) => !(e.NODE_ENV === 'production' && e.PUSH_PROVIDER === 'console' && !e.DEMO_MODE), {
   path: ['PUSH_PROVIDER'],
   message: 'Le fournisseur push "console" est interdit en production',
-}).refine((e) => !(e.NODE_ENV === 'production' && e.MAPS_PROVIDER === 'stub'), {
+}).refine((e) => !(e.NODE_ENV === 'production' && e.MAPS_PROVIDER === 'stub' && !e.DEMO_MODE), {
   path: ['MAPS_PROVIDER'],
   message: 'Le fournisseur cartographique "stub" est interdit en production',
-}).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'stub' && !e.ALLOW_SIMULATED_PAYMENTS), {
+}).refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENT_PROVIDER === 'stub' && !e.ALLOW_SIMULATED_PAYMENTS && !e.DEMO_MODE), {
   path: ['PAYMENT_PROVIDER'],
   message: 'Le fournisseur de paiement "stub" (simulation) est interdit en production ; en préproduction seulement : ALLOW_SIMULATED_PAYMENTS=true',
 }).refine((e) => !(e.NODE_ENV === 'production' && e.LEGAL_ENFORCEMENT === false), {
   path: ['LEGAL_ENFORCEMENT'],
   message: "L'acceptation des conditions ne peut pas être désactivée en production",
-}).refine((e) => !(e.NODE_ENV === 'production' && !e.LEGAL_TEXTS_VALIDATED && !e.ALLOW_DRAFT_LEGAL_TEXTS), {
+}).refine((e) => !(e.NODE_ENV === 'production' && !e.LEGAL_TEXTS_VALIDATED && !e.ALLOW_DRAFT_LEGAL_TEXTS && !e.DEMO_MODE), {
   path: ['LEGAL_TEXTS_VALIDATED'],
   message: 'Les textes juridiques doivent être validés par un avocat (LEGAL_TEXTS_VALIDATED=true) avant la production ; en préproduction seulement : ALLOW_DRAFT_LEGAL_TEXTS=true',
-}).refine((e) => !(e.NODE_ENV === 'production' && e.SMS_PROVIDER === 'console'), {
+}).refine((e) => !(e.DEMO_MODE && e.PAYMENT_PROVIDER === 'fedapay' && e.FEDAPAY_ENV === 'live'), {
+  path: ['DEMO_MODE'],
+  message: 'DEMO_MODE est interdit avec FedaPay en mode « live » (argent réel) : un serveur de démonstration ne doit jamais manipuler de vrais paiements',
+}).refine((e) => !e.DEMO_OTP_CODE || e.DEMO_MODE, {
+  path: ['DEMO_OTP_CODE'],
+  message: 'DEMO_OTP_CODE (code de connexion fixe) exige DEMO_MODE=true',
+}).refine((e) => !(e.NODE_ENV === 'production' && e.SMS_PROVIDER === 'console' && !e.DEMO_MODE), {
   path: ['SMS_PROVIDER'],
   message: 'Le fournisseur SMS "console" est interdit en production',
 });
@@ -124,5 +140,7 @@ export function validateEnv(config: Record<string, unknown>): Env {
     throw new Error(`Configuration invalide : ${details}`);
   }
   // Par défaut, l'acceptation des conditions est exigée en production uniquement.
-  return { ...parsed.data, LEGAL_ENFORCEMENT: parsed.data.LEGAL_ENFORCEMENT ?? parsed.data.NODE_ENV === 'production' };
+  // Le mode démonstration implique les deux drapeaux de préproduction (les autres parties du code ne lisent que ceux-ci).
+  const demo = parsed.data.DEMO_MODE;
+  return { ...parsed.data, ...(demo ? { ALLOW_SIMULATED_PAYMENTS: true, ALLOW_DRAFT_LEGAL_TEXTS: true } : {}), LEGAL_ENFORCEMENT: parsed.data.LEGAL_ENFORCEMENT ?? parsed.data.NODE_ENV === 'production' };
 }

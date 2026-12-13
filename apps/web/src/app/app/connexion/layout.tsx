@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { CookieBanner } from '@/components/CookieBanner';
+import { DemoLoginHint } from '@/components/DemoRibbon';
 import { BrandHeader } from '@/components/BrandHeader';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/session';
 
@@ -17,6 +18,7 @@ export default async function LoginLayout({ children }: { children: ReactNode })
       <main id="contenu" className="login-shell__main">
         {children}
       </main>
+      <DemoLoginHint />
       <CookieBanner />
     </div>
   );

@@ -194,3 +194,9 @@ input::placeholder, textarea::placeholder { color: var(--color-text-muted); }
 /* Retour d'un formulaire : succès en vert, erreur en rouge (toujours accompagnés d'un texte) */
 .form-success { margin: 0; color: var(--color-success-text); font-weight: 600; }
 .field-error { margin: 0; color: var(--color-danger-text); font-weight: 600; }
+
+/* Serveur de démonstration : bandeau fin en haut de page et rappel des comptes de test (texte toujours présent, jamais la couleur seule) */
+.demo-ribbon { background: var(--color-warning-bg); color: var(--color-warning-text); border-bottom: var(--border-width) solid var(--color-warning-text); padding: var(--space-2) var(--page-gutter); font-size: var(--text-body-sm); text-align: center; }
+.demo-hint { width: 100%; max-width: 28rem; margin-top: var(--space-6); padding: var(--space-3) var(--space-4); border: var(--border-width) solid var(--color-border-strong); border-radius: var(--radius-card); background: var(--color-bg-subtle); font-size: var(--text-body-sm); }
+.demo-hint p { margin: 0 0 var(--space-2); }
+.demo-hint ul { margin: 0; padding-left: var(--space-4); }

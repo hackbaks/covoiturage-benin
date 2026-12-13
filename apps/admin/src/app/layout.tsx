@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { DemoRibbon } from '@/components/DemoRibbon';
 // Design system unique : polices auto-hébergées (Inter), variables, puis habillage du back-office.
 import '@fontsource-variable/inter';
 import '@covoiturage/design-system/theme.css';
@@ -13,7 +14,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr">
-      <body>{children}</body>
+      <body>
+        <DemoRibbon />
+        {children}
+      </body>
     </html>
   );
 }

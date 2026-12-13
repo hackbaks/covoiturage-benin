@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import { DemoLoginHint } from '@/components/DemoRibbon';
 import { Flash } from '@/components/Flash';
 import { SubmitButton } from '@/components/SubmitButton';
 import { BRAND_NAME, BRAND_SLOGAN, BRAND_TAGLINE } from '@/lib/brand';
@@ -51,6 +52,7 @@ export default async function LoginPage() {
           </>
         )}
       </section>
+      <DemoLoginHint />
     </main>
   );
 }

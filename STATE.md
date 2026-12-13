@@ -90,6 +90,9 @@ Décision : le front-end passe par une application web installable (PWA), sans E
 - **SMS** : connecteur **Twilio** (envoi) et réception signée des SMS entrants (STOP / START).
 - **Intégration continue auto-hébergée** `infra/ci/agent.mjs` (remplace GitHub Actions, bloqué par la facturation) : toutes les vérifications, rapports HTML, déploiement automatique optionnel avec retour arrière (`infra/ci/README.md`). `node scripts/launch-check.mjs` liste ce qui reste à fournir avant le lancement.
 
+### 2.8 Serveur de démonstration (tout en sandbox)
+- `DEMO_MODE=true` : FedaPay sandbox, Twilio identifiants de test, Resend `onboarding@resend.dev`, cartes et push simulés, stockage MinIO autonome, code de connexion fixe pour les comptes de test, bandeau « Démonstration » (site, PWA, console), `seed-demo.sh`. Refusé avec FedaPay `live`. Guide : `docs/DEMO.md`. Branche `claude/demo-sandbox` ; la version de production précédente reste sur `claude/production-v1`. **Jamais lancé avec Docker ni avec les vrais services sandbox.**
+
 ### 2.4 Base de données
 
 Migrations `0001` à `0012` appliquées :

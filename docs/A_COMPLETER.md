@@ -1,5 +1,7 @@
 # Ce qu'il reste à fournir, puis déployer
 
+> Pour une **démonstration** sans aucune vraie clé (tout en sandbox), voir `docs/DEMO.md` et `infra/docker/demo.env.example`.
+
 Tout le code est terminé. Il reste **trois choses qui ne peuvent venir que de vous** : les clés des services, les textes juridiques, et le déploiement. La commande `pnpm launch:check` (ou `node scripts/launch-check.mjs`) liste ce qui manque à l'instant T, sans rien modifier.
 
 ## 1. Les clés et réglages des services (fichier `infra/docker/prod.env`)

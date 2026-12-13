@@ -1,3 +1,4 @@
+import { DemoRibbon } from '@/components/DemoRibbon';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 // Design system unique : polices auto-hébergées (Geist pour les titres, JetBrains Mono pour le corps), variables, révélation au défilement.
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr">
       <body>
+        <DemoRibbon />
         {children}
         <ServiceWorkerRegister />
       </body>

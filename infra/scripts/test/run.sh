@@ -31,12 +31,26 @@ check_refuse "secrets JWT identiques refusés" 's/^JWT_REFRESH_SECRET=.*/JWT_REF
 check_refuse "mot de passe de base trop court refusé" 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=court/' "POSTGRES_PASSWORD fait 5"
 check_refuse "mot de passe de base avec @ refusé" 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=abcdefghijklmnop@qrst/' "casse l'URL"
 check_refuse "clés S3 par défaut refusées" 's/^S3_SECRET_KEY=.*/S3_SECRET_KEY=minioadmin/' "minioadmin"
-check_refuse "SMS console refusé" 's/^SMS_PROVIDER=.*/SMS_PROVIDER=console/' "SMS_PROVIDER doit valoir"
+check_refuse "SMS console refusé" 's/^SMS_PROVIDER=.*/SMS_PROVIDER=console/' "SMS_PROVIDER=console est interdit"
 check_refuse "Twilio sans SID refusé" 's/^SMS_PROVIDER=.*/SMS_PROVIDER=twilio/' "TWILIO_ACCOUNT_SID est vide"
 check_refuse "Twilio sans expéditeur refusé" 's/^SMS_PROVIDER=.*/SMS_PROVIDER=twilio\nTWILIO_ACCOUNT_SID=ACaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nTWILIO_AUTH_TOKEN=jeton/' "renseigner TWILIO_MESSAGING_SERVICE_SID ou TWILIO_FROM"
 check_refuse "Twilio avec deux expéditeurs refusé" 's/^SMS_PROVIDER=.*/SMS_PROVIDER=twilio\nTWILIO_ACCOUNT_SID=ACaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nTWILIO_AUTH_TOKEN=jeton\nTWILIO_FROM=+1500\nTWILIO_MESSAGING_SERVICE_SID=MGaaaa/' "pas les deux"
 valid_env | sed -E 's/^SMS_PROVIDER=.*/SMS_PROVIDER=twilio\nTWILIO_ACCOUNT_SID=ACaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nTWILIO_AUTH_TOKEN=jeton\nTWILIO_FROM=Covoiturage/; /^SMS_API_(URL|KEY)=/d' > "$TMP/tw.env"
 "$SCRIPTS/preflight.sh" "$TMP/tw.env" > "$TMP/out-tw.txt" 2>&1 && ok "Twilio configuré sans SMS_API_URL accepté" || { ko "Twilio configuré refusé"; cat "$TMP/out-tw.txt"; }
+# --- Serveur de démonstration (DEMO_MODE) ---
+demo_env > "$TMP/demo.env"
+"$SCRIPTS/preflight.sh" "$TMP/demo.env" > "$TMP/out-demo.txt" 2>&1 && ok "démonstration toute en sandbox acceptée" || { ko "démonstration refusée"; cat "$TMP/out-demo.txt"; }
+check_demo_refuse() { # nom, sed-script, motif attendu
+  demo_env | sed -E "$2" > "$TMP/d.env"
+  out="$("$SCRIPTS/preflight.sh" "$TMP/d.env" 2>&1)"; code=$?
+  if [ "$code" -eq 1 ] && printf '%s' "$out" | grep -qF -- "$3"; then ok "$1"; else ko "$1 (code=$code, motif « $3 » absent)"; fi
+}
+check_demo_refuse "démonstration avec FedaPay live refusée" 's/^FEDAPAY_ENV=.*/FEDAPAY_ENV=live/' "jamais manipuler de vrais paiements"
+check_demo_refuse "code de démonstration invalide refusé" 's/^DEMO_OTP_CODE=.*/DEMO_OTP_CODE=12ab/' "6 chiffres"
+check_demo_refuse "stockage de démonstration incohérent refusé" 's#^S3_ENDPOINT=.*#S3_ENDPOINT=https://autre.bj#' "S3_ENDPOINT doit valoir"
+check_demo_refuse "domaine de stockage d'exemple refusé" 's/^S3_DOMAIN=.*/S3_DOMAIN=fichiers.exemple.bj/' "exemple.bj"
+check_refuse "code de démonstration sans DEMO_MODE refusé en production" 's/^PUSH_PROVIDER=expo/PUSH_PROVIDER=expo\nDEMO_OTP_CODE=123456/' "sans DEMO_MODE=true"
+check_refuse "caches simulés refusés hors démonstration" 's/^MAPS_PROVIDER=.*/MAPS_PROVIDER=stub/' "MAPS_PROVIDER"
 check_refuse "SMS en http refusé" 's#^SMS_API_URL=.*#SMS_API_URL=http://sms.example.com#' "SMS_API_URL doit commencer par https://"
 check_refuse "cartes stub refusées" 's/^MAPS_PROVIDER=.*/MAPS_PROVIDER=stub/' "MAPS_PROVIDER"
 check_refuse "push console refusé" 's/^PUSH_PROVIDER=.*/PUSH_PROVIDER=console/' "PUSH_PROVIDER"

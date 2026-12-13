@@ -1,0 +1,55 @@
+# Surcharge du serveur de DÉMONSTRATION (DEMO_MODE=true) : ajoute un stockage de fichiers autonome (MinIO, compatible S3) pour que le parcours
+# complet marche sans compte S3 : envoi des pièces d'identité, des photos de véhicule, reçus. Ajoutée automatiquement par les scripts
+# (lib.sh) quand DEMO_MODE=true ; à la main :
+#   docker compose -f docker-compose.prod.yml -f docker-compose.demo.yml --env-file prod.env up -d
+# Données fictives uniquement : ce stockage n'est ni sauvegardé ni chiffré au repos.
+services:
+  caddy:
+    environment:
+      S3_DOMAIN: ${S3_DOMAIN:?S3_DOMAIN est requis en démonstration (ex. fichiers.demo.exemple.bj)}
+    volumes:
+      # Même chemin dans le conteneur que dans docker-compose.prod.yml : cette ligne remplace le fichier vide de la production.
+      - ./caddy-demo.caddy:/etc/caddy/extra.caddy:ro
+    depends_on:
+      minio: { condition: service_healthy }
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?}
+      # Le navigateur envoie les pièces directement au stockage : l'origine du site doit y être autorisée (CORS).
+      MINIO_API_CORS_ALLOW_ORIGIN: https://${WEB_DOMAIN:?}
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  # Crée le bucket au premier démarrage (idempotent).
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio: { condition: service_healthy }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" && mc mb --ignore-existing "local/$$BUCKET"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?}
+      BUCKET: ${S3_BUCKET:?}
+    restart: "no"
+
+  api:
+    depends_on:
+      minio-init: { condition: service_completed_successfully }
+
+volumes:
+  minio_data:
