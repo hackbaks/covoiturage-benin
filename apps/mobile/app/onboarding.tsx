@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
 import { acceptLegal, apiErrorMessage, getLegalTexts, getMe, httpStatus, updateMe } from '../src/api';
 import { useAuth } from '../src/auth/store';
 import { BrandHeader } from '../src/ui/BrandHeader';

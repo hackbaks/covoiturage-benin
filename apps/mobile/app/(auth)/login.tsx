@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { requestOtp, apiErrorMessage } from '../../src/api';
 import { normalizePhone } from '../../src/lib/phone';
 import { BrandHeader } from '../../src/ui/BrandHeader';
-import { Banner, Body, Button, H1, Screen, TextField } from '../../src/ui/kit';
+import { Body, Button, H1, Screen, TextField } from '../../src/ui/kit';
 
 export default function Login() {
   const [input, setInput] = useState('');
